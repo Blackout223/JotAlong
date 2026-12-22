@@ -1,0 +1,194 @@
+import json
+
+import pytest
+from autonotes_ai.engine import AiEngine, split_parts
+from autonotes_ai.grounding import Source
+from autonotes_ai.providers import OllamaProvider, OpenAiCompatibleProvider, ProviderError
+from autonotes_core import plugins
+from autonotes_core.config import DEFAULTS
+from autonotes_core.models import Cue, Frame, Lesson, LessonData, OcrLine
+from autonotes_core.timeline import Sentence, to_sentences
+from test_rules_engine import script_cues  # noqa: F401
+
+PART = {
+    "title": "Pods and Deployments",
+    "summary": "A Deployment keeps the requested number of Pods running.",
+    "points": [
+        {"text": "Pods are ephemeral, so Kubernetes can replace them at any time.", "lines": [7]},
+        {"text": "Kubernetes 1.31 made Deployments forty percent faster.", "lines": [2]},
+        {"text": "Penguins migrate south during winter storms.", "lines": [3]},
+    ],
+    "concepts": [
+        {
+            "term": "Pod",
+            "definition": "The smallest unit you can deploy in Kubernetes.",
+            "in_simpler_words": "A lunch box.",
+            "lines": [5],
+        },
+        {
+            "term": "Pod",
+            "definition": "The smallest unit in Kubernetes to deploy.",
+            "in_simpler_words": "",
+            "lines": [5],
+        },
+        {
+            "term": "Deployment",
+            "definition": "Invented by wizards using arcane blockchain rituals.",
+            "in_simpler_words": "",
+            "lines": [],
+        },
+    ],
+    "examples": [{"text": "An online shop whose checkout Pod crashes at midnight.", "lines": [9]}],
+    "commands": [
+        {"number": 1, "what_it_does": "Creates the Deployment from its file."},
+        {"number": 99, "what_it_does": "x"},
+    ],
+}
+FINAL = {
+    "what_is_taught": "How Deployments manage Pods and how Services reach them.",
+    "why_it_matters": "It saves engineers from being woken by pagers on holiday weekends.",
+    "takeaways": [
+        {"text": "Never create Pods directly in production."},
+        {"text": "Buy more expensive hardware quarterly."},
+    ],
+    "questions": [
+        {"question": "Why use a Deployment?", "answer": "It keeps the number of Pods you asked for running."},
+        {"question": "Who invented it?", "answer": "Linus Torvalds during 1991."},
+    ],
+    "relations": [
+        {"from": "Deployment", "relation": "creates and replaces", "to": "Pod"},
+        {"from": "Pod", "relation": "again", "to": "Deployment"},
+    ],
+}
+
+
+class FakeProvider:
+    answers: list = []
+    prompts: list = []
+    ready = (True, "")
+
+    def __init__(self, settings): ...
+
+    def check(self):
+        return self.ready
+
+    def ask(self, system, prompt, schema=None, image=None, model=""):
+        self.prompts.append(prompt)
+        answer = self.answers.pop(0) if self.answers else (FINAL if "what_is_taught" in schema["properties"] else PART)
+        if isinstance(answer, Exception):
+            raise answer
+        return json.loads(json.dumps(answer))
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    monkeypatch.setattr(plugins, "load", lambda group: {"ollama": FakeProvider})
+    monkeypatch.setattr(FakeProvider, "answers", [])
+    monkeypatch.setattr(FakeProvider, "prompts", [])
+    monkeypatch.setattr(FakeProvider, "ready", (True, ""))
+    return FakeProvider
+
+
+@pytest.fixture
+def data(script_cues):  # noqa: F811
+    terminal = Frame(
+        1, 122, "", lines=[OcrLine("$ kubectl apply -f web.yaml", 0, 0, 300, 20)], text="$ kubectl apply -f web.yaml"
+    )
+    return LessonData(Lesson(5, "k", "https://learn.test/5", "Deployments", "Kubernetes"), script_cues, [terminal])
+
+
+def generate(data):
+    return AiEngine(dict(DEFAULTS)).generate(data)
+
+
+def test_invented_statements_are_dropped_or_labelled(fake, data):
+    note = generate(data)
+    points = [p.text for t in note.topics for p in t.points]
+    assert any("ephemeral" in p for p in points)
+    assert not any("1.31" in p or "Penguins" in p for p in points)
+    definitions = {c.term: c.definition for c in note.concepts}
+    assert definitions["Pod"].origin == "ai" and definitions["Pod"].t is not None
+    assert definitions["Deployment"].origin == "extra"
+    assert [i.origin for i in note.overview] == ["ai", "extra"]
+    assert [t.text for t in note.takeaways] == ["Never create Pods directly in production."]
+    assert [q.question for q in note.questions] == ["Why use a Deployment?"]
+    assert any("left out" in w for w in note.warnings)
+
+
+def test_model_cannot_change_a_command(fake, data):
+    note = generate(data)
+    command = next(c for c in note.commands if c.origin == "screen")
+    assert command.code == "kubectl apply -f web.yaml"
+    assert command.explanation == "Creates the Deployment from its file."
+
+
+def test_relations_and_duplicates(fake, data):
+    note = generate(data)
+    assert [c.term for c in note.concepts] == ["Pod", "Deployment"]
+    assert [(r.a, r.b) for r in note.relations] == [("Deployment", "Pod")]
+
+
+def test_terms_from_earlier_lessons_are_linked(fake, data):
+    data.course_context = [
+        {"lesson_id": 2, "title": "Pods", "number": 2, "summary": "About Pods.", "terms": {"Pods": "x"}}
+    ]
+    note = generate(data)
+    assert ("Pod", "was introduced in", "lesson:2|Pods") in [(r.a, r.relation, r.b) for r in note.relations]
+    assert "About Pods." in fake.prompts[0]
+
+
+def test_one_bad_answer_costs_one_part_only(fake, data):
+    point = {"text": "A Service is a stable network address in front of a group of Pods.", "lines": [2]}
+    fake.answers = [ValueError("broken"), ValueError("broken again"), {**PART, "points": [point]}]
+    note = generate(data)
+    assert note.topics[0].points and all(p.origin == "said" for p in note.topics[0].points)
+    assert any(p.origin == "ai" for t in note.topics[1:] for p in t.points)
+    assert any("failed on 1 of" in w for w in note.warnings)
+
+
+@pytest.mark.parametrize("problem", ["unreachable", "dies halfway"])
+def test_without_a_model_the_rules_take_over(fake, data, problem, monkeypatch):
+    if problem == "unreachable":
+        monkeypatch.setattr(fake, "ready", (False, "No AI service answers."))
+    else:
+        fake.answers = [PART, ProviderError("No AI service answers.")]
+    note = generate(data)
+    assert note.engine == "rules" and note.concepts
+    assert "No AI service answers." in note.warnings[0]
+
+
+def test_parts_cover_the_lesson_and_stay_small(data):
+    sentences = to_sentences(data.cues) * 6
+    parts = split_parts(sentences, [])
+    assert [a for a, _ in parts[1:]] == [b for _, b in parts[:-1]]
+    assert parts[0][0] == 0 and parts[-1][1] == len(sentences)
+    assert all(sum(len(s.text.split()) for s in sentences[a:b]) <= 960 for a, b in parts)
+
+
+def test_grounding():
+    source = Source([Sentence("Set replicas to three and use nginx:1.27 on port 8080.", 4, 9)], "maxUnavailable")
+    assert source.supports("Use port 8080 with nginx:1.27")
+    assert source.supports("Set 3 replicas")
+    assert source.supports("maxUnavailable set")
+    assert source.supports("Set replicas on ports, maxUnavailables")
+    assert not source.supports("Use port 9090 with nginx:1.27")
+    assert not source.supports("Set maxSurge replicas")
+    assert source.locate("nginx on port 8080", [1]) == 4
+    assert source.locate("completely unrelated", [1]) is None
+
+
+@pytest.mark.parametrize("provider", [OllamaProvider, OpenAiCompatibleProvider])
+@pytest.mark.parametrize(
+    "url", ["https://api.example.com", "http://192.168.1.5:11434", "http://127.0.0.1.evil.example"]
+)
+def test_nothing_leaves_this_computer_without_permission(provider, url, monkeypatch):
+    monkeypatch.setattr("autonotes_ai.providers.call", lambda *a, **k: pytest.fail("a request was made"))
+    external = provider({**DEFAULTS, "provider_url": url})
+    assert external.check()[0] is False
+    with pytest.raises(ProviderError, match="Allow external AI"):
+        external.ask("s", "p")
+
+
+def test_short_lesson():
+    lesson = LessonData(Lesson(1, "k", "", "t"), [Cue(0, 1, "Hi.")])
+    assert split_parts(to_sentences(lesson.cues), []) == [(0, 1)]

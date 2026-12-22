@@ -1,0 +1,16 @@
+name: Support for a site
+description: A video site where titles, captions or time links do not work
+labels: [platform]
+body:
+  - type: input
+    attributes: { label: Site }
+    validations: { required: true }
+  - type: checkboxes
+    attributes:
+      label: What fails?
+      options:
+        - label: The video is not noticed
+        - label: The title, course or number is wrong
+        - label: Captions are not read
+        - label: Screenshots are missing or black
+        - label: Time links do not open at the moment

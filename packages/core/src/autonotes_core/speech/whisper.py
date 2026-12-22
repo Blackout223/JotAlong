@@ -1,0 +1,39 @@
+"""faster-whisper: accurate and punctuated. Downloads its model once, then works offline."""
+
+from __future__ import annotations
+
+import importlib.util
+from functools import cache
+from typing import Any
+
+from ..models import Cue
+
+
+@cache
+def _model(name: str) -> Any:
+    from faster_whisper import WhisperModel
+
+    return WhisperModel(name, device="auto", compute_type="default")
+
+
+class WhisperTranscriber:
+    name = "whisper"
+    preference = 1  # chosen before Vosk when both are installed
+
+    def __init__(self, settings: dict[str, Any]) -> None:
+        self.model = settings.get("whisper_model") or "base"
+
+    @staticmethod
+    def available() -> tuple[bool, str]:
+        ok = importlib.util.find_spec("faster_whisper") is not None
+        return ok, "" if ok else "Install the whisper extra to transcribe videos without captions."
+
+    def transcribe(self, wav_path: str, language: str) -> list[Cue]:
+        segments, _ = _model(self.model).transcribe(
+            wav_path,
+            language=language.split("-")[0] or None,
+            vad_filter=True,  # Whisper invents text during silence unless silence is removed
+            condition_on_previous_text=False,
+            beam_size=3,
+        )
+        return [Cue(s.start, s.end, s.text.strip(), "speech") for s in segments if s.no_speech_prob < 0.7]

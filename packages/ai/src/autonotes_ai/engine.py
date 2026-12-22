@@ -1,0 +1,317 @@
+"""The AI note engine.
+
+A lesson is split into parts by the same rules as the model-free edition. A model writes notes for each
+part, then ties them together. Three things keep small local models honest:
+
+* commands and code come from the rules, copied from the source; the model may only explain them;
+* every statement is checked against the lesson, and dropped or labelled when it is not backed by it;
+* if the model fails on a part, that part uses the model-free result instead.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any
+
+from autonotes_basic.engine import RulesEngine, ask
+from autonotes_basic.extract import distinct, is_chatter
+from autonotes_basic.text import content_stems
+from autonotes_basic.topics import split_topics
+from autonotes_core import plugins
+from autonotes_core.models import Code, Concept, Frame, Item, LessonData, Note, Question, Relation, Topic
+from autonotes_core.timeline import Sentence, stamp, to_sentences
+
+from . import prompts
+from .grounding import Source
+from .providers import ProviderError
+
+log = logging.getLogger(__name__)
+
+MIN_WORDS, MAX_WORDS = 220, 900
+MAX_SCREEN_LINES = 40
+MAX_DESCRIBED = 4
+
+
+class AiEngine:
+    name = "ai"
+    label = "AI"
+    uses_ai = True
+
+    def __init__(self, settings: dict[str, Any]) -> None:
+        self.settings = settings
+
+    def generate(self, data: LessonData, progress: Any = None) -> Note:
+        rules = RulesEngine(self.settings).generate(data)
+        provider_class = plugins.load("providers").get(self.settings["provider"])
+        if provider_class is None:
+            return _fall_back(rules, f"The AI service {self.settings['provider']} is not installed.")
+        provider = provider_class(self.settings)
+        ready, message = provider.check()
+        if not ready:
+            return _fall_back(rules, message)
+        try:
+            return self._write(data, rules, provider, progress or (lambda *_: None))
+        except ProviderError as error:
+            return _fall_back(rules, str(error))
+
+    def _write(self, data: LessonData, rules: Note, provider: Any, progress: Any) -> Note:
+        lesson = data.lesson
+        sentences = to_sentences(data.cues)
+        if not sentences:
+            return _fall_back(rules, "There was no speech for the model to work with.")
+        parts = split_parts(sentences, data.frames)
+        total = len(parts) + 1
+        before = _course_so_far(data)
+        note = Note(title=lesson.title, engine=f"ai:{self.settings['model']}")
+        note.keywords, note.tools, note.snippets = rules.keywords, rules.tools, rules.snippets
+        note.commands = [Code(c.code, c.lang, c.t, c.origin) for c in rules.commands]
+        dropped = failed = 0
+
+        for n, (a, b) in enumerate(parts):
+            progress(n + 1, total)
+            part = sentences[a:b]
+            start = part[0].start if n else 0.0
+            end = sentences[b].start if b < len(sentences) else float("inf")
+            frames = [f for f in data.frames if start <= f.t < end]
+            commands = [c for c in note.commands if start <= (c.t or 0) < end]
+            try:
+                answer = self._ask_part(provider, data, n, len(parts), part, frames, commands, note, before)
+                topic, lost = _read_part(answer, part, frames, commands, note)
+                dropped += lost
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                log.warning("part %d was unusable: %s", n + 1, type(error).__name__)
+                failed += 1
+                topic = _rules_topic(rules, start, end, part)
+                note.concepts += [c for c in rules.concepts if start <= (c.definition.t or 0) < end]
+                note.examples += [e for e in rules.examples if start <= (e.t or 0) < end]
+            topic.frame_ids = [f.id for f in frames]
+            note.topics.append(topic)
+
+        note.concepts = _merge_concepts(note.concepts)
+        note.examples = distinct(note.examples)
+        progress(total, total)
+        source = Source(sentences, "\n".join(f.text for f in data.frames))
+        try:
+            dropped += self._finish(provider, data, note, source, before)
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            log.warning("the summary was unusable: %s", type(error).__name__)
+            note.overview, note.takeaways, note.questions = rules.overview, rules.takeaways, rules.questions
+            failed += 1
+        self._describe(provider, data, note)
+        note.relations += _links_to_course(data, note)
+        cards = [Question(ask(c), c.definition.text, c.definition.t, "ai") for c in note.concepts]
+        note.flashcards = cards + note.questions
+        if failed:
+            note.warnings.append(f"The model failed on {failed} of {total} steps. Those use the model-free rules.")
+        if dropped:
+            note.warnings.append(
+                f"{dropped} statements by the model were left out, because the lesson did not back them."
+            )
+        note.memory = {
+            "summary": " ".join(i.text for i in note.overview)[:600],
+            "terms": {c.term: c.definition.text for c in note.concepts},
+        }
+        return note
+
+    def _ask_part(
+        self,
+        provider: Any,
+        data: LessonData,
+        n: int,
+        total: int,
+        part: list[Sentence],
+        frames: list[Frame],
+        commands: list[Code],
+        note: Note,
+        before: str,
+    ) -> dict[str, Any]:
+        lines = [f"[{i}] {s.text}" for i, s in enumerate(part, 1)]
+        seen: dict[str, None] = {}
+        for frame in frames:
+            seen.update(dict.fromkeys(x.text.strip() for x in frame.lines if x.conf > 0.7 and len(x.text) > 2))
+        prompt = prompts.part_prompt(
+            data.lesson.course,
+            data.lesson.title,
+            n + 1,
+            total,
+            lines,
+            list(seen)[:MAX_SCREEN_LINES],
+            [c.code for c in commands],
+            [c.term for c in note.concepts],
+            before if n == 0 else "",
+        )
+        schema = prompts.part_schema(len(commands))
+        try:
+            return provider.ask(prompts.SYSTEM, prompt, schema)
+        except ValueError:
+            return provider.ask(prompts.SYSTEM, prompt + "\n\nKeep the answer short.", schema)
+
+    def _finish(self, provider: Any, data: LessonData, note: Note, source: Source, before: str) -> int:
+        written = []
+        for topic in note.topics:
+            written.append(f"## {topic.title}")
+            written += [topic.summary.text] if topic.summary else []
+            written += [f"- {p.text}" for p in topic.points]
+        written += [f"- {c.term}: {c.definition.text}" for c in note.concepts]
+        terms = [c.term for c in note.concepts]
+        answer = provider.ask(
+            prompts.FINAL_SYSTEM,
+            prompts.final_prompt(data.lesson.title, data.lesson.course, "\n".join(written)[:12000], terms, before),
+            prompts.final_schema(terms),
+        )
+        dropped = 0
+        for key in ("what_is_taught", "why_it_matters"):
+            text = str(answer[key]).strip()
+            if text:
+                # A purpose is often the model's own reasoning, so it is labelled unless the lesson says it.
+                note.overview.append(Item(text, None, "ai" if source.supports(text, 0.5) else "extra"))
+        for entry in answer["takeaways"]:
+            text = str(entry["text"]).strip()
+            t = source.locate(text)
+            if t is not None and source.supports(text):
+                note.takeaways.append(Item(text, t, "ai"))
+            else:
+                dropped += 1
+        note.takeaways = distinct(note.takeaways)
+        for entry in answer["questions"]:
+            question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
+            t = source.locate(reply)
+            if question and t is not None and source.supports(reply, 0.5):
+                note.questions.append(Question(question, reply, t, "ai"))
+            else:
+                dropped += 1
+        seen: set[frozenset[str]] = set()
+        for entry in answer.get("relations", []):
+            a, relation, b = (str(entry[k]).strip() for k in ("from", "relation", "to"))
+            pair = frozenset((a, b))
+            if len(pair) < 2 or pair in seen or not relation or len(relation.split()) > 12:
+                continue
+            seen.add(pair)
+            wanted = set(content_stems(a)), set(content_stems(b))
+            together = any(all(w <= bag for w in wanted) for bag in source.bags)
+            note.relations.append(Relation(a, relation, b, "ai" if together else "extra"))
+        return dropped
+
+    def _describe(self, provider: Any, data: LessonData, note: Note) -> None:
+        """Describe pictures with little readable text, which are the likely diagrams."""
+        model = self.settings["vision_model"]
+        if not model:
+            return
+        pictures = [f for f in data.frames if f.reason == "manual" or len(f.text) < 400]
+        for frame in pictures[:MAX_DESCRIBED]:
+            topic = next((t.title for t in reversed(note.topics) if t.start <= frame.t), note.title)
+            prompt = prompts.VISION_PROMPT.format(title=note.title, topic=topic)
+            try:
+                text = provider.ask(prompts.VISION_SYSTEM, prompt, image=Path(data.media) / frame.path, model=model)
+            except (ProviderError, OSError, KeyError, TypeError) as error:
+                note.warnings.append(f"Screenshots were not described: {error}")
+                return
+            note.frame_notes[frame.id] = " ".join(text.split())[:700]
+
+
+def split_parts(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[int, int]]:
+    """Topics, with small neighbours joined and long ones cut, so each fits a small model's attention."""
+
+    def size(a: int, b: int) -> int:
+        return sum(len(s.text.split()) for s in sentences[a:b])
+
+    out: list[tuple[int, int]] = []
+    for a, b in split_topics(sentences, frames):
+        if out and (size(*out[-1]) < MIN_WORDS or size(a, b) < MIN_WORDS / 3) and size(out[-1][0], b) <= MAX_WORDS:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+    cut: list[tuple[int, int]] = []
+    for a, b in out:
+        while size(a, b) > MAX_WORDS:
+            stop = a + 1
+            while size(a, stop) < MAX_WORDS * 0.8:
+                stop += 1
+            cut.append((a, stop))
+            a = stop
+        if a < b:
+            cut.append((a, b))
+    return cut
+
+
+def _read_part(
+    answer: dict[str, Any], part: list[Sentence], frames: list[Frame], commands: list[Code], note: Note
+) -> tuple[Topic, int]:
+    source = Source(part, "\n".join(f.text for f in frames))
+    dropped = 0
+
+    def grounded(entries: list[dict[str, Any]]) -> list[Item]:
+        nonlocal dropped
+        items = []
+        for entry in entries:
+            text = str(entry["text"]).strip()
+            t = source.locate(text, entry.get("lines"))
+            if is_chatter(text):
+                continue
+            if t is None or not source.supports(text):
+                dropped += 1
+                continue
+            items.append(Item(text, t, "ai"))
+        return distinct(items)
+
+    title = str(answer["title"]).strip().rstrip(".") or f"Part from {stamp(part[0].start)}"
+    summary = str(answer["summary"]).strip()
+    topic = Topic(title, part[0].start, part[-1].end)
+    if summary:
+        topic.summary = Item(summary, None, "ai" if source.supports(summary, 0.5) else "extra")
+    points, examples = grounded(answer["points"]), grounded(answer["examples"])
+    concepts = []
+    for entry in answer["concepts"]:
+        term, text = str(entry["term"]).strip(), str(entry["definition"]).strip()
+        if not term or not text or not source.supports(term, 0.5):
+            dropped += 1
+            continue
+        t = source.locate(f"{term} {text}", entry.get("lines"))
+        origin = "ai" if t is not None and source.supports(text, 0.5) else "extra"
+        concepts.append(Concept(term, Item(text, t, origin), str(entry.get("in_simpler_words", "")).strip()))
+    # Nothing is stored until the whole answer was readable.
+    for entry in answer.get("commands", []):
+        if 0 < int(entry["number"]) <= len(commands):
+            commands[int(entry["number"]) - 1].explanation = str(entry["what_it_does"]).strip()
+    topic.points = points
+    note.examples += examples
+    note.concepts += concepts
+    return topic, dropped
+
+
+def _rules_topic(rules: Note, start: float, end: float, part: list[Sentence]) -> Topic:
+    inside = [t for t in rules.topics if start <= t.start < end]
+    title = inside[0].title if inside else f"Part from {stamp(start)}"
+    return Topic(title, part[0].start, part[-1].end, None, [p for t in inside for p in t.points])
+
+
+def _merge_concepts(concepts: list[Concept]) -> list[Concept]:
+    out: dict[frozenset[str], Concept] = {}
+    for concept in concepts:
+        key = frozenset(content_stems(concept.term)) or frozenset([concept.term.lower()])
+        out.setdefault(key, concept)
+    return list(out.values())
+
+
+def _course_so_far(data: LessonData) -> str:
+    recent = [f"{m['title']}: {m['summary']}" for m in data.course_context[-3:] if m.get("summary")]
+    return " ".join(recent)[:1200]
+
+
+def _links_to_course(data: LessonData, note: Note) -> list[Relation]:
+    """Point back to the lesson that first explained a term. Found by matching names, not by the model."""
+    first: dict[frozenset[str], tuple[int, str]] = {}
+    for earlier in data.course_context:
+        for term in earlier.get("terms", {}):
+            first.setdefault(frozenset(content_stems(term)), (earlier["lesson_id"], earlier["title"]))
+    out = []
+    for concept in note.concepts:
+        if found := first.get(frozenset(content_stems(concept.term))):
+            out.append(Relation(concept.term, "was introduced in", f"lesson:{found[0]}|{found[1]}"))
+    return out
+
+
+def _fall_back(rules: Note, reason: str) -> Note:
+    rules.warnings.insert(0, f"The AI model was not used, so this note was built by the model-free rules. {reason}")
+    return rules

@@ -1,0 +1,14 @@
+name: A note is poor
+description: Something important is missing, wrong or repeated
+labels: [note quality]
+body:
+  - type: textarea
+    attributes:
+      label: The part of the transcript
+      description: A few sentences are enough. Please do not post whole transcripts of paid courses.
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What the note says, and what it should say }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Edition and model }

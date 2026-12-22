@@ -1,0 +1,163 @@
+"""Command line shared by both editions. Each edition passes in its own name and defaults."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+from . import __version__, plugins
+from .config import Config, access_token, data_dir
+from .models import Cue
+from .pipeline import Pipeline
+from .storage import Store
+from .timeline import parse_subtitles
+
+PORT = 47600
+
+
+def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> int:
+    parser = argparse.ArgumentParser(prog=prog, description="Study notes from the video courses you watch.")
+    parser.add_argument("--version", action="version", version=f"{prog} {__version__}")
+    parser.add_argument("--home", type=Path, help="where AutoNotes keeps its data")
+    parser.add_argument("--debug", action="store_true", help="log more; may include text from your lessons")
+    commands = parser.add_subparsers(dest="command")
+    serve = commands.add_parser("start", help="start AutoNotes and open the dashboard (the default)")
+    serve.add_argument("--port", type=int, default=PORT)
+    serve.add_argument("--no-browser", action="store_true")
+    add = commands.add_parser("import", help="write a note from a video, audio or subtitle file you have")
+    add.add_argument("file", type=Path)
+    add.add_argument("--subtitles", type=Path, help="a .vtt or .srt file to use instead of speech to text")
+    add.add_argument("--title")
+    add.add_argument("--course", default="")
+    add.add_argument("--number", type=int)
+    commands.add_parser("doctor", help="show what is installed and what is missing")
+    args = parser.parse_args()
+
+    level = logging.DEBUG if args.debug else logging.WARNING
+    logging.basicConfig(level=level, format="%(levelname)s %(message)s")
+    home = args.home or data_dir()
+    home.mkdir(parents=True, exist_ok=True)
+    if args.command == "import":
+        return import_file(home, defaults, args, allow_ai)
+    if args.command == "doctor":
+        return doctor(home, defaults, allow_ai)
+    return start(home, edition, defaults, getattr(args, "port", PORT), getattr(args, "no_browser", False), allow_ai)
+
+
+def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_browser: bool, allow_ai: bool) -> int:
+    import socket
+
+    import uvicorn
+
+    from .server import create_app
+
+    # The token travels in the fragment, which browsers never send to a server or put in a referrer.
+    url = f"http://127.0.0.1:{port}/#token={access_token(home)}"
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            print(f"AutoNotes, or another program, already uses port {port}. Dashboard: {url}")
+            return 1
+    print(f"AutoNotes ({edition}) is running. Dashboard:\n  {url}\nPress Ctrl+C to stop.", flush=True)
+    if not no_browser:
+        threading.Timer(1.0, webbrowser.open, [url]).start()
+    uvicorn.run(
+        create_app(home, edition, port, defaults, allow_ai),
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        access_log=False,
+    )
+    return 0
+
+
+def doctor(home: Path, defaults: dict[str, Any], allow_ai: bool) -> int:
+    config = Config(home, defaults)
+    print(f"Data folder    {home}\nNotes folder   {config.notes_dir}\nEngines        ", end="")
+    print(", ".join(sorted(n for n, c in plugins.load("engines").items() if allow_ai or not c.uses_ai)))
+    for group, title in (("transcribers", "Speech to text"), ("ocr", "Screen text")):
+        for name, cls in sorted(plugins.load(group).items()):
+            ok, message = cls.available()
+            print(f"{title:<15}{name}: {'ready' if ok else message}")
+    print(f"ffmpeg         {'found' if shutil.which('ffmpeg') else 'not found, needed only to import files'}")
+    if allow_ai and (cls := plugins.load("providers").get(config["provider"])):
+        ok, message = cls(config.all()).check()
+        print(f"AI model       {'ready' if ok else message}")
+    return 0
+
+
+def import_file(home: Path, defaults: dict[str, Any], args: argparse.Namespace, allow_ai: bool) -> int:
+    file: Path = args.file
+    if not file.is_file():
+        print(f"There is no file {file}", file=sys.stderr)
+        return 2
+    store, config = Store(home), Config(home, defaults)
+    pipeline = Pipeline(store, config, allow_ai)
+    config._base["notes_scope"] = "full"
+    lesson_id = store.open_lesson(
+        {
+            "key": f"file:{file.resolve()}",
+            "url": file.resolve().as_uri(),
+            "title": args.title or file.stem,
+            "course": args.course,
+            "number": args.number,
+            "platform": "file",
+            "language": config["language"],
+        }
+    )
+    is_text = file.suffix.lower() in (".vtt", ".srt")
+    subtitles = args.subtitles or (file if is_text else _beside(file))
+    if subtitles:
+        cues = parse_subtitles(subtitles.read_text("utf-8", errors="replace"))
+        store.add_cues(lesson_id, cues)
+    if not is_text:
+        if not shutil.which("ffmpeg"):
+            print("Install ffmpeg to import video or audio files.", file=sys.stderr)
+            return 2
+        with tempfile.TemporaryDirectory() as tmp:
+            if not subtitles:
+                _import_audio(file, Path(tmp), pipeline, store, lesson_id)
+            _import_frames(file, Path(tmp), pipeline, lesson_id)
+    pipeline.request_note(lesson_id)
+    pipeline.drain()
+    row = store.rows("SELECT state, message FROM lessons WHERE id = ?", lesson_id)[0]
+    record = store.export_record(lesson_id, config["destination"])
+    print(record["target"] if record and row["state"] == "done" else row["message"])
+    if record and row["message"]:
+        print(row["message"])
+    return 0 if row["state"] == "done" else 1
+
+
+def _beside(file: Path) -> Path | None:
+    return next((p for s in (".vtt", ".srt", ".en.vtt", ".en.srt") if (p := file.with_suffix(s)).is_file()), None)
+
+
+def _import_audio(file: Path, tmp: Path, pipeline: Pipeline, store: Store, lesson_id: int) -> None:
+    engine = pipeline.transcriber()
+    if engine is None:
+        print("No subtitles and no speech engine, so only the screen text is used.", file=sys.stderr)
+        return
+    wav = tmp / "audio.wav"
+    _ffmpeg(file, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(wav))
+    if wav.exists():
+        cues = engine.transcribe(str(wav), store.lesson(lesson_id).language)
+        store.add_cues(lesson_id, [Cue(c.start, c.end, c.text, "speech") for c in cues])
+
+
+def _import_frames(file: Path, tmp: Path, pipeline: Pipeline, lesson_id: int) -> None:
+    step = 5
+    picture = f"select='gte(t,selected_n*{step})',scale='min(1920,iw)':-2"
+    _ffmpeg(file, "-an", "-vf", picture, "-fps_mode", "vfr", "-q:v", "3", str(tmp / "%06d.jpg"))
+    for i, path in enumerate(sorted(tmp.glob("*.jpg"))):
+        pipeline.add_frame(lesson_id, i * step, path.read_bytes(), "scene")
+
+
+def _ffmpeg(file: Path, *args: str) -> None:
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(file), *args], check=False)

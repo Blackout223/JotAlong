@@ -1,0 +1,40 @@
+[project]
+name = "autonotes-workspace"
+version = "0.1.0"
+description = "Workspace root for AutoNotes. Install packages/basic or packages/ai, not this."
+requires-python = ">=3.11"
+dependencies = ["autonotes-core", "autonotes-basic", "autonotes-ai"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8", "httpx>=0.27", "playwright>=1.49", "pytest-xdist>=3"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+autonotes-core = { workspace = true }
+autonotes-basic = { workspace = true }
+autonotes-ai = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "browser: drives the real extension in Chromium",
+  "ollama: needs a running Ollama server with a model",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101", "S603", "S607", "SIM108", "SIM905"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E501"]
+"packages/basic/src/autonotes_basic/e*.py" = ["E501"]  # long patterns read better on one line

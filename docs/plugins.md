@@ -1,0 +1,79 @@
+# Plugins
+
+Everything except a video site is a normal Python package that declares an *entry point*. Install it next to AutoNotes and it
+appears in the settings. No change to AutoNotes is needed.
+
+| Group | Adds | Interface |
+| --- | --- | --- |
+| `autonotes.exporters` | A notes app or format | `name`, `label`, `__init__(settings, home)`, `check()`, `export(bundle, force)` |
+| `autonotes.transcribers` | A speech engine | `name`, `__init__(settings)`, static `available()`, `transcribe(wav_path, language)` |
+| `autonotes.ocr` | A text reader | `name`, static `available()`, `read(image_path)` |
+| `autonotes.engines` | A way to write notes | `name`, `label`, `uses_ai`, `__init__(settings)`, `generate(data, progress)` |
+| `autonotes.providers` | An AI service (AI edition) | `name`, `__init__(settings)`, `check()`, `ask(system, prompt, schema, image, model)` |
+
+`check()` and `available()` return `(True, "")` or `(False, "what the person should do")`.
+
+## Example: a notes app that uses files
+
+`FileExporter` already handles names, duplicates, screenshots and the person's edits. You choose the place and the dialect.
+
+```python
+# zettlr_autonotes.py
+from pathlib import Path
+from autonotes_core.exporters.markdown import MarkdownExporter
+
+
+class ZettlrExporter(MarkdownExporter):
+    name = "zettlr"
+    label = "Zettlr"
+
+    def root(self) -> Path:
+        return Path.home() / "Zettlr"
+```
+
+```toml
+# pyproject.toml
+[project]
+name = "autonotes-zettlr"
+version = "0.1.0"
+dependencies = ["autonotes-core"]
+
+[project.entry-points."autonotes.exporters"]
+zettlr = "zettlr_autonotes:ZettlrExporter"
+```
+
+Plugins cannot add their own settings yet. Until then, use environment variables.
+
+A plugin that sends lessons to another computer must say so in its `label`.
+
+## A video site
+
+Unknown sites already work through text tracks and the tab's title. An entry in
+[platforms.js](../extension/content/platforms.js) improves names, time links and captions drawn on the page:
+
+```js
+{
+  name: "example",
+  hosts: ["example.com"],
+  lesson: (doc) => ({ title: text(doc, "h1.lesson"), course: text(doc, ".course-name") }),
+  timeLink: (url) => withParam(url, "t"),
+  captions: ".player-captions span",
+}
+```
+
+Every field is optional, and an error in one never stops note-taking.
+
+## A note template
+
+Put a `.toml` file in the `templates` folder of the data folder shown at the end of the settings page:
+
+```toml
+description = "For certification exams"
+sections = ["takeaways", "questions", "concepts", "technical"]
+
+[headings]
+takeaways = "Exam points"
+```
+
+Sections: `overview`, `marked`, `concepts`, `topics`, `technical`, `examples`, `relations`, `takeaways`, `questions`,
+`flashcards`, `timestamps`, `screenshots`, `transcript`.

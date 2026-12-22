@@ -1,0 +1,16 @@
+name: Something does not work
+description: Notes, capture, export or installation
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Which site, description: "For example udemy.com. Please do not paste private links." }
+  - type: dropdown
+    attributes: { label: Edition, options: [Model-free, AI] }
+  - type: textarea
+    attributes:
+      label: Output of autonotes doctor
+      description: Remove your user name from the paths if you like.
+      render: text

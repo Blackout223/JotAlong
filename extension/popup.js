@@ -1,0 +1,81 @@
+/** The small window behind the toolbar button: what is happening now, and the few things to do about it. */
+const $ = (id) => document.getElementById(id);
+const send = (message) => chrome.runtime.sendMessage(message);
+const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+const act = (action, text) => chrome.tabs.sendMessage(tab.id, { type: "act", action, text }).catch(() => null);
+
+const clock = (t) => {
+  const s = Math.floor(t || 0);
+  const parts = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  return (parts[0] ? parts : parts.slice(1)).map((n, i) => (i ? String(n).padStart(2, "0") : n)).join(":");
+};
+
+const STATES = {
+  offline: "AutoNotes is not running on this computer. Start it, and note-taking continues by itself.",
+  unpaired: "This browser is not connected yet. Open the AutoNotes dashboard and choose Connect.",
+  paused: "Note-taking is paused.",
+  connecting: "Connecting…",
+  refused: "AutoNotes could not store this lesson.",
+};
+
+let paused = false;
+
+async function refresh() {
+  const status = await send({ type: "status" });
+  const lesson = await chrome.tabs.sendMessage(tab.id, { type: "session" }).catch(() => null);
+  paused = Boolean(status.paused);
+  $("pause").hidden = Boolean(status.error);
+  $("pause").textContent = paused ? "Resume note-taking" : "Pause note-taking";
+  $("lesson").hidden = !lesson;
+  if (status.error || paused) $("state").textContent = STATES[status.error] || STATES.paused;
+  else if (!lesson) $("state").textContent = "No lesson is playing here. Start a video and notes begin by themselves.";
+  else $("state").textContent = STATES[lesson.status] || (lesson.playing ? "Taking notes" : "Waiting while the video is paused");
+  if (!lesson) return;
+
+  const listening = await send({ type: "listening" });
+  const here = listening?.tabId === tab.id;
+  $("title").textContent = lesson.title;
+  $("course").textContent = lesson.course;
+  $("time").textContent = clock(lesson.t) + (lesson.duration ? ` / ${clock(lesson.duration)}` : "");
+  $("source").textContent = lesson.captions ? "From captions" : here ? "Listening" : "No captions";
+  $("frames").textContent = lesson.frames;
+  $("listen").hidden = lesson.captions || !lesson.speech_ready;
+  $("listen").textContent = here ? "Stop listening" : "Listen to this tab";
+  $("listen-help").hidden = lesson.captions || here;
+  if (!lesson.speech_ready) {
+    $("listen-help").textContent =
+      "This video shows no captions. Turn them on in the player, or install speech recognition from the AutoNotes settings.";
+  }
+  $("listen").onclick = async () => {
+    const answer = await send(here ? { type: "stop-listening" } : { type: "listen", tabId: tab.id });
+    if (answer?.error) $("state").textContent = "This tab could not be heard. Reload the page and try again.";
+    else await refresh();
+  };
+}
+
+/** Show that a button worked, on the button itself. */
+async function confirm(button, work, done) {
+  const label = button.textContent;
+  const answer = await work;
+  button.textContent = answer && !answer.error ? done : "Not saved";
+  setTimeout(() => (button.textContent = label), 1500);
+}
+
+$("dashboard").onclick = () => send({ type: "dashboard" });
+$("mark").onclick = (e) => confirm(e.target, act("mark"), "Marked");
+$("screenshot").onclick = (e) => confirm(e.target, act("screenshot"), "Saved");
+$("finish").onclick = (e) => confirm(e.target, act("finish"), "Writing the note");
+$("note").onsubmit = (event) => {
+  event.preventDefault();
+  const text = $("text").value.trim();
+  if (!text) return;
+  $("text").value = "";
+  confirm(event.submitter || $("note").querySelector("button"), act("note", text), "Added");
+};
+$("pause").onclick = async () => {
+  await send({ type: "pause", paused: !paused });
+  await refresh();
+};
+
+await refresh();
+setInterval(refresh, 1500);

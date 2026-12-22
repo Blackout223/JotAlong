@@ -1,0 +1,270 @@
+import http.server
+import json
+import re
+import threading
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from autonotes_core.exporters.base import ExportError, fill_template, safe_name, split_note
+from autonotes_core.exporters.logseq import outline
+from autonotes_core.models import Lesson, Note, Question
+from autonotes_core.render import anki, esc
+from PIL import Image
+
+NOTE = """# IAM
+
+[Watch the lesson](https://learn.test/2)
+
+> [!abstract] About this note
+> Built by rules.
+
+## Key concepts
+
+- **Role**: A role grants temporary access. ([00:10](https://learn.test/2?start=10))
+    - *In simpler words (added by AI):* A visitor badge.
+
+### Commands
+
+```bash
+aws iam list-roles
+
+aws sts get-caller-identity
+```
+
+![Screenshot at 00:12](frame:1)
+
+- **Role** was introduced in [Introduction](lesson:1)
+
+> [!question]- What is a role?
+> A role grants temporary access.
+"""
+
+
+@pytest.fixture
+def ready(app):
+    """Two lessons with notes, the second with a screenshot and a link to the first."""
+    first = app.lesson(key="a:1", title="Introduction", course="AWS Solutions Architect", number=1)
+    app.store.save_note(first, "rules", {"memory": {}}, "# Introduction\n\nWelcome.\n")
+    second = app.lesson(key="a:2", title="IAM: users/roles?", course="AWS Solutions Architect", number=2)
+    path = app.store.lesson_dir(second) / "x.jpg"
+    Image.new("RGB", (64, 36), "navy").save(path)
+    assert app.store.add_frame(second, 12, f"{second}/x.jpg", "00", "scene") == 1
+    app.store.save_note(second, "rules", {"memory": {}, "keywords": ["IAM role"]}, NOTE)
+    return app, second
+
+
+def test_markdown_folder_structure(ready):
+    app, lesson = ready
+    app.pipeline.export(1)
+    result = app.pipeline.export(lesson)
+    course = app.home / "notes" / "Courses" / "AWS Solutions Architect"
+    assert sorted(p.name for p in course.iterdir()) == [
+        "Attachments",
+        "Lesson 01 - Introduction.md",
+        "Lesson 02 - IAM users roles.md",
+    ]
+    text = Path(result.target).read_text()
+    image = re.search(r"!\[Screenshot at 00:12\]\((Attachments/[\w.-]+)\)", text)
+    assert (course / image[1]).is_file()
+    assert 'title: "IAM: users/roles?"' in text and "  - iam-role" in text
+    assert "[!" not in text and "frame:" not in text and "lesson:1" not in text
+    assert text.endswith("## My notes\n\n")
+
+
+def test_exporting_again_never_makes_a_second_note(ready):
+    app, lesson = ready
+    app.pipeline.export(lesson)
+    assert app.pipeline.export(lesson).status == "unchanged"
+    app.store.run("DELETE FROM exports")  # even without a record of the first export
+    app.pipeline.export(lesson)
+    assert len(app.notes()) == 1
+
+
+def test_own_notes_and_properties_survive_a_rewrite(ready):
+    app, lesson = ready
+    path = Path(app.pipeline.export(lesson).target)
+    text = path.read_text().replace("platform: generic", "platform: generic\nstatus: reviewed\naliases:\n  - Access")
+    path.write_text(text + "Ask about SCPs.\n")
+    app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", "short-lived"))
+    assert app.pipeline.export(lesson).status == "written"
+    after = path.read_text()
+    assert "short-lived" in after and after.endswith("Ask about SCPs.\n")
+    assert "status: reviewed\naliases:\n  - Access" in after
+
+
+def test_edits_inside_the_note_are_never_overwritten(ready):
+    app, lesson = ready
+    path = Path(app.pipeline.export(lesson).target)
+    path.write_text(path.read_text().replace("A role grants", "I think a role grants"))
+    app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", "short-lived"))
+    for _ in range(2):
+        result = app.pipeline.export(lesson)
+        assert result.status == "kept" and "I think a role" in path.read_text()
+    assert app.pipeline.export(lesson, force=True).status == "written"
+    assert "short-lived" in path.read_text()
+    assert "I think a role" in next((app.home / "backups").iterdir()).read_text()
+
+
+def test_renaming_and_moving(ready):
+    app, lesson = ready
+    old = Path(app.pipeline.export(lesson).target)
+    app.store.rename_lesson(lesson, "Identity", "AWS Solutions Architect", 3)
+    new = Path(app.pipeline.export(lesson).target)
+    assert new.name == "Lesson 03 - Identity.md" and not old.exists()
+    elsewhere = app.home / "notes" / "Archive" / "my iam.md"
+    elsewhere.parent.mkdir()
+    new.rename(elsewhere)
+    assert app.pipeline.export(lesson).target == str(elsewhere)
+    assert app.notes() == [elsewhere]
+
+
+def test_a_file_of_someone_else_is_left_alone(ready):
+    app, lesson = ready
+    taken = app.home / "notes/Courses/AWS Solutions Architect/Lesson 02 - IAM users roles.md"
+    taken.parent.mkdir(parents=True)
+    taken.write_text("mine")
+    assert Path(app.pipeline.export(lesson).target).name == "Lesson 02 - IAM users roles (2).md"
+    assert taken.read_text() == "mine"
+
+
+def test_obsidian(ready):
+    app, lesson = ready
+    vault = app.home / "My Vault"
+    app.config.update({"destination": "obsidian", "obsidian_vault": str(vault)})
+    with pytest.raises(ExportError, match="not an Obsidian vault"):
+        app.pipeline.export(lesson)
+    (vault / ".obsidian").mkdir(parents=True)
+    app.pipeline.export(1)
+    result = app.pipeline.export(lesson)
+    text = Path(result.target).read_text()
+    assert "> [!question]- What is a role?" in text
+    assert "[[Lesson 01 - Introduction]]" in text
+    embed = re.search(r"!\[\[(.+?)\|", text)[1]
+    assert (vault / embed).is_file()
+    assert result.open_url.startswith("obsidian://open?vault=My%20Vault&file=Courses%2FAWS")
+
+
+def test_logseq(ready):
+    app, lesson = ready
+    graph = app.home / "graph"
+    (graph / "logseq").mkdir(parents=True)
+    (graph / "logseq" / "config.edn").write_text("{}")
+    app.config.update({"destination": "logseq", "logseq_graph": str(graph)})
+    path = Path(app.pipeline.export(lesson).target)
+    assert path.name == "Courses___AWS Solutions Architect___Lesson 02 - IAM users roles.md"
+    text = path.read_text()
+    assert "\n- # IAM\n" in text and "\n\t- ## Key concepts\n\t\t- **Role**" in text
+    assert "\n\t\t\t- ```bash\n\t\t\t  aws iam list-roles\n\t\t\t  \n\t\t\t  aws sts" in text
+    assert "../assets/" in text
+    assert app.pipeline.export(lesson).status == "unchanged"
+
+
+def test_logseq_nesting():
+    assert outline("## A\n\n- x\n    - y\n\n### B\n\ntext") == "\t- ## A\n\t\t- x\n\t\t\t- y\n\t\t- ### B\n\t\t\t- text"
+
+
+@pytest.fixture
+def joplin():
+    """Stands in for Joplin's local API, as described in its reference."""
+    state = {"folders": [], "notes": {}, "resources": {}, "calls": []}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_): ...
+
+        def answer(self, data, code=200):
+            body = json.dumps(data).encode()
+            self.send_response(code)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def handle_any(self):
+            url = urlsplit(self.path)
+            kind, _, key = url.path.strip("/").partition("/")
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            state["calls"].append((self.command, kind))
+            if parse_qs(url.query).get("token") != ["secret"]:
+                return self.answer({"error": "Forbidden"}, 403)
+            if kind == "folders" and self.command == "GET":
+                return self.answer({"items": state["folders"], "has_more": False})
+            if kind == "folders":
+                state["folders"].append({**json.loads(body), "id": f"f{len(state['folders'])}"})
+                return self.answer(state["folders"][-1])
+            if kind == "resources" and self.command == "POST":
+                props = json.loads(re.search(rb'name="props"\r\n\r\n(.+?)\r\n', body)[1])
+                state["resources"][props["id"]] = body
+                return self.answer({"id": props["id"]})
+            if self.command == "POST":
+                note = json.loads(body)
+                assert note["id"] not in state["notes"]
+                state["notes"][note["id"]] = note
+                return self.answer(note)
+            if key not in state[kind]:
+                return self.answer({"error": "Not Found"}, 404)
+            if self.command == "PUT":
+                state[kind][key].update(json.loads(body))
+            return self.answer(state[kind][key] if kind == "notes" else {"id": key})
+
+        do_GET = do_POST = do_PUT = handle_any
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}", state
+    server.shutdown()
+
+
+def test_joplin(ready, joplin):
+    app, lesson = ready
+    url, state = joplin
+    app.config.update({"destination": "joplin", "joplin_url": url, "joplin_token": "wrong"})
+    with pytest.raises(ExportError, match="refused the token"):
+        app.pipeline.export(lesson)
+    app.config.update({"joplin_token": "secret"})
+    app.pipeline.export(lesson)
+    app.pipeline.export(lesson)
+    [note] = state["notes"].values()
+    assert note["title"] == "Lesson 02 - IAM users roles"
+    assert [f["title"] for f in state["folders"]] == ["Courses", "AWS Solutions Architect"]
+    assert re.search(r"!\[Screenshot at 00:12\]\(:/([0-9a-f]{32})\)", note["body"])[1] in state["resources"]
+    note["body"] += "Mine."
+    app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", "short-lived"))
+    assert app.pipeline.export(lesson).status == "written"
+    assert "short-lived" in note["body"] and note["body"].endswith("Mine.")
+    note["body"] = note["body"].replace("A role", "My role")
+    assert app.pipeline.export(lesson).status == "kept"
+
+
+def test_joplin_token_never_leaves_this_computer(app):
+    from autonotes_core.exporters.joplin import JoplinExporter
+
+    app.config.update({"joplin_url": "http://evil.example:41184", "joplin_token": "secret"})
+    assert JoplinExporter(app.config.all(), app.home).check()[0] is False
+
+
+@pytest.mark.parametrize("name", ["../../etc/passwd", "CON", "a/b\\c", "...", "x" * 400, "tab\tnew\nline", ""])
+def test_names_are_safe_everywhere(name):
+    result = safe_name(name)
+    assert result and not re.search(r'[<>:"/\\|?*\x00-\x1f]', result)
+    assert result.strip(". ") == result and len(result) <= 101 and result.lower() != "con"
+
+
+def test_a_title_cannot_leave_the_folder():
+    lesson = Lesson(1, "k", "", "../../x", "..", 1)
+    assert fill_template("../{course}/{lesson} - {title}", lesson) == ["Untitled", "Lesson 01 - x"]
+    assert fill_template("{course}/{lesson} - {title}", Lesson(1, "k", "", "Pods", "K8s")) == ["K8s", "Pods"]
+
+
+def test_splitting_a_note_without_marks():
+    assert split_note("just text") == ({}, "just text", "")
+
+
+def test_captured_text_cannot_inject_markup():
+    assert esc("<img src=x> [[Link]] *x*") == "\\<img src=x> \\[\\[Link\\]\\] \\*x\\*"
+    assert esc("# not a heading") == "\\# not a heading"
+    assert esc("Use `a[0]` here") == "Use `a[0]` here"
+
+
+def test_anki_cards():
+    note = Note("t", "rules", flashcards=[Question("What is\ta Pod?", "A unit\nof work"), Question("No answer")])
+    assert anki(note, "K8s & co").splitlines()[-1] == "What is a Pod?\tA unit of work"

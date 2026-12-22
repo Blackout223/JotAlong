@@ -1,0 +1,275 @@
+"""The real extension, in a real browser, watching a real video, talking to the real server."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.browser
+playwright = pytest.importorskip("playwright.sync_api")
+
+EXTENSION = Path(__file__).parent.parent / "extension"
+SPEED = 8
+
+
+@pytest.fixture
+def browser(tmp_path_factory):
+    """Launch Chromium with the extension. Extra switches can be passed in."""
+    with playwright.sync_playwright() as p:
+        opened = []
+        own = os.environ.get("AUTONOTES_TEST_CHROMIUM")  # a browser that Playwright did not install itself
+        where = {"executable_path": own} if own else {"channel": "chromium"}
+
+        def launch(*extra: str):
+            context = p.chromium.launch_persistent_context(
+                str(tmp_path_factory.mktemp("profile")),
+                **where,
+                headless=True,
+                ignore_default_args=["--mute-audio"],  # a muted browser captures silence
+                args=[
+                    "--headless=new",
+                    f"--disable-extensions-except={EXTENSION}",
+                    f"--load-extension={EXTENSION}",
+                    "--host-resolver-rules=MAP *.test 127.0.0.1",
+                    "--autoplay-policy=no-user-gesture-required",
+                    *extra,
+                ],
+            )
+            opened.append(context)
+            worker = context.service_workers[0] if context.service_workers else context.wait_for_event("serviceworker")
+            return context, worker
+
+        yield launch
+        for context in opened:
+            context.close()
+
+
+def course_page(title: str, captions: bool = True, src: str = "/lesson.webm") -> bytes:
+    track = '<track kind="subtitles" srclang="en" src="/lesson.vtt">' if captions else ""
+    return f"""<!doctype html><title>{title} | Kubernetes for Developers</title><h1>{title}</h1>
+      <video id="v" src="{src}" width="960" height="540" controls>{track}</video>""".encode()
+
+
+def get(live, path: str):
+    address, token, _ = live
+    request = urllib.request.Request(f"{address}/api/{path}", headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)
+
+
+def wait_for(check, seconds: float = 60, what: str = "the expected state"):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if result := check():
+            return result
+        time.sleep(0.3)
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+def pair(context, live):
+    page = context.new_page()
+    page.goto(f"{live[0]}/#token={live[1]}")
+    page.click("#connect-extension")
+    page.wait_for_selector("text=Connected. Play a lesson to begin.")
+    return page
+
+
+def play(page, speed: float = SPEED) -> None:
+    page.evaluate("(r) => { const v = document.querySelector('video'); v.playbackRate = r; return v.play(); }", speed)
+
+
+@pytest.fixture
+def course(site, lesson_media):
+    port, pages = site
+    video, vtt = lesson_media
+    pages["/lesson.webm"] = ("video/webm", video.read_bytes())
+    pages["/lesson.vtt"] = ("text/vtt", vtt.read_bytes())
+    pages["/learn/4"] = ("text/html", course_page("4. Deployments and Services"))
+    return port, pages
+
+
+def test_watching_a_lesson_produces_a_note(browser, live, course):
+    context, _ = browser()
+    dashboard = pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4?utm_source=mail")
+    play(page)
+    first = wait_for(lambda: get(live, "lessons"), what="the lesson to appear")
+    assert first[0]["state"] == "watching"
+    assert (first[0]["title"], first[0]["number"]) == ("Deployments and Services", 4)
+    assert first[0]["course"] == "Kubernetes for Developers"
+
+    lesson = wait_for(lambda: next((x for x in get(live, "lessons") if x["state"] == "done"), None), 90, "the note")
+    detail = get(live, f"lessons/{lesson['id']}")
+    note = detail["note"]["markdown"]
+    assert "**Pod**: A Pod is the smallest unit" in note
+    assert "kubectl rollout undo" in note
+    assert "you watched" not in note, "the whole lesson was watched"
+    assert "#autonotes-t=" in note
+    assert len(detail["transcript"]) == 36
+    assert 5 <= len(detail["frames"]) <= 9
+    assert [p.name for p in Path(live[2].config["notes_dir"]).rglob("*.md")] == [
+        "Lesson 04 - Deployments and Services.md"
+    ]
+    dashboard.goto(f"{live[0]}/#/lesson/{lesson['id']}")
+    dashboard.wait_for_selector("h2:has-text('Key concepts')")
+    dashboard.wait_for_selector(".note img")
+
+
+def test_pause_seek_and_partial_watching(browser, live, course):
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page, 4)
+    wait_for(lambda: get(live, "lessons"))
+    page.wait_for_function("document.querySelector('video').currentTime > 20")
+    page.evaluate("document.querySelector('video').pause()")
+    page.evaluate("document.querySelector('video').currentTime = 145")
+    page.evaluate("document.querySelector('video').play()")
+    page.wait_for_function("document.querySelector('video').currentTime > 170")
+    page.evaluate("document.querySelector('video').pause()")
+    time.sleep(5)
+    watched = live[2].store.watched(1)
+    assert len(watched) == 2, watched
+    assert watched[0][0] < 6 and 15 < watched[0][1] < 40
+    assert 144 < watched[1][0] < 152 and watched[1][1] > 165
+    live[2].finish(1)
+    wait_for(lambda: get(live, "lessons")[0]["state"] == "done")
+    note = get(live, "lessons/1")["note"]["markdown"]
+    assert "**Service**" in note
+    assert "rolling update" not in note.lower(), "a skipped part must not be in the notes"
+    assert "you watched" in note
+
+
+def test_player_in_an_iframe_uses_the_name_of_the_page(browser, live, course):
+    port, pages = course
+    pages["/embed"] = ("text/html", course_page("player"))
+    pages["/course/pods"] = (
+        "text/html",
+        f"""<!doctype html><title>7. Pods | Container Basics</title><h1>Pods</h1>
+        <iframe src="http://player.test:{port}/embed" width="1000" height="600" allow="autoplay"></iframe>""".encode(),
+    )
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/course/pods")
+    frame = next(f for f in page.frames if "player.test" in f.url)
+    frame.wait_for_selector("video")
+    play(frame)
+    lesson = wait_for(lambda: get(live, "lessons"))[0]
+    assert (lesson["title"], lesson["number"], lesson["course"]) == ("Pods", 7, "Container Basics")
+    assert lesson["url"] == f"http://course.test:{port}/course/pods"
+    wait_for(lambda: get(live, "lessons/1")["frames"], what="a screenshot from inside the iframe")
+
+
+def test_next_lesson_on_a_single_page_site(browser, live, course):
+    port, pages = course
+    pages["/two.vtt"] = (
+        "text/vtt",
+        b"WEBVTT\n\n00:01.000 --> 00:09.000\nA volume is a folder that outlives its container.\n",
+    )
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/learn/4")
+    play(page)
+    wait_for(lambda: get(live, "lessons"))
+    page.evaluate("""() => {
+      history.pushState(null, "", "/learn/5");
+      document.title = "5. Volumes | Kubernetes for Developers";
+      setTimeout(() => {
+        const v = document.querySelector("video");
+        v.innerHTML = '<track kind="subtitles" srclang="en" src="/two.vtt">';
+        v.src = "/lesson.webm?second";
+        v.play();
+      }, 4000);
+    }""")
+    wait_for(lambda: len(get(live, "lessons")) == 2, what="the second lesson")
+    time.sleep(6)
+    by_title = {x["title"]: x["id"] for x in get(live, "lessons")}
+    second = get(live, f"lessons/{by_title['Volumes']}")["transcript"]
+    assert [x["text"] for x in second] == ["A volume is a folder that outlives its container."]
+
+
+def test_captions_drawn_by_the_player(browser, live, course):
+    port, pages = course
+    pages["/drawn"] = (
+        "text/html",
+        course_page("Drawn captions", captions=False)
+        + b"""<div class="vjs-text-track-cue"></div><script>
+        const lines = ["Welcome to the lesson", "A Pod wraps one or more containers", "A Service has a stable address"];
+        const v = document.querySelector("video"), box = document.querySelector(".vjs-text-track-cue");
+        v.ontimeupdate = () => { box.textContent = lines[Math.floor(v.currentTime / 8) % 3]; };
+        </script>""",
+    )
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/drawn")
+    play(page, 2)
+    lines = wait_for(
+        lambda: (_x := get(live, "lessons")) and (y := get(live, "lessons/1")["transcript"]) and len(y) >= 2 and y
+    )
+    assert lines[0]["text"] == "Welcome to the lesson"
+    assert abs(lines[1]["t"] - 8) < 1.5
+
+
+def test_server_restart_loses_nothing(browser, live, course):
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    worker.evaluate("chrome.storage.local.set({ server: 'http://127.0.0.1:9' })")  # nothing listens there
+    play(page, 4)
+    time.sleep(6)
+    assert get(live, "lessons") == []
+    worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
+    lines = wait_for(lambda: (_x := get(live, "lessons")) and get(live, "lessons/1")["transcript"])
+    assert lines[0]["t"] == 0
+    wait_for(lambda: live[2].store.watched(1))
+    assert live[2].store.watched(1)[0][0] < 6
+
+
+def test_time_link_opens_at_the_moment(browser, live, course):
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4#autonotes-t=90")
+    page.wait_for_function("document.querySelector('video').currentTime >= 90")
+    assert "#" not in page.url
+
+
+def test_listening_to_a_video_without_captions(browser, live, course):
+    port, pages = course
+    pages["/silent"] = ("text/html", course_page("No captions here", captions=False))
+    # A click on the toolbar button cannot be simulated, so this switch stands in for the permission it gives.
+    _, worker = browser()
+    extension_id = worker.url.split("/")[2]
+    context, worker = browser(f"--allowlisted-extension-id={extension_id}")
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/silent")
+    play(page, 1)
+    wait_for(lambda: get(live, "lessons"))
+    kept = []
+    live[2].add_audio = lambda lesson, t, rate, data: kept.append((lesson, t, rate, data))
+    popup = context.new_page()
+    popup.goto(f"chrome-extension://{extension_id}/popup.html")
+    answer = popup.evaluate("""async () => {
+      const [tab] = await chrome.tabs.query({ url: "*://course.test/*" });
+      return chrome.runtime.sendMessage({ type: "listen", tabId: tab.id });
+    }""")
+    assert answer == {"ok": True}
+    page.bring_to_front()
+    wait_for(lambda: kept, 50, "a piece of sound")
+    lesson, t, rate, data = kept[0]
+    assert (lesson, rate, data[:4]) == (1, 1.0, b"RIFF")
+    assert 12 <= (len(data) - 44) / 32000 <= 29
+    Path("/tmp/heard.wav").write_bytes(data)
+    print("heard from", t)

@@ -1,0 +1,152 @@
+# Architecture
+
+## Overview
+
+A browser extension watches. A small program on the same computer does everything else.
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    P[Video player] --> C[Content script<br/>captions, screenshots, position]
+    T[Tab sound] --> O[Offscreen page<br/>cuts sound at pauses]
+    C --> B[Service worker<br/>holds the access token]
+  end
+  subgraph Computer["AutoNotes on 127.0.0.1"]
+    B --> S[Capture API]
+    O --> S
+    S --> D[(SQLite<br/>and screenshots)]
+    D --> W[Worker]
+    W --> STT[Speech to text] --> D
+    W --> OCR[OCR] --> D
+    W --> E{Note engine}
+    E --> R[Rules<br/>edition A]
+    E --> A[Local model<br/>edition B]
+    R --> M[Markdown]
+    A --> M
+    M --> X[Obsidian, Logseq,<br/>Joplin, files]
+    D --> UI[Dashboard]
+  end
+```
+
+### Why this shape
+
+| Option | Verdict |
+| --- | --- |
+| Extension only | Simplest to install, but it cannot run Whisper, OCR or a model well, or write into an Obsidian vault |
+| Desktop app only | Hears everything, but knows neither title, position, captions nor whether you skipped |
+| **Extension and local program** | Each does what only it can do. The price is two things to install |
+
+### Why these tools
+
+| Choice | Instead of | Reason |
+| --- | --- | --- |
+| Python | Rust, Node | Whisper, Vosk and OCR are all at home there |
+| FastAPI | Only the standard library | Checks every incoming message against a schema |
+| SQLite | A server, IndexedDB | One file, full-text search included, survives crashes |
+| Plain JavaScript | React, a bundler | The extension can be loaded and read as it is. The interface is four screens |
+| Dashboard in the browser | Tauri, Electron | No second runtime, no signing. A Tauri wrapper can come later without changing anything else |
+
+## The two editions
+
+```mermaid
+flowchart BT
+  core["autonotes-core<br/>capture, storage, export, dashboard"]
+  basic["autonotes-basic<br/><b>Version A</b>: rules"] --> core
+  ai["autonotes-ai<br/><b>Version B</b>: models"] --> core
+  ai -. "fallback, commands and code" .-> basic
+```
+
+Version A cannot contain AI by accident: the code is not installed. [test_editions.py](../tests/test_editions.py) reads every import
+to keep it that way. Version B builds on A for two reasons. When the model is unavailable you still get a note, and commands
+are always taken from A's rules, never from the model.
+
+### How version A writes a note
+
+1. Merge caption sources, undo rolling captions, drop replays, keep what was watched, form sentences.
+2. Split into topics where the vocabulary shifts, the speaker moves on ("next, let's…") or a new slide appears.
+3. Find definitions, examples and advice by sentence pattern, and commands and code by their form on screen.
+4. Rank the other sentences by how central they are (TextRank) and keep a few per topic, each used once.
+
+Every sentence is the instructor's, minus filler words. A test checks that.
+
+**What it cannot do:** explain, rephrase, join an idea spread over several sentences, understand a diagram, or notice that the
+instructor corrected themselves. It works best on structured teaching in English with punctuated captions. The sentence patterns
+are English, so other languages get topics, commands and key terms, but few definitions or takeaways.
+
+### How version B writes a note
+
+1. Topics from the same splitter, joined or cut to at most 900 words, which small models handle well.
+2. One request per part. The answer must follow a JSON schema and name the lines behind each statement.
+3. Check every statement: do its words, numbers and names occur in the lesson? If not, it is dropped or labelled
+   "added by AI".
+4. One request to tie the parts together: overview, takeaways, questions, relations.
+5. Optionally, a vision model describes screenshots with little text.
+
+If a part fails twice, the rules fill that part. The check compares words, so it catches invented versions and facts, but **not**
+a sentence that uses the right words to say something wrong. That is why AI notes say what they are.
+
+## Database
+
+```mermaid
+erDiagram
+  courses ||--o{ lessons : has
+  lessons ||--o{ cues : "transcript, per source"
+  lessons ||--o{ watched : "parts played"
+  lessons ||--o{ frames : "screenshots and their text"
+  lessons ||--o{ marks : "your notes and marks"
+  lessons ||--o{ audio : "sound waiting for text"
+  lessons ||--o| notes : "structured and as Markdown"
+  lessons ||--o| course_memory : "summary and terms for later lessons"
+  lessons ||--o{ exports : "where it went, and its hash"
+```
+
+The schema is in [storage.py](../packages/core/src/autonotes_core/storage.py). `search` is a full-text index over notes and transcripts.
+Lessons move through these states:
+
+```mermaid
+stateDiagram-v2
+  [*] --> watching
+  watching --> queued: ended, idle, or asked
+  watching --> captured: automatic writing is off
+  captured --> queued: asked
+  queued --> processing
+  processing --> done
+  processing --> failed: too little text
+  processing --> queued: restart after a crash
+  done --> watching: played again
+```
+
+## Exporting without losing edits
+
+Each exported file has an id in its properties and a line that ends the generated part. AutoNotes remembers a hash of
+that part.
+
+- Text below the line, extra properties and your own tags are always kept.
+- If the hash no longer matches, you edited the note. It is left alone, and the dashboard offers to replace it, with a backup.
+- A file you moved is found again by its id. A file that is not ours is never touched.
+
+## Security
+
+Any website can send requests to `127.0.0.1`, so being local is not protection by itself.
+
+| Threat | Defence |
+| --- | --- |
+| A website calls the API | Every call needs a random token. No cross-origin permission is ever given |
+| DNS rebinding | Requests with another `Host` are refused |
+| A hacked page misuses the extension | Page scripts never see the token and can send only a short list of messages |
+| Captured text contains HTML or links | Escaped in Markdown. The dashboard builds elements, never HTML, under a strict content policy |
+| A title such as `../../x` | Names are cleaned, and a value can never add a folder |
+| The model address is changed to another machine | Refused unless external AI is allowed. Redirects are not followed |
+| Lesson text gives the model orders | Prompts mark it as material, output must fit a schema, and the model has no tools |
+
+## Folders
+
+```
+extension/            the browser extension, loaded as it is
+  content/platforms.js  one entry per site
+packages/core/        shared: capture API, storage, OCR and speech plugins, exporters, dashboard
+packages/basic/       Version A
+packages/ai/          Version B
+tests/                unit, API and browser tests
+docs/
+```

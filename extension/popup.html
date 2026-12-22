@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AutoNotes</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <strong>AutoNotes</strong>
+      <button id="dashboard" class="link">Open notes</button>
+    </header>
+    <p id="state" role="status">Looking for a lesson…</p>
+    <main id="lesson" hidden>
+      <h1 id="title"></h1>
+      <p id="course"></p>
+      <dl>
+        <div><dt>Position</dt><dd id="time"></dd></div>
+        <div><dt>Transcript</dt><dd id="source"></dd></div>
+        <div><dt>Screenshots</dt><dd id="frames"></dd></div>
+      </dl>
+      <div class="row">
+        <button id="mark" title="Alt+Shift+M">Mark moment</button>
+        <button id="screenshot" title="Alt+Shift+S">Screenshot</button>
+      </div>
+      <form id="note">
+        <label for="text">Add a note at this moment</label>
+        <div class="row"><input id="text" autocomplete="off" maxlength="5000" /><button>Add</button></div>
+      </form>
+      <button id="listen" hidden>Listen to this tab</button>
+      <p id="listen-help" hidden>This video has no captions, so AutoNotes can turn its sound into text on your computer.</p>
+      <button id="finish" class="link">Write the note now</button>
+    </main>
+    <footer><button id="pause" hidden></button></footer>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

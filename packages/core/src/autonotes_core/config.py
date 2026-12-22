@@ -1,0 +1,106 @@
+"""Settings and file locations. Settings are one readable JSON file; the access token is separate."""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import threading
+from pathlib import Path
+from typing import Any
+
+from platformdirs import user_data_dir, user_documents_dir
+
+DEFAULTS: dict[str, Any] = {
+    "engine": "rules",
+    "language": "en",
+    "notes_scope": "watched",  # watched | full
+    "auto_generate": True,
+    "idle_minutes": 3,
+    "speech": "auto",  # auto | off | plugin name. Only used when a video has no captions.
+    "whisper_model": "base",
+    "vosk_model": "",
+    "ocr": "auto",
+    "capture_frames": True,
+    "max_screenshots": 8,
+    "destination": "markdown",
+    "notes_dir": "",  # empty means Documents/AutoNotes
+    "obsidian_vault": "",
+    "logseq_graph": "",
+    "joplin_url": "http://127.0.0.1:41184",
+    "joplin_token": "",
+    "path_template": "Courses/{course}/{lesson} - {title}",
+    "attachments_template": "Courses/{course}/Attachments",
+    "template": "study",
+    "provider": "ollama",
+    "provider_url": "http://127.0.0.1:11434",
+    "provider_key": "",
+    "model": "qwen3.5:4b",
+    "vision_model": "",  # empty turns screenshot descriptions off
+    "allow_external": False,
+}
+SECRET_KEYS = {"joplin_token", "provider_key"}
+HIDDEN = "••••••"
+
+
+def data_dir() -> Path:
+    path = Path(os.environ.get("AUTONOTES_HOME") or user_data_dir("AutoNotes", appauthor=False))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _write_private(path: Path, text: str) -> None:
+    tmp = path.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    tmp.replace(path)
+
+
+class Config:
+    def __init__(self, home: Path, overrides: dict[str, Any] | None = None) -> None:
+        self.home = home
+        self.path = home / "settings.json"
+        self._lock = threading.Lock()
+        self._base = {**DEFAULTS, **(overrides or {})}
+        self._values: dict[str, Any] = {}
+        if self.path.exists():
+            try:
+                stored = json.loads(self.path.read_text("utf-8"))
+                self._values = {k: v for k, v in stored.items() if k in DEFAULTS}
+            except (ValueError, AttributeError):
+                self.path.replace(self.path.with_suffix(".broken.json"))
+
+    def all(self) -> dict[str, Any]:
+        return {**self._base, **self._values}
+
+    def __getitem__(self, key: str) -> Any:
+        return self.all()[key]
+
+    def public(self) -> dict[str, Any]:
+        return {k: (HIDDEN if v else "") if k in SECRET_KEYS else v for k, v in self.all().items()}
+
+    def update(self, changes: dict[str, Any]) -> None:
+        for key, value in changes.items():
+            if key not in DEFAULTS:
+                raise ValueError(f"unknown setting: {key}")
+            if type(value) is not type(DEFAULTS[key]):
+                raise ValueError(f"{key} must be {type(DEFAULTS[key]).__name__}")
+        with self._lock:
+            self._values.update({k: v for k, v in changes.items() if not (k in SECRET_KEYS and v == HIDDEN)})
+            _write_private(self.path, json.dumps(self._values, indent=2, ensure_ascii=False))
+
+    @property
+    def notes_dir(self) -> Path:
+        return Path(self["notes_dir"]).expanduser() if self["notes_dir"] else default_notes_dir()
+
+
+def default_notes_dir() -> Path:
+    return Path(user_documents_dir()) / "AutoNotes"
+
+
+def access_token(home: Path) -> str:
+    path = home / "token"
+    if not path.exists():
+        _write_private(path, secrets.token_urlsafe(32))
+    return path.read_text("utf-8").strip()

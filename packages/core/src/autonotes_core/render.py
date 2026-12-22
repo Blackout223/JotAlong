@@ -1,0 +1,205 @@
+"""Turn a structured note into Markdown.
+
+The result is the canonical form that is stored and edited in the dashboard. It uses Obsidian
+callouts, `frame:12` as the address of a screenshot and `lesson:12` for links to other lessons.
+Each exporter rewrites those for its own application.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .models import Code, Frame, Item, LessonData, Note
+from .templates import Template
+from .timeline import merge_ranges, stamp, to_sentences
+
+
+def esc(text: str) -> str:
+    """Keep captured text from being read as Markdown or HTML. Paired backticks stay, as inline code."""
+    parts = text.split("`") if text.count("`") % 2 == 0 else [text.replace("`", "'")]
+    parts = [p if i % 2 else re.sub(r"([<\[\]*])", r"\\\1", p) for i, p in enumerate(parts)]
+    return re.sub(r"^(\s*)([#>+-]|\d+\.)(?=\s)", r"\1\\\2", "`".join(parts))
+
+
+def fence(code: str, lang: str = "") -> str:
+    ticks = "`" * max(3, max((len(m) for m in re.findall(r"`+", code)), default=0) + 1)
+    return f"{ticks}{lang}\n{code.rstrip()}\n{ticks}"
+
+
+class Renderer:
+    def __init__(self, data: LessonData, note: Note, template: Template, max_screenshots: int = 8) -> None:
+        self.data, self.note, self.template = data, note, template
+        self.lesson = data.lesson
+        self.shots = choose_frames(data.frames, note, max_screenshots)
+
+    def time(self, t: float | None) -> str:
+        if t is None:
+            return ""
+        link = self.lesson.time_link
+        return f"[{stamp(t)}]({link.replace('{t}', str(int(t)))})" if link else stamp(t)
+
+    def item(self, item: Item) -> str:
+        label = {"screen": " *(on screen)*", "user": " *(you)*", "extra": " *(added by AI)*"}.get(item.origin, "")
+        when = f" ({self.time(item.t)})" if item.t is not None else ""
+        return f"{esc(item.text)}{label}{when}"
+
+    def bullets(self, items: list[Item]) -> str:
+        return "\n".join(f"- {self.item(i)}" for i in items)
+
+    def render(self) -> str:
+        out = [f"# {esc(self.lesson.title)}", self.header()]
+        for section in self.template.sections:
+            body = getattr(self, f"_{section}")()
+            if body:
+                out.append(f"## {self.template.heading(section)}\n\n{body}")
+        return "\n\n".join(out) + "\n"
+
+    def header(self) -> str:
+        lesson, note = self.lesson, self.note
+        facts = [f"[Watch the lesson]({lesson.url})" if lesson.url.startswith("http") else esc(lesson.url)]
+        if lesson.course:
+            facts.append(esc(lesson.course))
+        if lesson.duration:
+            facts.append(stamp(lesson.duration))
+            seen = sum(b - a for a, b in merge_ranges(self.data.watched))
+            if self.data.watched and seen < lesson.duration * 0.95:
+                facts.append(f"you watched {min(99, round(100 * seen / lesson.duration))}%")
+        ai = note.engine != "rules"
+        how = (
+            "Written by an AI model from this lesson. Commands and code are copied from the source, not"
+            " rewritten. Anything the lesson did not say is labelled as added by AI."
+            if ai
+            else "Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned."
+        )
+        lines = [" · ".join(facts), "", f"> [!abstract] About this note\n> {how}"]
+        lines += [f"> {esc(w)}" for w in note.warnings]
+        return "\n".join(lines)
+
+    def _overview(self) -> str:
+        return "\n\n".join(self.item(i) for i in self.note.overview)
+
+    def _marked(self) -> str:
+        out = []
+        sentences = to_sentences(self.data.cues)
+        for mark in self.data.marks:
+            if mark.kind == "note":
+                out.append(f"- {self.time(mark.t)} **Your note:** {esc(mark.text)}")
+            else:
+                # People press the key just after hearing something worth keeping.
+                near = [s.text for s in sentences if s.end > mark.t - 15 and s.start < mark.t + 1][-2:]
+                said = f" {esc(' '.join(near))}" if near else ""
+                out.append(f"- {self.time(mark.t)} **Marked important:**{said}")
+        return "\n".join(out)
+
+    def _concepts(self) -> str:
+        out = []
+        for c in self.note.concepts:
+            out.append(f"- **{esc(c.term)}**: {self.item(c.definition)}")
+            if c.simpler:
+                out.append(f"    - *In simpler words (added by AI):* {esc(c.simpler)}")
+        return "\n".join(out)
+
+    def _topics(self) -> str:
+        out = []
+        by_id = {f.id: f for f in self.shots}
+        for topic in self.note.topics:
+            parts = [f"### {esc(topic.title)}\n\n*{self.time(topic.start)} to {stamp(topic.end)}*"]
+            if topic.summary:
+                parts.append(self.item(topic.summary))
+            if topic.points:
+                parts.append(self.bullets(topic.points))
+            parts += [self.shot(by_id[i]) for i in topic.frame_ids if i in by_id]
+            if len(parts) > 1:
+                out.append("\n\n".join(parts))
+        return "\n\n".join(out)
+
+    def code(self, item: Code) -> str:
+        source = {"screen": "Read from the screen", "said": "Heard in the audio, so check the spelling"}
+        parts = [f"{source.get(item.origin, 'From the lesson')} at {self.time(item.t)}:"]
+        parts.append(fence(item.code, item.lang))
+        if item.explanation:
+            parts.append(f"*What it does (added by AI):* {esc(item.explanation)}")
+        return "\n\n".join(parts)
+
+    def _technical(self) -> str:
+        note, out = self.note, []
+        if note.tools:
+            out.append("**Tools and technologies:** " + ", ".join(esc(t) for t in note.tools))
+        if note.commands:
+            out.append("### Commands\n\n" + "\n\n".join(self.code(c) for c in note.commands))
+        if note.snippets:
+            out.append("### Code and configuration\n\n" + "\n\n".join(self.code(c) for c in note.snippets))
+        return "\n\n".join(out)
+
+    def _examples(self) -> str:
+        return self.bullets(self.note.examples)
+
+    def _relations(self) -> str:
+        return "\n".join(
+            f"- **{esc(r.a)}** {esc(r.relation)} "
+            + (
+                f"[{esc(r.b.split('|', 1)[1])}]({r.b.split('|', 1)[0]})"
+                if r.b.startswith("lesson:")
+                else f"**{esc(r.b)}**"
+            )
+            + (" *(added by AI)*" if r.origin == "extra" else "")
+            for r in self.note.relations
+        )
+
+    def _takeaways(self) -> str:
+        return self.bullets(self.note.takeaways)
+
+    def _questions(self) -> str:
+        out = []
+        for q in self.note.questions:
+            when = f" ({self.time(q.t)})" if q.t is not None else ""
+            answer = esc(q.answer) if q.answer else "Rewatch this part to check your answer."
+            out.append(f"> [!question]- {esc(q.question)}\n> {answer}{when}")
+        return "\n\n".join(out)
+
+    def _flashcards(self) -> str:
+        return "\n".join(f"- {esc(c.question)} :: {esc(c.answer)}" for c in self.note.flashcards)
+
+    def _timestamps(self) -> str:
+        return "\n".join(f"- {self.time(t.start)} {esc(t.title)}" for t in self.note.topics)
+
+    def shot(self, frame: Frame) -> str:
+        text = f"![Screenshot at {stamp(frame.t)}](frame:{frame.id})"
+        if description := self.note.frame_notes.get(frame.id):
+            text += f"\n\n*Screenshot described by AI:* {esc(description)}"
+        return text
+
+    def _screenshots(self) -> str:
+        used = {i for t in self.note.topics for i in t.frame_ids} if "topics" in self.template.sections else set()
+        return "\n\n".join(self.shot(f) for f in self.shots if f.id not in used)
+
+    def _transcript(self) -> str:
+        return "\n\n".join(f"{self.time(s.start)} {esc(s.text)}" for s in to_sentences(self.data.cues))
+
+
+def choose_frames(frames: list[Frame], note: Note, limit: int) -> list[Frame]:
+    """Keep every screenshot the person took, then those with the most content, spread over the lesson."""
+    manual = [f for f in frames if f.reason == "manual"]
+    auto = [f for f in frames if f.reason != "manual"]
+    code_times = [c.t for c in note.commands + note.snippets if c.t is not None]
+
+    def value(frame: Frame) -> float:
+        return min(len(frame.text), 600) / 600 + any(abs(frame.t - t) < 1 for t in code_times)
+
+    room = max(0, limit - len(manual))
+    if len(auto) > room and room:
+        size = len(auto) / room
+        auto = [max(auto[int(i * size) : int((i + 1) * size)], key=value) for i in range(room)]
+    return sorted(manual + auto[:room], key=lambda f: f.t)
+
+
+def anki(note: Note, tag: str) -> str:
+    """Tab-separated cards for Anki's File > Import."""
+    clean = str.maketrans({"\t": " ", "\n": " ", "\r": " "})
+    cards = [(c.question, c.answer) for c in note.flashcards] or [
+        (q.question, q.answer) for q in note.questions if q.answer
+    ]
+    cards += [(f"What does this do? {c.code}", c.explanation) for c in note.commands if c.explanation]
+    tag = re.sub(r"[^\w-]+", "-", tag).strip("-")
+    head = f"#separator:tab\n#html:false\n#tags:AutoNotes {tag}\n"
+    return head + "".join(f"{a.translate(clean)}\t{b.translate(clean)}\n" for a, b in cards if b)

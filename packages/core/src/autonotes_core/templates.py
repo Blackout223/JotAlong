@@ -1,0 +1,81 @@
+"""Note templates: which sections a note has, in what order, and what they are called."""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HEADINGS = {
+    "overview": "Overview",
+    "marked": "Moments you marked",
+    "concepts": "Key concepts",
+    "topics": "Lesson notes",
+    "technical": "Technical notes",
+    "examples": "Practical examples",
+    "relations": "How the ideas connect",
+    "takeaways": "Important takeaways",
+    "questions": "Revision questions",
+    "flashcards": "Flashcards",
+    "timestamps": "Video timestamps",
+    "screenshots": "Screenshots",
+    "transcript": "Transcript",
+}
+
+
+@dataclass
+class Template:
+    name: str
+    description: str
+    sections: list[str]
+    headings: dict[str, str] = field(default_factory=dict)
+
+    def heading(self, section: str) -> str:
+        return self.headings.get(section, HEADINGS[section])
+
+
+BUILT_IN = {
+    "study": Template(
+        "study",
+        "Everything: concepts, notes by topic, commands, questions and screenshots.",
+        [
+            "overview",
+            "marked",
+            "concepts",
+            "topics",
+            "technical",
+            "examples",
+            "relations",
+            "takeaways",
+            "questions",
+            "flashcards",
+            "timestamps",
+            "screenshots",
+        ],
+    ),
+    "concise": Template(
+        "concise",
+        "One page: overview, concepts, commands and takeaways.",
+        ["overview", "marked", "concepts", "technical", "takeaways"],
+    ),
+    "revision": Template(
+        "revision",
+        "For exam practice: takeaways, questions and flashcards first.",
+        ["overview", "takeaways", "questions", "flashcards", "concepts", "technical", "timestamps"],
+    ),
+}
+
+
+def load_templates(home: Path) -> dict[str, Template]:
+    """Built-in templates plus any .toml file in the templates folder. A bad file is skipped."""
+    found = dict(BUILT_IN)
+    for path in sorted((home / "templates").glob("*.toml")):
+        try:
+            raw = tomllib.loads(path.read_text("utf-8"))
+            sections = [s for s in raw["sections"] if s in HEADINGS]
+            headings = {k: str(v) for k, v in raw.get("headings", {}).items() if k in HEADINGS}
+        except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError, AttributeError):
+            continue
+        if sections:
+            found[path.stem] = Template(path.stem, str(raw.get("description", "")), sections, headings)
+    return found

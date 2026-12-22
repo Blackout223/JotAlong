@@ -46,7 +46,7 @@ uv run --package autonotes-basic --extra ocr autonotes
 The first start downloads what it needs, so it takes longer. When it is ready, the dashboard opens in your browser. If it opens in
 another browser, copy the whole address from the window into Chrome, Edge or Brave.
 
-**On a Mac with an Intel processor,** leave out `--extra ocr`. To read commands from the screen there, install
+**On a Mac with an Intel processor, or with a macOS older than 15,** leave out `--extra ocr`. To read commands from the screen there, install
 [Homebrew](https://brew.sh) and run `brew install tesseract`.
 
 Leave the window open while you watch. Closing it stops AutoNotes.

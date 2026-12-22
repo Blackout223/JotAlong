@@ -28,6 +28,8 @@ If the model is unavailable, the AI edition writes the model-free note instead.
 
 ## Install
 
+New to this? [How to run AutoNotes](RUNNING.md) explains every step.
+
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). It brings Python with it.
 2. Get this project and start it:
 

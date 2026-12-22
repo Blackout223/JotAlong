@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import wave
 from functools import cache
 from typing import Any
 
@@ -13,7 +14,17 @@ from ..models import Cue
 def _model(name: str) -> Any:
     from faster_whisper import WhisperModel
 
-    return WhisperModel(name, device="auto", compute_type="default")
+    return WhisperModel(name, device="auto", compute_type="auto")
+
+
+def _samples(wav_path: str) -> Any:
+    """The sound as Whisper wants it. Reading the file here avoids PyAV, which breaks between versions."""
+    import numpy as np
+
+    with wave.open(wav_path) as wav:
+        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, 16000):
+            raise ValueError("Whisper needs 16-bit mono sound at 16 kHz.")
+        return np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2").astype("float32") / 32768
 
 
 class WhisperTranscriber:
@@ -30,7 +41,7 @@ class WhisperTranscriber:
 
     def transcribe(self, wav_path: str, language: str) -> list[Cue]:
         segments, _ = _model(self.model).transcribe(
-            wav_path,
+            _samples(wav_path),
             language=language.split("-")[0] or None,
             vad_filter=True,  # Whisper invents text during silence unless silence is removed
             condition_on_previous_text=False,

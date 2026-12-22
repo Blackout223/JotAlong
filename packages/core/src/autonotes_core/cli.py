@@ -147,7 +147,11 @@ def _import_audio(file: Path, tmp: Path, pipeline: Pipeline, store: Store, lesso
     wav = tmp / "audio.wav"
     _ffmpeg(file, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(wav))
     if wav.exists():
-        cues = engine.transcribe(str(wav), store.lesson(lesson_id).language)
+        try:
+            cues = engine.transcribe(str(wav), store.lesson(lesson_id).language)
+        except Exception as error:  # noqa: BLE001
+            print(f"Speech recognition failed, so only the screen text is used: {error}", file=sys.stderr)
+            return
         store.add_cues(lesson_id, [Cue(c.start, c.end, c.text, "speech") for c in cues])
 
 

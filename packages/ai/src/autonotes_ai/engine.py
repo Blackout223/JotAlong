@@ -105,9 +105,7 @@ class AiEngine:
         if failed:
             note.warnings.append(f"The model failed on {failed} of {total} steps. Those use the model-free rules.")
         if dropped:
-            note.warnings.append(
-                f"{dropped} statements by the model were left out, because the lesson did not back them."
-            )
+            note.warnings.append(f"Statements by the model left out because the lesson did not back them: {dropped}.")
         note.memory = {
             "summary": " ".join(i.text for i in note.overview)[:600],
             "terms": {c.term: c.definition.text for c in note.concepts},

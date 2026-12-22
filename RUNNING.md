@@ -117,6 +117,9 @@ Both versions share the same lessons and settings, so you can switch at any time
 | "No captions" | Turn captions on in the player, or use **Listen to this tab** |
 | No screenshots | The site protects its picture. Notes from captions still work |
 
+**In Brave,** if the button shows a red ! while AutoNotes is running, or if no screenshots appear, click the lion icon on the
+course page, turn Shields off for that site and reload it. This has not been tested in Brave itself yet.
+
 To see what is installed and what is missing, run `uv run --package autonotes-basic --extra ocr autonotes doctor`.
 
 The [user guide](docs/user-guide.md) covers everything else.

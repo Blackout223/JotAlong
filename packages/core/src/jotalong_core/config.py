@@ -25,7 +25,7 @@ DEFAULTS: dict[str, Any] = {
     "capture_frames": True,
     "max_screenshots": 8,
     "destination": "markdown",
-    "notes_dir": "",  # empty means Documents/LessonCairn
+    "notes_dir": "",  # empty means Documents/JotAlong
     "obsidian_vault": "",
     "logseq_graph": "",
     "joplin_url": "http://127.0.0.1:41184",
@@ -40,20 +40,23 @@ DEFAULTS: dict[str, Any] = {
     "vision_model": "",  # empty turns screenshot descriptions off
     "allow_external": False,
 }
-OLD_NAME = "AutoNotes"  # what the app was called until December 2026
+OLD_NAMES = ("LessonCairn", "AutoNotes")  # what the app was called in December 2026, newest first
 SECRET_KEYS = {"joplin_token", "provider_key"}
 HIDDEN = "••••••"
 
 
 def data_dir() -> Path:
-    path = Path(os.environ.get("LESSONCAIRN_HOME") or user_data_dir("LessonCairn", appauthor=False))
-    old = Path(user_data_dir(OLD_NAME, appauthor=False))
-    if not path.exists() and old.is_dir() and "LESSONCAIRN_HOME" not in os.environ:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            old.rename(path)
-        except OSError:  # the old version is still running
-            return old
+    path = Path(os.environ.get("JOTALONG_HOME") or user_data_dir("JotAlong", appauthor=False))
+    if not path.exists() and "JOTALONG_HOME" not in os.environ:
+        for name in OLD_NAMES:
+            old = Path(user_data_dir(name, appauthor=False))
+            if old.is_dir():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    old.rename(path)
+                except OSError:  # the old version is still running
+                    return old
+                break
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -105,8 +108,10 @@ class Config:
 
 
 def default_notes_dir() -> Path:
-    new, old = (Path(user_documents_dir()) / name for name in ("LessonCairn", OLD_NAME))
-    return old if old.is_dir() and not new.exists() else new  # notes stay where the person knows them
+    new, *old = (Path(user_documents_dir()) / name for name in ("JotAlong", *OLD_NAMES))
+    if new.exists():
+        return new
+    return next((x for x in old if x.is_dir()), new)  # notes stay where the person knows them
 
 
 def access_token(home: Path) -> str:

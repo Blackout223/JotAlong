@@ -13,8 +13,8 @@ from typing import Any, Protocol
 
 from ..models import Frame, Lesson
 
-END_MARK = "lessoncairn:end"
-OLD_END_MARK = "autonotes:end"  # in notes from before the app was renamed
+END_MARK = "jotalong:end"
+OLD_NAMES = {"lessoncairn": "LessonCairn", "autonotes": "AutoNotes"}  # in notes from before the app was renamed
 
 
 @dataclass
@@ -91,14 +91,14 @@ def digest(text: str) -> str:
 def frontmatter(bundle: Bundle) -> dict[str, Any]:
     lesson = bundle.lesson
     fields: dict[str, Any] = {
-        "lessoncairn_id": hashlib.sha256(lesson.key.encode()).hexdigest()[:16],
+        "jotalong_id": hashlib.sha256(lesson.key.encode()).hexdigest()[:16],
         "title": lesson.title,
         "course": lesson.course,
         "lesson": lesson.number,
         "source": lesson.url,
         "platform": lesson.platform,
         "created": lesson.created[:10],
-        "tags": ["lessoncairn", *(slug(k) for k in bundle.keywords[:5])],
+        "tags": ["jotalong", *(slug(k) for k in bundle.keywords[:5])],
     }
     return {k: v for k, v in fields.items() if v not in (None, "", [])}
 
@@ -134,7 +134,9 @@ def yaml_scalar(value: Any) -> str:
 def split_note(content: str) -> tuple[dict[str, str], str, str]:
     """Split a file into frontmatter blocks, our text, and whatever the person wrote below the end mark."""
     content = content.replace("\r\n", "\n")
-    content = content.replace(OLD_END_MARK, END_MARK, 1) if END_MARK not in content else content
+    for name in OLD_NAMES:
+        if END_MARK not in content:
+            content = content.replace(f"{name}:end", END_MARK, 1)
     blocks: dict[str, str] = {}
     match = re.match(r"---\n(.*?)\n---\n", content, re.S)
     if match:
@@ -146,7 +148,8 @@ def split_note(content: str) -> tuple[dict[str, str], str, str]:
             elif key:
                 blocks[key] += "\n" + line
         content = content[match.end() :]
-    blocks.pop("autonotes_id", None)
+    for name in OLD_NAMES:
+        blocks.pop(f"{name}_id", None)
     body, mark, own = content.partition(END_MARK)
     if not mark:
         return blocks, body, ""
@@ -193,7 +196,7 @@ class FileExporter:
         return text
 
     def end_line(self) -> str:
-        return f"<!-- {END_MARK} Write below this line. LessonCairn never changes it. -->"
+        return f"<!-- {END_MARK} Write below this line. JotAlong never changes it. -->"
 
     def open_url(self, path: Path) -> str:
         return ""
@@ -208,7 +211,7 @@ class FileExporter:
         if not ok:
             raise ExportError(message)
         fields = frontmatter(bundle)
-        path = self._existing(bundle, fields["lessoncairn_id"])
+        path = self._existing(bundle, fields["jotalong_id"])
         wanted = self.note_path(bundle)
         old = None
         if path is None:
@@ -241,7 +244,7 @@ class FileExporter:
         return Result(status, str(path), digest(body), "", self.open_url(path))
 
     def _renamed(self, bundle: Bundle, path: Path, wanted: Path) -> bool:
-        """Follow a rename made in LessonCairn, but leave a file alone that the person moved."""
+        """Follow a rename made in JotAlong, but leave a file alone that the person moved."""
         last = (bundle.previous or {}).get("target")
         return (
             path != wanted and last == str(path) and not re.fullmatch(re.escape(wanted.stem) + r" \(\d+\)", path.stem)

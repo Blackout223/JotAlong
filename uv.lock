@@ -8,10 +8,10 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "lessoncairn-ai",
-    "lessoncairn-basic",
-    "lessoncairn-core",
-    "lessoncairn-workspace",
+    "jotalong-ai",
+    "jotalong-basic",
+    "jotalong-core",
+    "jotalong-workspace",
 ]
 
 [[package]]
@@ -46,65 +46,65 @@ wheels = [
 ]
 
 [[package]]
-name = "lessoncairn-ai"
+name = "jotalong-ai"
 version = "0.1.0"
 source = { editable = "packages/ai" }
 dependencies = [
-    { name = "lessoncairn-basic" },
-    { name = "lessoncairn-core" },
+    { name = "jotalong-basic" },
+    { name = "jotalong-core" },
 ]
 
 [package.optional-dependencies]
 ocr = [
-    { name = "lessoncairn-core", extra = ["ocr"] },
+    { name = "jotalong-core", extra = ["ocr"] },
 ]
 vosk = [
-    { name = "lessoncairn-core", extra = ["vosk"] },
+    { name = "jotalong-core", extra = ["vosk"] },
 ]
 whisper = [
-    { name = "lessoncairn-core", extra = ["whisper"] },
+    { name = "jotalong-core", extra = ["whisper"] },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "lessoncairn-basic", editable = "packages/basic" },
-    { name = "lessoncairn-core", editable = "packages/core" },
-    { name = "lessoncairn-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
-    { name = "lessoncairn-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
-    { name = "lessoncairn-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
+    { name = "jotalong-basic", editable = "packages/basic" },
+    { name = "jotalong-core", editable = "packages/core" },
+    { name = "jotalong-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
+    { name = "jotalong-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
+    { name = "jotalong-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
 ]
 provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
-name = "lessoncairn-basic"
+name = "jotalong-basic"
 version = "0.1.0"
 source = { editable = "packages/basic" }
 dependencies = [
-    { name = "lessoncairn-core" },
+    { name = "jotalong-core" },
 ]
 
 [package.optional-dependencies]
 ocr = [
-    { name = "lessoncairn-core", extra = ["ocr"] },
+    { name = "jotalong-core", extra = ["ocr"] },
 ]
 vosk = [
-    { name = "lessoncairn-core", extra = ["vosk"] },
+    { name = "jotalong-core", extra = ["vosk"] },
 ]
 whisper = [
-    { name = "lessoncairn-core", extra = ["whisper"] },
+    { name = "jotalong-core", extra = ["whisper"] },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "lessoncairn-core", editable = "packages/core" },
-    { name = "lessoncairn-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
-    { name = "lessoncairn-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
-    { name = "lessoncairn-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
+    { name = "jotalong-core", editable = "packages/core" },
+    { name = "jotalong-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
+    { name = "jotalong-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
+    { name = "jotalong-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
 ]
 provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
-name = "lessoncairn-core"
+name = "jotalong-core"
 version = "0.1.0"
 source = { editable = "packages/core" }
 dependencies = [
@@ -142,13 +142,13 @@ requires-dist = [
 provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
-name = "lessoncairn-workspace"
+name = "jotalong-workspace"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "lessoncairn-ai" },
-    { name = "lessoncairn-basic" },
-    { name = "lessoncairn-core" },
+    { name = "jotalong-ai" },
+    { name = "jotalong-basic" },
+    { name = "jotalong-core" },
 ]
 
 [package.dev-dependencies]
@@ -162,9 +162,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "lessoncairn-ai", editable = "packages/ai" },
-    { name = "lessoncairn-basic", editable = "packages/basic" },
-    { name = "lessoncairn-core", editable = "packages/core" },
+    { name = "jotalong-ai", editable = "packages/ai" },
+    { name = "jotalong-basic", editable = "packages/basic" },
+    { name = "jotalong-core", editable = "packages/core" },
 ]
 
 [package.metadata.requires-dev]

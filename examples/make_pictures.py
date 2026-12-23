@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 
 import uvicorn
-from lessoncairn_core.config import access_token
-from lessoncairn_core.server import create_app
+from jotalong_core.config import access_token
+from jotalong_core.server import create_app
 from playwright.sync_api import sync_playwright
 
 OUT = Path(__file__).parent.parent / "docs" / "images"
@@ -41,7 +41,7 @@ def main(home: Path) -> None:
     threading.Thread(target=server.run, daemon=True).start()
     while not server.started:
         time.sleep(0.05)
-    own = os.environ.get("LESSONCAIRN_TEST_CHROMIUM")
+    own = os.environ.get("JOTALONG_TEST_CHROMIUM")
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=own) if own else p.chromium.launch()
         page = browser.new_page(viewport={"width": 1100, "height": 760})

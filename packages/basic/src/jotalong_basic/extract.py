@@ -9,9 +9,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
-from lessoncairn_core.media import layout_text
-from lessoncairn_core.models import Code, Concept, Frame, Item
-from lessoncairn_core.timeline import Sentence
+from jotalong_core.media import layout_text
+from jotalong_core.models import Code, Concept, Frame, Item
+from jotalong_core.timeline import Sentence
 
 from .text import clean_sentence, content_stems, find_tools, stem, words
 from .vocabulary import COMMANDS, SCREEN_COMMANDS, STOPWORDS

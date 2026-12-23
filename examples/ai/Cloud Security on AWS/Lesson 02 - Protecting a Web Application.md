@@ -1,5 +1,5 @@
 ---
-lessoncairn_id: "3113f1cd465a5016"
+jotalong_id: "3113f1cd465a5016"
 title: "Protecting a Web Application"
 course: "Cloud Security on AWS"
 lesson: 2
@@ -7,7 +7,7 @@ source: "https://course.example/cloud-security-on-aws-2"
 platform: generic
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - web-application
   - open
   - server
@@ -126,7 +126,7 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 - [00:00](https://course.example/cloud-security-on-aws-2?t=0) Protecting a Web Application with WAF and Security Groups
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

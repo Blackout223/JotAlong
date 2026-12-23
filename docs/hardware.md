@@ -1,6 +1,6 @@
 # Hardware, speed and cost
 
-Without AI, LessonCairn runs on almost any computer. With AI, it is comfortable with a graphics card, and slow but usable without one.
+Without AI, JotAlong runs on almost any computer. With AI, it is comfortable with a graphics card, and slow but usable without one.
 
 ## What to use on your computer
 
@@ -44,7 +44,7 @@ The 4B download tried here holds only the part that handles text. `ollama pull q
 
 **Course guides.** With the 2B model, the AI part of a guide for three short lessons took about one minute on this machine. The part made by rules takes well under a second.
 
-**Diagrams.** The 2B model describes a simple diagram well, but is not reliable at its arrows. For one test diagram, it named the arrows correctly in some runs and not in others. LessonCairn leaves out arrows that cannot be right, so you may get only the description and the labels.
+**Diagrams.** The 2B model describes a simple diagram well, but is not reliable at its arrows. For one test diagram, it named the arrows correctly in some runs and not in others. JotAlong leaves out arrows that cannot be right, so you may get only the description and the labels.
 
 **Quality.** The 4B model explained ideas in its own words and kept the parts of the note distinct. The 2B model tended to join sentences from the transcript, call instructions "examples", and repeat the overview in the questions. If 4B is too slow, the version without AI is often a better choice than 2B.
 

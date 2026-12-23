@@ -83,13 +83,19 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+OLD_DATABASES = ("lessoncairn.db", "autonotes.db")  # from before the app was renamed
+
+
 class Store:
     def __init__(self, home: Path) -> None:
         self.home = home
-        self.path = home / "lessoncairn.db"
-        for end in ("", "-wal", "-shm"):  # the name before the app was renamed
-            if (old := home / f"autonotes.db{end}").exists() and not (new := home / f"lessoncairn.db{end}").exists():
-                old.rename(new)
+        self.path = home / "jotalong.db"
+        for name in OLD_DATABASES:
+            if self.path.exists() or not (home / name).exists():
+                continue
+            for end in ("-wal", "-shm", ""):
+                if (home / f"{name}{end}").exists():
+                    (home / f"{name}{end}").rename(home / f"jotalong.db{end}")
         self.media = home / "media"
         self.media.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
@@ -100,7 +106,7 @@ class Store:
         elif version < SCHEMA_VERSION:
             self._upgrade()
         elif version > SCHEMA_VERSION:
-            raise RuntimeError("This database was made by a newer version of LessonCairn. Please update.")
+            raise RuntimeError("This database was made by a newer version of JotAlong. Please update.")
 
     def _upgrade(self) -> None:
         """Version 2 added course guides, and code and screen text to the search."""

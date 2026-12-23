@@ -7,7 +7,7 @@ import re
 from collections import Counter
 from functools import cache
 
-from lessoncairn_core.timeline import Sentence
+from jotalong_core.timeline import Sentence
 
 from .vocabulary import CASED_TOOLS, COMMANDS, STOPWORDS, TOOLS
 

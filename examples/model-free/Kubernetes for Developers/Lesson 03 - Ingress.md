@@ -1,5 +1,5 @@
 ---
-lessoncairn_id: f61750cff7bcb66f
+jotalong_id: f61750cff7bcb66f
 title: Ingress
 course: "Kubernetes for Developers"
 lesson: 3
@@ -7,7 +7,7 @@ source: "https://course.example/kubernetes-for-developers-3"
 platform: generic
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - service
   - ingress
   - pods
@@ -85,7 +85,7 @@ Main terms: Service, Ingress, Pods, Deployment, traffic.
 
 - [00:00](https://course.example/kubernetes-for-developers-3?t=0) Ingress and Service
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

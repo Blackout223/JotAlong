@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from lessoncairn_core.course import term_links
-from lessoncairn_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
-from lessoncairn_core.timeline import Sentence, to_sentences
+from jotalong_core.course import term_links
+from jotalong_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
+from jotalong_core.timeline import Sentence, to_sentences
 
 from .extract import _deictic as points_at_screen
 from .extract import (

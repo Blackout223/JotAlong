@@ -61,7 +61,7 @@ class ObsidianExporter(FileExporter):
         return f"[[{name}|{shown}]]" if name else text
 
     def end_line(self) -> str:
-        return f"%% {END_MARK} Write below this line. LessonCairn never changes it. %%"
+        return f"%% {END_MARK} Write below this line. JotAlong never changes it. %%"
 
     def open_url(self, path: Path) -> str:
         file = path.relative_to(self.root()).with_suffix("").as_posix()

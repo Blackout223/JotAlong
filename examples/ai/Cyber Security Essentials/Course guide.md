@@ -1,10 +1,10 @@
 ---
-lessoncairn_id: "206160131ffc8808"
+jotalong_id: "206160131ffc8808"
 title: "Course guide"
 course: "Cyber Security Essentials"
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - course-guide
 ---
 
@@ -111,7 +111,7 @@ sudo ufw status
 - **HTTPS**: [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 - **Nginx**: [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

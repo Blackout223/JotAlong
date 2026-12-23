@@ -26,10 +26,10 @@ PORT = 47600
 def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> int:
     parser = argparse.ArgumentParser(prog=prog, description="Study notes from the video courses you watch.")
     parser.add_argument("--version", action="version", version=f"{prog} {__version__}")
-    parser.add_argument("--home", type=Path, help="where LessonCairn keeps its data")
+    parser.add_argument("--home", type=Path, help="where JotAlong keeps its data")
     parser.add_argument("--debug", action="store_true", help="log more; may include text from your lessons")
     commands = parser.add_subparsers(dest="command")
-    serve = commands.add_parser("start", help="start LessonCairn and open the dashboard (the default)")
+    serve = commands.add_parser("start", help="start JotAlong and open the dashboard (the default)")
     serve.add_argument("--port", type=int, default=PORT)
     serve.add_argument("--no-browser", action="store_true")
     add = commands.add_parser("import", help="write a note from a video, audio or subtitle file you have")
@@ -63,10 +63,10 @@ def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_brow
     url = f"http://127.0.0.1:{port}/#token={access_token(home)}"
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", port)) == 0:
-            print(f"LessonCairn, or another program, already uses port {port}. Dashboard: {url}")
+            print(f"JotAlong, or another program, already uses port {port}. Dashboard: {url}")
             return 1
     print(
-        f"LessonCairn ({edition[0].lower() + edition[1:]}) is running. Dashboard:\n  {url}\nPress Ctrl+C to stop.",
+        f"JotAlong ({edition[0].lower() + edition[1:]}) is running. Dashboard:\n  {url}\nPress Ctrl+C to stop.",
         flush=True,
     )
     if not no_browser:

@@ -1,5 +1,5 @@
 ---
-lessoncairn_id: "42a417de02fe4e78"
+jotalong_id: "42a417de02fe4e78"
 title: "Identity and Least Privilege"
 course: "Cloud Security on AWS"
 lesson: 1
@@ -7,7 +7,7 @@ source: "https://course.example/cloud-security-on-aws-1"
 platform: generic
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - iam
   - aws
   - policy
@@ -122,7 +122,7 @@ arn:aws:iam::123456789012:user/sam
 
 - [00:00](https://course.example/cloud-security-on-aws-1?t=0) Identity and Access
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

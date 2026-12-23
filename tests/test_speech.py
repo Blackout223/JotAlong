@@ -2,7 +2,7 @@ import wave
 from types import SimpleNamespace
 
 import pytest
-from lessoncairn_core.speech import whisper
+from jotalong_core.speech import whisper
 
 pytest.importorskip("numpy")
 

@@ -1,5 +1,5 @@
 /**
- * Shows the Markdown that LessonCairn writes. It builds elements instead of HTML strings, so text captured
+ * Shows the Markdown that JotAlong writes. It builds elements instead of HTML strings, so text captured
  * from a web page can never run as code here.
  */
 

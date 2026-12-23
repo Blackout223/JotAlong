@@ -3,26 +3,26 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lessoncairn-basic"
+name = "jotalong-basic"
 version = "0.1.0"
-description = "LessonCairn, model-free edition: structured study notes from video courses using rules only."
+description = "JotAlong, model-free edition: structured study notes from video courses using rules only."
 license = "Apache-2.0"
 requires-python = ">=3.11"
-dependencies = ["lessoncairn-core"]
+dependencies = ["jotalong-core"]
 
 [project.optional-dependencies]
-ocr = ["lessoncairn-core[ocr]"]
-whisper = ["lessoncairn-core[whisper]"]
-vosk = ["lessoncairn-core[vosk]"]
+ocr = ["jotalong-core[ocr]"]
+whisper = ["jotalong-core[whisper]"]
+vosk = ["jotalong-core[vosk]"]
 
 [project.scripts]
-lessoncairn = "lessoncairn_basic.cli:main"
+jotalong = "jotalong_basic.cli:main"
 
-[project.entry-points."lessoncairn.engines"]
-rules = "lessoncairn_basic.engine:RulesEngine"
+[project.entry-points."jotalong.engines"]
+rules = "jotalong_basic.engine:RulesEngine"
 
 [tool.uv.sources]
-lessoncairn-core = { workspace = true }
+jotalong-core = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lessoncairn_basic"]
+packages = ["src/jotalong_basic"]

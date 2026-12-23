@@ -11,7 +11,7 @@ flowchart LR
     T[Tab sound] --> O[Offscreen page<br/>cuts sound at pauses]
     C --> B[Service worker<br/>holds the access token]
   end
-  subgraph Computer["LessonCairn on 127.0.0.1"]
+  subgraph Computer["JotAlong on 127.0.0.1"]
     B --> S[Capture API]
     O --> S
     S --> D[(SQLite<br/>and screenshots)]
@@ -50,9 +50,9 @@ flowchart LR
 
 ```mermaid
 flowchart BT
-  core["lessoncairn-core<br/>capture, storage, export, dashboard"]
-  basic["lessoncairn-basic<br/><b>Version A</b>: rules"] --> core
-  ai["lessoncairn-ai<br/><b>Version B</b>: models"] --> core
+  core["jotalong-core<br/>capture, storage, export, dashboard"]
+  basic["jotalong-basic<br/><b>Version A</b>: rules"] --> core
+  ai["jotalong-ai<br/><b>Version B</b>: models"] --> core
   ai -. "fallback, commands and code" .-> basic
 ```
 
@@ -98,7 +98,7 @@ flowchart LR
   notes --> library["Library and search"]
 ```
 
-[course.py](../../packages/core/src/lessoncairn_core/course.py) compares names and copies entries, so it is part of the core and works
+[course.py](../../packages/core/src/jotalong_core/course.py) compares names and copies entries, so it is part of the core and works
 with every engine. An engine with a `course` method may add to the guide afterwards. Its part is stored separately. That way a new
 lesson updates the guide without another run of the model. [The four core features](../core-features.md) lists what each edition does.
 
@@ -119,7 +119,7 @@ erDiagram
   courses ||--o{ guide_exports : "where it went, and its hash"
 ```
 
-The schema is in [storage.py](../../packages/core/src/lessoncairn_core/storage.py). `search` is a full-text index over notes, transcripts, code and text on screen.
+The schema is in [storage.py](../../packages/core/src/jotalong_core/storage.py). `search` is a full-text index over notes, transcripts, code and text on screen.
 Lessons move through these states:
 
 ```mermaid
@@ -137,7 +137,7 @@ stateDiagram-v2
 
 ## Exporting without losing edits
 
-Each exported file has an id in its properties and a line that ends the generated part. LessonCairn remembers a hash of
+Each exported file has an id in its properties and a line that ends the generated part. JotAlong remembers a hash of
 that part.
 
 - Text below the line, extra properties and your own tags are always kept.

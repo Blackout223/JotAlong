@@ -1,6 +1,6 @@
 # Examples
 
-These pictures and quotes show notes on **cyber security, cloud security, Kubernetes and AWS**. LessonCairn wrote them from
+These pictures and quotes show notes on **cyber security, cloud security, Kubernetes and AWS**. JotAlong wrote them from
 lessons made up for this page, so nothing is copied from a real course.
 
 To get notes like these, play any video on YouTube, Udemy or another learning platform.
@@ -33,7 +33,7 @@ Within a course, the note says which earlier lesson a term comes from. This is f
 
 ## 2. What was on the screen
 
-A cloud security lesson shows how a web application is protected. LessonCairn keeps the diagram and reads its labels, so a search
+A cloud security lesson shows how a web application is protected. JotAlong keeps the diagram and reads its labels, so a search
 for "WAF" finds it:
 
 ![A diagram of users, a WAF, a web server and a database, with its labels as text](images/diagram.png)
@@ -57,7 +57,7 @@ file could not be read, the note says so, as it does here.
 
 ## 4. A guide for the whole course
 
-After the second lesson of a course, LessonCairn writes a guide that joins them, and updates it with every new one:
+After the second lesson of a course, JotAlong writes a guide that joins them, and updates it with every new one:
 
 ![The guide of the cyber security course, with its lessons and key concepts](images/course-guide.png)
 

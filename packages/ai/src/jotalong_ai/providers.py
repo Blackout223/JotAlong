@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from lessoncairn_core.net import HttpError, call, is_local
+from jotalong_core.net import HttpError, call, is_local
 
 TIMEOUT = 1200  # a laptop without a GPU can need minutes for one long answer
 

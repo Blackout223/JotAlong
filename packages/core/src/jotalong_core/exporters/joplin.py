@@ -15,7 +15,7 @@ from .base import (
     _FRAME,
     _LESSON,
     END_MARK,
-    OLD_END_MARK,
+    OLD_NAMES,
     Bundle,
     ExportError,
     Result,
@@ -113,12 +113,14 @@ class JoplinExporter:
 
         body = _LESSON.sub(other, _FRAME.sub(frame, plain_callouts(bundle.markdown))).strip()
         target = f"joplin://x-callback-url/openNote?id={note_id}"
-        mark = f"<!-- {END_MARK} Write below this line. LessonCairn never changes it. -->"
+        mark = f"<!-- {END_MARK} Write below this line. JotAlong never changes it. -->"
         own = "\n## My notes\n"
         if old:
             previous = (bundle.previous or {}).get("hash", "")
-            before = f"<!-- {OLD_END_MARK} Write below this line. AutoNotes never changes it. -->"
-            current, found, rest = old["body"].replace(before, mark, 1).partition(mark)
+            text = old["body"]
+            for key, name in OLD_NAMES.items():
+                text = text.replace(f"<!-- {key}:end Write below this line. {name} never changes it. -->", mark, 1)
+            current, found, rest = text.partition(mark)
             own = rest if found else ""
             if digest(current) not in (previous, digest(body)) and not force:
                 return Result(

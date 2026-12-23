@@ -1,10 +1,10 @@
 ---
-lessoncairn_id: f0a1cba320cac732
+jotalong_id: f0a1cba320cac732
 title: "Course guide"
 course: "Cloud Security on AWS"
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - course-guide
 ---
 
@@ -123,7 +123,7 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 - **Least privilege** is also explained in [Cyber Security Essentials: Threats and Protection](../Cyber%20Security%20Essentials/Lesson%2001%20-%20Threats%20and%20Protection.md)
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

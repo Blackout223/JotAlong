@@ -4,8 +4,8 @@
  * while that app restarts.
  */
 "use strict";
-var LessonCairn = globalThis.LessonCairn || {};
-globalThis.LessonCairn = LessonCairn;
+var JotAlong = globalThis.JotAlong || {};
+globalThis.JotAlong = JotAlong;
 
 (() => {
   const SEND_EVERY = 4; // ticks, about seconds
@@ -31,9 +31,9 @@ globalThis.LessonCairn = LessonCairn;
       this.ticks = 0;
       this.sending = false;
       this.counts = { cues: 0, frames: 0 };
-      this.captions = new LessonCairn.Captions(
+      this.captions = new JotAlong.Captions(
         video,
-        LessonCairn.captionSelector(info.url),
+        JotAlong.captionSelector(info.url),
         document.documentElement.lang,
         (source, cues) => {
           this.counts.cues += cues.length;
@@ -41,7 +41,7 @@ globalThis.LessonCairn = LessonCairn;
           this.cues.splice(0, this.cues.length - MAX_WAITING);
         },
       );
-      this.frames = new LessonCairn.Frames(video);
+      this.frames = new JotAlong.Frames(video);
       this.onSeek = () => {
         this.last = null;
         this.captions.seeked();
@@ -233,6 +233,6 @@ globalThis.LessonCairn = LessonCairn;
     }
   }
 
-  LessonCairn.Session = Session;
-  LessonCairn.ask = ask;
+  JotAlong.Session = Session;
+  JotAlong.ask = ask;
 })();

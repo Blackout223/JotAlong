@@ -1,6 +1,6 @@
 # Example notes
 
-Notes that LessonCairn wrote. For a tour with pictures, see [Examples](../docs/examples.md).
+Notes that JotAlong wrote. For a tour with pictures, see [Examples](../docs/examples.md).
 
 | Folder | What is in it |
 | --- | --- |

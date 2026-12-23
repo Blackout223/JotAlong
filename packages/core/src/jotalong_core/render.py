@@ -237,5 +237,5 @@ def anki(note: Note, tag: str) -> str:
     ]
     cards += [(f"What does this do? {c.code}", c.explanation) for c in note.commands if c.explanation]
     tag = re.sub(r"[^\w-]+", "-", tag).strip("-")
-    head = f"#separator:tab\n#html:false\n#tags:LessonCairn {tag}\n"
+    head = f"#separator:tab\n#html:false\n#tags:JotAlong {tag}\n"
     return head + "".join(f"{a.translate(clean)}\t{b.translate(clean)}\n" for a, b in cards if b)

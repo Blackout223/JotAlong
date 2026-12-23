@@ -15,10 +15,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from lessoncairn_core.config import Config
-from lessoncairn_core.models import Cue
-from lessoncairn_core.pipeline import Pipeline
-from lessoncairn_core.storage import Store
+from jotalong_core.config import Config
+from jotalong_core.models import Cue
+from jotalong_core.pipeline import Pipeline
+from jotalong_core.storage import Store
 from PIL import Image, ImageDraw
 
 AI_LESSON = "Protecting a Web Application"

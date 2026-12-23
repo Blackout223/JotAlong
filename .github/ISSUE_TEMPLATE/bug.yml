@@ -11,6 +11,6 @@ body:
     attributes: { label: Version, options: [Without AI, With AI] }
   - type: textarea
     attributes:
-      label: Output of lessoncairn doctor
+      label: Output of jotalong doctor
       description: Remove your user name from the paths if you like.
       render: text

@@ -11,7 +11,7 @@ import pytest
 
 @pytest.mark.parametrize(
     ("module", "port", "name"),
-    [("lessoncairn_basic.cli", 47611, "(without AI)"), ("lessoncairn_ai.cli", 47612, "(with AI)")],
+    [("jotalong_basic.cli", 47611, "(without AI)"), ("jotalong_ai.cli", 47612, "(with AI)")],
 )
 def test_the_program_starts_and_shows_its_dashboard(tmp_path, module, port, name):
     code = f"from {module} import main; main()"
@@ -29,7 +29,7 @@ def test_the_program_starts_and_shows_its_dashboard(tmp_path, module, port, name
                     break
                 except (urllib.error.URLError, OSError):
                     time.sleep(0.5)
-            assert "LessonCairn" in page
+            assert "JotAlong" in page
         finally:
             program.kill()
             program.wait()

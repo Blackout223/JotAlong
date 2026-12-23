@@ -6,9 +6,9 @@ import re
 from collections import Counter
 from math import sqrt
 
-from lessoncairn_core.media import screen_title
-from lessoncairn_core.models import Frame
-from lessoncairn_core.timeline import Sentence
+from jotalong_core.media import screen_title
+from jotalong_core.models import Frame
+from jotalong_core.timeline import Sentence
 
 from .text import content_stems, find_tools, key_phrases
 

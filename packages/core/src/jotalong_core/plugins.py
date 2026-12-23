@@ -1,7 +1,7 @@
 """Plugin lookup through Python entry points.
 
 A plugin is an installed package that declares an entry point in one of the groups below.
-Nothing in LessonCairn has to change to add one. See docs/development/plugins.md.
+Nothing in JotAlong has to change to add one. See docs/development/plugins.md.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def load(group: str) -> dict[str, Any]:
     if group not in GROUPS:
         raise ValueError(f"unknown plugin group: {group}")
     found = {}
-    for ep in entry_points(group=f"lessoncairn.{group}"):
+    for ep in entry_points(group=f"jotalong.{group}"):
         try:
             found[ep.name] = ep.load()
         except Exception as error:  # noqa: BLE001 - a plugin may fail in any way

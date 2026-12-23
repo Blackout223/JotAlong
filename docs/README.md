@@ -1,11 +1,11 @@
 # Documentation
 
-## Use LessonCairn
+## Use JotAlong
 
 | I want to | Read |
 | --- | --- |
 | See what the notes look like | [Examples](examples.md) |
-| Set it up for the first time | [How to run LessonCairn](../RUNNING.md) |
+| Set it up for the first time | [How to run JotAlong](../RUNNING.md) |
 | Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
 | Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
 | Send notes to Joplin, Logseq, Notion or Anki | [Other apps](user-guide.md#other-apps) |

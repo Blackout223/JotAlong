@@ -3,31 +3,31 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lessoncairn-ai"
+name = "jotalong-ai"
 version = "0.1.0"
-description = "LessonCairn, AI edition: study notes from video courses using local open-weight models."
+description = "JotAlong, AI edition: study notes from video courses using local open-weight models."
 license = "Apache-2.0"
 requires-python = ">=3.11"
-dependencies = ["lessoncairn-core", "lessoncairn-basic"]
+dependencies = ["jotalong-core", "jotalong-basic"]
 
 [project.optional-dependencies]
-ocr = ["lessoncairn-core[ocr]"]
-whisper = ["lessoncairn-core[whisper]"]
-vosk = ["lessoncairn-core[vosk]"]
+ocr = ["jotalong-core[ocr]"]
+whisper = ["jotalong-core[whisper]"]
+vosk = ["jotalong-core[vosk]"]
 
 [project.scripts]
-lessoncairn-ai = "lessoncairn_ai.cli:main"
+jotalong-ai = "jotalong_ai.cli:main"
 
-[project.entry-points."lessoncairn.engines"]
-ai = "lessoncairn_ai.engine:AiEngine"
+[project.entry-points."jotalong.engines"]
+ai = "jotalong_ai.engine:AiEngine"
 
-[project.entry-points."lessoncairn.providers"]
-ollama = "lessoncairn_ai.providers:OllamaProvider"
-openai-compatible = "lessoncairn_ai.providers:OpenAiCompatibleProvider"
+[project.entry-points."jotalong.providers"]
+ollama = "jotalong_ai.providers:OllamaProvider"
+openai-compatible = "jotalong_ai.providers:OpenAiCompatibleProvider"
 
 [tool.uv.sources]
-lessoncairn-core = { workspace = true }
-lessoncairn-basic = { workspace = true }
+jotalong-core = { workspace = true }
+jotalong-basic = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lessoncairn_ai"]
+packages = ["src/jotalong_ai"]

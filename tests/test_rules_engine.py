@@ -1,11 +1,11 @@
 import pytest
 from auto_captions import rolling_vtt
+from jotalong_basic.engine import RulesEngine
+from jotalong_basic.extract import find_commands, find_snippets, screen_command, spoken_commands
+from jotalong_basic.text import clean_sentence, find_tools
+from jotalong_core.models import Frame, Lesson, LessonData, OcrLine
+from jotalong_core.timeline import Sentence, merge_sources, parse_subtitles, to_sentences
 from lesson_script import SCRIPT
-from lessoncairn_basic.engine import RulesEngine
-from lessoncairn_basic.extract import find_commands, find_snippets, screen_command, spoken_commands
-from lessoncairn_basic.text import clean_sentence, find_tools
-from lessoncairn_core.models import Frame, Lesson, LessonData, OcrLine
-from lessoncairn_core.timeline import Sentence, merge_sources, parse_subtitles, to_sentences
 
 
 def frame(t: float, lines: list[str], id: int = 1) -> Frame:
@@ -172,8 +172,8 @@ def test_options_misread_by_ocr(read, meant):
 
 
 def test_verbs_are_not_main_terms():
-    from lessoncairn_basic.text import key_phrases
-    from lessoncairn_core.timeline import Sentence
+    from jotalong_basic.text import key_phrases
+    from jotalong_core.timeline import Sentence
 
     lines = [
         "A Service keeps the same address.",
@@ -186,8 +186,8 @@ def test_verbs_are_not_main_terms():
 
 
 def test_a_term_known_from_another_lesson_is_a_concept_here_too():
-    from lessoncairn_basic.extract import find_concepts
-    from lessoncairn_core.timeline import Sentence
+    from jotalong_basic.extract import find_concepts
+    from jotalong_core.timeline import Sentence
 
     lines = [Sentence("A Pod is the smallest unit on a cluster.", 5, 9)]
     assert not find_concepts(lines, [])
@@ -195,8 +195,8 @@ def test_a_term_known_from_another_lesson_is_a_concept_here_too():
 
 
 def test_a_textbook_definition_counts_even_when_said_once():
-    from lessoncairn_basic.extract import find_concepts
-    from lessoncairn_core.timeline import Sentence
+    from jotalong_basic.extract import find_concepts
+    from jotalong_core.timeline import Sentence
 
     lines = [
         "Phishing is an attack that tricks people into giving away passwords.",
@@ -212,7 +212,7 @@ def test_a_textbook_definition_counts_even_when_said_once():
 def test_only_brackets_are_added_to_json():
     import json
 
-    from lessoncairn_basic.extract import close_json
+    from jotalong_basic.extract import close_json
 
     seen = '"Statement": [\n  {\n    "Action": "s3:GetObject",\n    "Resource": "a]{b"'
     whole = close_json(seen)

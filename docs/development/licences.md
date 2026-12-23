@@ -48,7 +48,7 @@ Vosk's Python package was last released in 2022. It still works, but Whisper is 
 | Whisper | MIT | Open weight |
 | Vosk models | Differ by model, mostly Apache 2.0 | Check the [model list](https://alphacephei.com/vosk/models) |
 
-LessonCairn does not ship any language or speech model. You download them from their makers.
+JotAlong does not ship any language or speech model. You download them from their makers.
 
 ## Programs it works with
 

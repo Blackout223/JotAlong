@@ -1,5 +1,5 @@
 ---
-lessoncairn_id: "7526ee03501b4606"
+jotalong_id: "7526ee03501b4606"
 title: "Threats and Protection"
 course: "Cyber Security Essentials"
 lesson: 1
@@ -7,7 +7,7 @@ source: "https://course.example/cyber-security-essentials-1"
 platform: generic
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - multi-factor-authentication
   - passwords
   - vulnerability
@@ -91,7 +91,7 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 
 - [00:00](https://course.example/cyber-security-essentials-1?t=0) Protecting Accounts
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

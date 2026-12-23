@@ -1,13 +1,13 @@
 import json
 
 import pytest
-from lessoncairn_ai.engine import AiEngine, split_parts
-from lessoncairn_ai.grounding import Source
-from lessoncairn_ai.providers import OllamaProvider, OpenAiCompatibleProvider, ProviderError
-from lessoncairn_core import plugins
-from lessoncairn_core.config import DEFAULTS
-from lessoncairn_core.models import Cue, Frame, Lesson, LessonData, OcrLine
-from lessoncairn_core.timeline import Sentence, to_sentences
+from jotalong_ai.engine import AiEngine, split_parts
+from jotalong_ai.grounding import Source
+from jotalong_ai.providers import OllamaProvider, OpenAiCompatibleProvider, ProviderError
+from jotalong_core import plugins
+from jotalong_core.config import DEFAULTS
+from jotalong_core.models import Cue, Frame, Lesson, LessonData, OcrLine
+from jotalong_core.timeline import Sentence, to_sentences
 from test_rules_engine import script_cues  # noqa: F401
 
 PART = {
@@ -182,7 +182,7 @@ def test_grounding():
     "url", ["https://api.example.com", "http://192.168.1.5:11434", "http://127.0.0.1.evil.example"]
 )
 def test_nothing_leaves_this_computer_without_permission(provider, url, monkeypatch):
-    monkeypatch.setattr("lessoncairn_ai.providers.call", lambda *a, **k: pytest.fail("a request was made"))
+    monkeypatch.setattr("jotalong_ai.providers.call", lambda *a, **k: pytest.fail("a request was made"))
     external = provider({**DEFAULTS, "provider_url": url})
     assert external.check()[0] is False
     with pytest.raises(ProviderError, match="Allow external AI"):

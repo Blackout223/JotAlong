@@ -86,7 +86,7 @@ def create_app(
         pipeline.stop()
 
     app = FastAPI(
-        title="LessonCairn", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+        title="JotAlong", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.pipeline = pipeline
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -98,7 +98,7 @@ def create_app(
         if request.url.path.startswith("/api/"):
             given = request.headers.get("authorization", "").removeprefix("Bearer ")
             if not hmac.compare_digest(given.encode(), token.encode()):
-                return JSONResponse({"detail": "Open the dashboard from LessonCairn to connect."}, 401)
+                return JSONResponse({"detail": "Open the dashboard from JotAlong to connect."}, 401)
             if int(request.headers.get("content-length") or 0) > MAX_BODY:
                 return JSONResponse({"detail": "too large"}, 413)
         response = await call_next(request)

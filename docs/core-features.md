@@ -2,7 +2,7 @@
 
 To see them at work, look at the [examples](examples.md). This page compares what each version can and cannot do.
 
-LessonCairn should turn videos into a knowledge base you can reuse, search and follow from one idea to the next. Four features carry
+JotAlong should turn videos into a knowledge base you can reuse, search and follow from one idea to the next. Four features carry
 that. For each one, this page says what rules can do, what needs an AI model, and what neither can do.
 
 **The dividing line.** Rules can find, copy, compare, sort and count. They cannot say what something *means*. So the version
@@ -62,7 +62,7 @@ The guide is written after the second lesson of a course and updated with every 
 also use rules only. The model's part is kept, and the guide says which lessons it does not cover yet. Choose **Write again** on the
 course page to renew it.
 
-**Limits.** The guide is built from what LessonCairn found in each lesson, not from changes you made to a lesson note.
+**Limits.** The guide is built from what JotAlong found in each lesson, not from changes you made to a lesson note.
 
 ## What holds for all four
 

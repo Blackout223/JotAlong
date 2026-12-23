@@ -1,15 +1,15 @@
 # Plugins
 
-Everything except a video site is a normal Python package that declares an *entry point*. Install it next to LessonCairn and it
-appears in the settings. No change to LessonCairn is needed.
+Everything except a video site is a normal Python package that declares an *entry point*. Install it next to JotAlong and it
+appears in the settings. No change to JotAlong is needed.
 
 | Group | Adds | Interface |
 | --- | --- | --- |
-| `lessoncairn.exporters` | A notes app or format | `name`, `label`, `__init__(settings, home)`, `check()`, `export(bundle, force)` |
-| `lessoncairn.transcribers` | A speech engine | `name`, `__init__(settings)`, static `available()`, `transcribe(wav_path, language)` |
-| `lessoncairn.ocr` | A text reader | `name`, static `available()`, `read(image_path)` |
-| `lessoncairn.engines` | A way to write notes | `name`, `label`, `uses_ai`, `__init__(settings)`, `generate(data, progress)`, optional `course(guide)` |
-| `lessoncairn.providers` | An AI service (AI edition) | `name`, `__init__(settings)`, `check()`, `ask(system, prompt, schema, image, model)` |
+| `jotalong.exporters` | A notes app or format | `name`, `label`, `__init__(settings, home)`, `check()`, `export(bundle, force)` |
+| `jotalong.transcribers` | A speech engine | `name`, `__init__(settings)`, static `available()`, `transcribe(wav_path, language)` |
+| `jotalong.ocr` | A text reader | `name`, static `available()`, `read(image_path)` |
+| `jotalong.engines` | A way to write notes | `name`, `label`, `uses_ai`, `__init__(settings)`, `generate(data, progress)`, optional `course(guide)` |
+| `jotalong.providers` | An AI service (AI edition) | `name`, `__init__(settings)`, `check()`, `ask(system, prompt, schema, image, model)` |
 
 `check()` and `available()` return `(True, "")` or `(False, "what the person should do")`.
 
@@ -18,9 +18,9 @@ appears in the settings. No change to LessonCairn is needed.
 `FileExporter` already handles names, duplicates, screenshots and the person's edits. You choose the place and the dialect.
 
 ```python
-# zettlr_lessoncairn.py
+# zettlr_jotalong.py
 from pathlib import Path
-from lessoncairn_core.exporters.markdown import MarkdownExporter
+from jotalong_core.exporters.markdown import MarkdownExporter
 
 
 class ZettlrExporter(MarkdownExporter):
@@ -34,12 +34,12 @@ class ZettlrExporter(MarkdownExporter):
 ```toml
 # pyproject.toml
 [project]
-name = "lessoncairn-zettlr"
+name = "jotalong-zettlr"
 version = "0.1.0"
-dependencies = ["lessoncairn-core"]
+dependencies = ["jotalong-core"]
 
-[project.entry-points."lessoncairn.exporters"]
-zettlr = "zettlr_lessoncairn:ZettlrExporter"
+[project.entry-points."jotalong.exporters"]
+zettlr = "zettlr_jotalong:ZettlrExporter"
 ```
 
 Plugins cannot add their own settings yet. Until then, use environment variables.

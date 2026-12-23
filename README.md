@@ -1,4 +1,4 @@
-# LessonCairn
+# JotAlong
 
 **Study notes that write themselves while you watch a video.** Free, open source, and everything stays on your computer.
 
@@ -19,11 +19,11 @@ computer.**
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Writes a guide for every course.** Glossary, command reference, takeaways and revision questions in one place | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |
 
-You can edit everything it writes. LessonCairn never replaces your changes without asking.
+You can edit everything it writes. JotAlong never replaces your changes without asking.
 
 ## Choose: without AI or with AI
 
-LessonCairn comes in two versions. Both take notes by themselves, and all four features above work in both.
+JotAlong comes in two versions. Both take notes by themselves, and all four features above work in both.
 
 | | **Without AI** | **With AI** |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ LessonCairn comes in two versions. Both take notes by themselves, and all four f
 | **A short lesson takes** | Seconds | Minutes without a graphics card |
 | **You also need** | Nothing | [Ollama](https://ollama.com/download), which is free, and a model of about 3 GB |
 | **Mistakes** | It can miss things, but it does not make up sentences | It can be subtly wrong. What it adds is labelled |
-| **Start it with** | `lessoncairn` | `lessoncairn-ai` |
+| **Start it with** | `jotalong` | `jotalong-ai` |
 
 **Not sure? Start without AI.** You can switch at any time, and your lessons and settings stay.
 
@@ -43,11 +43,11 @@ LessonCairn comes in two versions. Both take notes by themselves, and all four f
 
 The [setup guide](RUNNING.md) explains each step for Windows, Mac and Linux.
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), and download LessonCairn:
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), and download JotAlong:
 
    ```bash
-   git clone https://github.com/Blackout223/Autonotes lessoncairn
-   cd lessoncairn
+   git clone https://github.com/Blackout223/JotAlong jotalong
+   cd jotalong
    ```
 
 2. Start the version you chose.
@@ -55,14 +55,14 @@ The [setup guide](RUNNING.md) explains each step for Windows, Mac and Linux.
    **Without AI:**
 
    ```bash
-   uv run --package lessoncairn-basic --extra ocr lessoncairn
+   uv run --package jotalong-basic --extra ocr jotalong
    ```
 
    **With AI:** install [Ollama](https://ollama.com/download) first, then run:
 
    ```bash
    ollama pull qwen3.5:4b
-   uv run --package lessoncairn-ai --extra ocr lessoncairn-ai
+   uv run --package jotalong-ai --extra ocr jotalong-ai
    ```
 
 3. In Chrome, Edge or Brave, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the
@@ -74,7 +74,7 @@ The [setup guide](RUNNING.md) explains each step for Windows, Mac and Linux.
 - No account, no telemetry, and no server of ours.
 - Sound is turned into text on your computer and then deleted.
 - An online AI service is possible, but off until you allow it.
-- LessonCairn reads what your browser already shows you. It does not download videos or get around DRM or logins.
+- JotAlong reads what your browser already shows you. It does not download videos or get around DRM or logins.
 
 Notes are for your own study. Check a platform's terms before you share notes made from its courses.
 

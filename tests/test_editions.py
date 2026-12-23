@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent / "packages"
 MODELS = {
-    "lessoncairn_ai",
+    "jotalong_ai",
     "ollama",
     "openai",
     "anthropic",
@@ -37,7 +37,7 @@ def test_model_free_edition_has_no_way_to_reach_a_model():
         for file, names in imports(ROOT / package).items():
             assert not {n for n in names if n.split(".")[0] in MODELS}, file
     for file, names in imports(ROOT / "basic").items():
-        assert not names & (NETWORK | {"lessoncairn_core.net"}), file
+        assert not names & (NETWORK | {"jotalong_core.net"}), file
 
 
 def test_only_one_file_opens_connections():
@@ -50,12 +50,12 @@ def test_only_one_file_opens_connections():
 def test_model_free_edition_depends_on_nothing_of_the_other():
     basic = tomllib.loads((ROOT / "basic/pyproject.toml").read_text("utf-8"))["project"]
     core = tomllib.loads((ROOT / "core/pyproject.toml").read_text("utf-8"))["project"]
-    assert basic["dependencies"] == ["lessoncairn-core"]
+    assert basic["dependencies"] == ["jotalong-core"]
     assert "engines" not in str(core["entry-points"]) and "providers" not in str(core["entry-points"])
 
 
 def test_model_free_edition_ignores_an_ai_engine_installed_beside_it(make_app):
-    from lessoncairn_core.pipeline import Pipeline
+    from jotalong_core.pipeline import Pipeline
 
     app = make_app(engine="ai")
     assert list(Pipeline(app.store, app.config, allow_ai=False).engines()) == ["rules"]

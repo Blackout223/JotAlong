@@ -1,10 +1,10 @@
 ---
-lessoncairn_id: "10d6762c2be56514"
+jotalong_id: "10d6762c2be56514"
 title: "Course guide"
 course: "Kubernetes for Developers"
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - course-guide
 ---
 
@@ -176,7 +176,7 @@ spec:
 - **Kubernetes**: [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md), [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Nginx**: [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

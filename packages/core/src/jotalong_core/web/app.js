@@ -7,7 +7,7 @@ const view = $("view");
 // The access token arrives once in the address, then lives in this browser only.
 const given = location.hash.match(/^#token=([\w-]+)$/);
 if (given) {
-  localStorage.setItem("lessoncairn-token", given[1]);
+  localStorage.setItem("jotalong-token", given[1]);
   history.replaceState(null, "", "#/");
 }
 
@@ -28,13 +28,13 @@ async function api(method, path, body) {
     response = await fetch(`/api/${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${localStorage.getItem("lessoncairn-token") || ""}`,
+        Authorization: `Bearer ${localStorage.getItem("jotalong-token") || ""}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error("LessonCairn is not running. Start it again to continue.");
+    throw new Error("JotAlong is not running. Start it again to continue.");
   }
   const text = await response.text();
   const isJson = response.headers.get("content-type")?.includes("json");
@@ -95,7 +95,7 @@ const stateText = (l) => STATES[l.state] || (l.edited ? "Edited by you" : "Note 
 
 async function picture(id, alt) {
   const response = await fetch(`/api/frames/${id}`, {
-    headers: { Authorization: `Bearer ${localStorage.getItem("lessoncairn-token")}` },
+    headers: { Authorization: `Bearer ${localStorage.getItem("jotalong-token")}` },
   });
   return response.ok ? h("img", { src: URL.createObjectURL(await response.blob()), alt }) : null;
 }
@@ -145,8 +145,8 @@ $("search").onsubmit = (event) => {
 // Home
 
 async function home(lessons) {
-  const connected = document.documentElement.dataset.lessoncairnPaired === "yes";
-  const installed = document.documentElement.dataset.lessoncairnExtension;
+  const connected = document.documentElement.dataset.jotalongPaired === "yes";
+  const installed = document.documentElement.dataset.jotalongExtension;
   const watching = lessons.find((l) => l.state === "watching");
   const nodes = [h("h1", {}, "Your lessons")];
   if (watching) {
@@ -168,7 +168,7 @@ async function home(lessons) {
   }
   if (status.activity) nodes.push(h("p", { className: "meta" }, `${status.activity}…`));
   for (const problem of status.errors || []) nodes.push(h("p", { className: "problem" }, problem));
-  if (lessons.length === 0 || (installed && !connected && !localStorage.getItem("lessoncairn-connected"))) {
+  if (lessons.length === 0 || (installed && !connected && !localStorage.getItem("jotalong-connected"))) {
     nodes.push(connectCard(installed));
   }
   if (lessons.length) {
@@ -195,12 +195,12 @@ function connectCard(installed) {
       h("button", { id: "connect-extension", type: "button", className: "primary" }, "Connect")));
 }
 
-document.addEventListener("lessoncairn-extension", () => {
-  const paired = document.documentElement.dataset.lessoncairnPaired;
+document.addEventListener("jotalong-extension", () => {
+  const paired = document.documentElement.dataset.jotalongPaired;
   if (paired === "yes") {
-    localStorage.setItem("lessoncairn-connected", "1");
+    localStorage.setItem("jotalong-connected", "1");
     toast("Connected. Play a lesson to begin.");
-  } else if (paired === "no") toast("The extension could not connect. Open this page from LessonCairn and try again.");
+  } else if (paired === "no") toast("The extension could not connect. Open this page from JotAlong and try again.");
   route();
 });
 
@@ -228,7 +228,7 @@ async function lessonPage(id, tab = "note") {
     }),
     button("Details", () => details(lesson, body)),
     button("Delete", async () => {
-      if (!confirm("Delete this lesson, its transcript and its screenshots from LessonCairn? Exported notes stay.")) return;
+      if (!confirm("Delete this lesson, its transcript and its screenshots from JotAlong? Exported notes stay.")) return;
       await api("DELETE", `lessons/${id}`);
       location.hash = "#/";
     }, "danger"));
@@ -548,10 +548,10 @@ async function settingsPage() {
     field("Whisper model", choose("whisper_model", ["tiny", "base", "small", "medium", "large-v3-turbo"].map((m) => [m, m])),
       "Larger models make fewer mistakes and need more memory and time."),
     field("Language of your courses", text("language", { maxLength: 10 }), "A code such as en, es or de.")),
-  h("p", { className: "meta" }, `Everything is stored in ${data_dir}. LessonCairn sends nothing anywhere unless you allow it above.`),
+  h("p", { className: "meta" }, `Everything is stored in ${data_dir}. JotAlong sends nothing anywhere unless you allow it above.`),
   h("div", { className: "bar" }, h("button", { className: "primary" }, "Save settings")));
   showDestination();
-  view.replaceChildren(h("h1", {}, "Settings"), connectCard(document.documentElement.dataset.lessoncairnExtension), form);
+  view.replaceChildren(h("h1", {}, "Settings"), connectCard(document.documentElement.dataset.jotalongExtension), form);
 }
 
 // Routing

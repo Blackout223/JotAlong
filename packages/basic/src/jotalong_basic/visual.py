@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from lessoncairn_core.models import Frame, OcrLine, Visual
+from jotalong_core.models import Frame, OcrLine, Visual
 
 from .extract import find_snippets, is_prompt, screen_command
 

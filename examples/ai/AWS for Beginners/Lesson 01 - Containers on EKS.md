@@ -1,5 +1,5 @@
 ---
-lessoncairn_id: a96c501a94704c08
+jotalong_id: a96c501a94704c08
 title: "Containers on EKS"
 course: "AWS for Beginners"
 lesson: 1
@@ -7,7 +7,7 @@ source: "https://course.example/aws-for-beginners-1"
 platform: generic
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - eks
   - cluster
   - script
@@ -127,7 +127,7 @@ kubectl rollout status deployment/web
 
 - [00:00](https://course.example/aws-for-beginners-1?t=0) Containers on AWS
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

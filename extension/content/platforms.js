@@ -1,5 +1,5 @@
 /**
- * What LessonCairn knows about each site: how to name a lesson and how to link to a moment in it.
+ * What JotAlong knows about each site: how to name a lesson and how to link to a moment in it.
  *
  * To add a site, add one entry. Every field is optional; the generic entry fills the gaps, so a site
  * without an entry still works.
@@ -12,8 +12,8 @@
  *   captions     CSS selector of the element that shows captions as text, for players without text tracks
  */
 "use strict";
-var LessonCairn = globalThis.LessonCairn || {};
-globalThis.LessonCairn = LessonCairn;
+var JotAlong = globalThis.JotAlong || {};
+globalThis.JotAlong = JotAlong;
 
 (() => {
   const text = (doc, ...selectors) => {
@@ -44,7 +44,7 @@ globalThis.LessonCairn = LessonCairn;
     return `${joined}${name}={t}${suffix}`;
   };
 
-  LessonCairn.platforms = [
+  JotAlong.platforms = [
     {
       name: "youtube",
       hosts: ["youtube.com", "youtube-nocookie.com"],
@@ -119,19 +119,19 @@ globalThis.LessonCairn = LessonCairn;
     ".mejs__captions-text",
   ].join(", ");
 
-  LessonCairn.platformFor = (url) => {
+  JotAlong.platformFor = (url) => {
     const host = new URL(url).hostname;
-    return LessonCairn.platforms.find((p) => p.hosts.some((h) => host === h || host.endsWith(`.${h}`)));
+    return JotAlong.platforms.find((p) => p.hosts.some((h) => host === h || host.endsWith(`.${h}`)));
   };
 
-  LessonCairn.captionSelector = (url) => {
-    const own = LessonCairn.platformFor(url)?.captions;
+  JotAlong.captionSelector = (url) => {
+    const own = JotAlong.platformFor(url)?.captions;
     return own ? `${own}, ${GENERIC_CAPTIONS}` : GENERIC_CAPTIONS;
   };
 
   /** Name the lesson shown on this page. Runs in the top frame, even when the player is in an iframe. */
-  LessonCairn.describe = (doc, url) => {
-    const platform = LessonCairn.platformFor(url);
+  JotAlong.describe = (doc, url) => {
+    const platform = JotAlong.platformFor(url);
     const site = new URL(url).hostname.replace(/^www\./, "");
     let found = {};
     try {
@@ -152,8 +152,8 @@ globalThis.LessonCairn = LessonCairn;
       number: found.number ?? title.number ?? null,
       course: (found.course || rest.find((r) => r.trim().length > 2) || site).slice(0, 300),
       platform: platform?.name || "generic",
-      // The extension itself understands #lessoncairn-t, which gives every other site working time links.
-      time_link: platform?.timeLink?.(url) || `${own}#lessoncairn-t={t}`,
+      // The extension itself understands #jotalong-t, which gives every other site working time links.
+      time_link: platform?.timeLink?.(url) || `${own}#jotalong-t={t}`,
     };
   };
 })();

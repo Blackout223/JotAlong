@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lessoncairn-core"
+name = "jotalong-core"
 version = "0.1.0"
-description = "Shared capture, storage, export and dashboard code for LessonCairn. Contains no note engine."
+description = "Shared capture, storage, export and dashboard code for JotAlong. Contains no note engine."
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
@@ -20,19 +20,19 @@ ocr = ["rapidocr>=3", "onnxruntime>=1.17", "pyyaml>=6"]
 whisper = ["faster-whisper>=1.1"]
 vosk = ["vosk>=0.3.45"]
 
-[project.entry-points."lessoncairn.exporters"]
-markdown = "lessoncairn_core.exporters.markdown:MarkdownExporter"
-obsidian = "lessoncairn_core.exporters.obsidian:ObsidianExporter"
-logseq = "lessoncairn_core.exporters.logseq:LogseqExporter"
-joplin = "lessoncairn_core.exporters.joplin:JoplinExporter"
+[project.entry-points."jotalong.exporters"]
+markdown = "jotalong_core.exporters.markdown:MarkdownExporter"
+obsidian = "jotalong_core.exporters.obsidian:ObsidianExporter"
+logseq = "jotalong_core.exporters.logseq:LogseqExporter"
+joplin = "jotalong_core.exporters.joplin:JoplinExporter"
 
-[project.entry-points."lessoncairn.transcribers"]
-whisper = "lessoncairn_core.speech.whisper:WhisperTranscriber"
-vosk = "lessoncairn_core.speech.vosk:VoskTranscriber"
+[project.entry-points."jotalong.transcribers"]
+whisper = "jotalong_core.speech.whisper:WhisperTranscriber"
+vosk = "jotalong_core.speech.vosk:VoskTranscriber"
 
-[project.entry-points."lessoncairn.ocr"]
-rapidocr = "lessoncairn_core.ocr.rapid:RapidOcr"
-tesseract = "lessoncairn_core.ocr.tesseract:TesseractOcr"
+[project.entry-points."jotalong.ocr"]
+rapidocr = "jotalong_core.ocr.rapid:RapidOcr"
+tesseract = "jotalong_core.ocr.tesseract:TesseractOcr"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lessoncairn_core"]
+packages = ["src/jotalong_core"]

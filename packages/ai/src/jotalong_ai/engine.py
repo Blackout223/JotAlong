@@ -16,13 +16,13 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from lessoncairn_basic.engine import RulesEngine, ask
-from lessoncairn_basic.extract import distinct, is_chatter
-from lessoncairn_basic.text import content_stems
-from lessoncairn_basic.topics import split_topics
-from lessoncairn_core import plugins
-from lessoncairn_core.course import Guide, Theme, mentions, term_key, term_links, used_terms
-from lessoncairn_core.models import (
+from jotalong_basic.engine import RulesEngine, ask
+from jotalong_basic.extract import distinct, is_chatter
+from jotalong_basic.text import content_stems
+from jotalong_basic.topics import split_topics
+from jotalong_core import plugins
+from jotalong_core.course import Guide, Theme, mentions, term_key, term_links, used_terms
+from jotalong_core.models import (
     Code,
     Concept,
     Frame,
@@ -34,7 +34,7 @@ from lessoncairn_core.models import (
     Topic,
     Visual,
 )
-from lessoncairn_core.timeline import Sentence, stamp, to_sentences
+from jotalong_core.timeline import Sentence, stamp, to_sentences
 
 from . import prompts
 from .grounding import Source

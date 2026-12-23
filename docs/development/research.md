@@ -46,7 +46,7 @@ no code.
 | Transcript exporters for one site | Mostly proprietary, free | No | One site each | They only copy the transcript | No |
 
 HoverNotes is closest to the goal of this project, so the idea is proven. What we did not find is that experience as open
-source, running locally, and usable without any AI. That gap is the reason for LessonCairn.
+source, running locally, and usable without any AI. That gap is the reason for JotAlong.
 
 ## Ways to capture a lesson
 

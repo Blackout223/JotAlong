@@ -1,4 +1,4 @@
-## What changes for the person using LessonCairn
+## What changes for the person using JotAlong
 
 ## How you tested it
 

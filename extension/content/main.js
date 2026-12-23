@@ -3,7 +3,7 @@
 
 (() => {
   const MIN_SECONDS = 45; // shorter clips are previews, adverts and background loops
-  const { ask } = LessonCairn;
+  const { ask } = JotAlong;
   let session = null;
   let finishedKey = null;
   let switching = null;
@@ -23,16 +23,16 @@
 
   /** The page around an embedded player knows the lesson's name. The player itself usually does not. */
   const describe = async () => {
-    if (window === window.top) return LessonCairn.describe(document, location.href);
+    if (window === window.top) return JotAlong.describe(document, location.href);
     const answer = await ask({ type: "describe-top" });
-    return answer.key ? answer : LessonCairn.describe(document, location.href);
+    return answer.key ? answer : JotAlong.describe(document, location.href);
   };
 
   const begin = async (video) => {
     const info = await describe();
     if (session || !video.isConnected) return;
     finishedKey = null;
-    session = new LessonCairn.Session(video, info, LessonCairn.platformFor(location.href));
+    session = new JotAlong.Session(video, info, JotAlong.platformFor(location.href));
   };
 
   const end = async () => {
@@ -103,8 +103,8 @@
     true,
   );
 
-  // A jump to a moment, from a link in the notes: #lessoncairn-t=90
-  const target = location.hash.match(/^#(?:lessoncairn|autonotes)-t=(\d+)$/)?.[1];
+  // A jump to a moment, from a link in the notes: #jotalong-t=90
+  const target = location.hash.match(/^#(?:jotalong|lessoncairn|autonotes)-t=(\d+)$/)?.[1];
   if (target && window === window.top) {
     history.replaceState(history.state, "", location.pathname + location.search);
     ask({ type: "seek-request", t: Number(target) });
@@ -121,7 +121,7 @@
 
   chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     if (message.type === "describe" && window === window.top) {
-      reply(LessonCairn.describe(document, location.href));
+      reply(JotAlong.describe(document, location.href));
     } else if (message.type === "seek") {
       seekTo = message.t;
       seekWhenReady();

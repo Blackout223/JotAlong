@@ -3,8 +3,8 @@
  * times, or from the caption text the player draws on the page while it plays.
  */
 "use strict";
-var LessonCairn = globalThis.LessonCairn || {};
-globalThis.LessonCairn = LessonCairn;
+var JotAlong = globalThis.JotAlong || {};
+globalThis.JotAlong = JotAlong;
 
 (() => {
   /** The best text track: what the person is watching with, else their language, else any. */
@@ -91,5 +91,5 @@ globalThis.LessonCairn = LessonCairn;
     }
   }
 
-  LessonCairn.Captions = Captions;
+  JotAlong.Captions = Captions;
 })();

@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from lessoncairn_basic.text import content_stems
-from lessoncairn_core.timeline import Sentence
+from jotalong_basic.text import content_stems
+from jotalong_core.timeline import Sentence
 
 _EXACT = re.compile(r"\d+(?:[.:/]\d+)*%?|\b[\w-]*[a-z][A-Z]\w*|\b\w+(?:[._/]\w+)+|(?<!\w)--?[a-z][\w-]+")
 _NUMBER_WORDS = dict(

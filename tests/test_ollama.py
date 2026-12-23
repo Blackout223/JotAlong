@@ -1,16 +1,16 @@
-"""Version B with a real local model. Set LESSONCAIRN_TEST_MODEL to choose which."""
+"""Version B with a real local model. Set JOTALONG_TEST_MODEL to choose which."""
 
 import os
 
 import pytest
-from lessoncairn_ai.engine import AiEngine
-from lessoncairn_ai.providers import OllamaProvider, OpenAiCompatibleProvider
-from lessoncairn_core.config import DEFAULTS
-from lessoncairn_core.models import Lesson, LessonData
-from lessoncairn_core.timeline import parse_subtitles
+from jotalong_ai.engine import AiEngine
+from jotalong_ai.providers import OllamaProvider, OpenAiCompatibleProvider
+from jotalong_core.config import DEFAULTS
+from jotalong_core.models import Lesson, LessonData
+from jotalong_core.timeline import parse_subtitles
 
 pytestmark = pytest.mark.ollama
-SETTINGS = {**DEFAULTS, "model": os.environ.get("LESSONCAIRN_TEST_MODEL", "qwen3.5:4b")}
+SETTINGS = {**DEFAULTS, "model": os.environ.get("JOTALONG_TEST_MODEL", "qwen3.5:4b")}
 TEXT = """WEBVTT
 
 00:00.000 --> 00:06.000

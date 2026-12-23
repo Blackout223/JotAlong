@@ -1,5 +1,5 @@
 ---
-lessoncairn_id: "3c8b2f2317fe470f"
+jotalong_id: "3c8b2f2317fe470f"
 title: "Deployments and Services"
 course: "Kubernetes for Developers"
 lesson: 2
@@ -7,7 +7,7 @@ source: "https://course.example/kubernetes-for-developers-2"
 platform: generic
 created: 2026-12-23
 tags:
-  - lessoncairn
+  - jotalong
   - pods
   - deployments
   - kubernetes
@@ -267,7 +267,7 @@ spec:
 - [01:45](https://course.example/kubernetes-for-developers-2?t=105) Kubectl and image
 - [02:30](https://course.example/kubernetes-for-developers-2?t=150) Services
 
-<!-- lessoncairn:end Write below this line. LessonCairn never changes it. -->
+<!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes
 

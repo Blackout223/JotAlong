@@ -92,7 +92,7 @@ class Pipeline:
         for row in self.store.in_state("processing"):  # interrupted by a crash
             self.store.set_state(row["id"], "queued")
         self.store.run("UPDATE guides SET state = 'queued' WHERE state = 'processing'")
-        self._thread = threading.Thread(target=self._loop, name="lessoncairn-worker", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name="jotalong-worker", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:

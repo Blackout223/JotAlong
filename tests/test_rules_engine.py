@@ -155,3 +155,15 @@ def test_cleaning_changes_no_meaning():
 def test_plain_words_are_not_tools():
     assert find_tools("You have to go and express how you react to a flask of rust") == []
     assert set(find_tools("We write it in Go and deploy on k8s with Terraform")) == {"Go", "Kubernetes", "Terraform"}
+
+
+@pytest.mark.parametrize(
+    ("read", "meant"),
+    [
+        ("$ kubectl get pods -1 app=web", "kubectl get pods -l app=web"),
+        ("$ git log -1 --format=%h", "git log -1 --format=%h"),
+        ("$ ls -1 docs", "ls -1 docs"),
+    ],
+)
+def test_label_option_read_as_a_one(read, meant):
+    assert screen_command(read) == meant

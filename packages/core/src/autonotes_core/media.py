@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import re
 import statistics
 
 from PIL import Image
@@ -12,9 +11,6 @@ from .models import OcrLine
 
 MAX_PIXELS = 4096 * 2304
 GRID_W, GRID_H = 48, 27
-
-# In some terminal fonts "-l app=web" is read as "-1 app=web". No tool takes -1 before a key=value pair.
-ONE_FOR_L = re.compile(r"(?<=\s)-1(?=\s+[A-Za-z][\w./-]*=\S)")
 
 
 def open_image(data: bytes) -> Image.Image:
@@ -68,7 +64,7 @@ def layout_text(lines: list[OcrLine]) -> list[str]:
         for part in sorted(row, key=lambda x: x.x):
             column = round((part.x - left) / char)
             text += " " * max(column - len(text), 1 if text else 0) + part.text.strip()
-        out.append(ONE_FOR_L.sub("-l", text))
+        out.append(text)
     return out
 
 

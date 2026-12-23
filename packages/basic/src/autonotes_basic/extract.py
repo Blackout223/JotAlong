@@ -163,12 +163,15 @@ def advice_score(text: str) -> float:
 _PROMPT = re.compile(
     r"^(?:\(\w[\w.-]*\)\s*)?(?:[\w.-]+@[\w.-]+[:\s]?\s?[~/\w.\-]*\s?[$#%>]|PS [A-Z]:[^>]*>|[~/][\w/.-]*\s?[$#]|[$❯➜>])\s*(?=\S)"
 )
+# In some terminal fonts "-l app=web" is read as "-1 app=web". No tool takes -1 before a key=value pair.
+_ONE_FOR_L = re.compile(r"(?<=\s)-1(?=\s+[A-Za-z][\w./-]*=\S)")
 _LANGS = {"python": "python", "python3": "python"}
 
 
 def screen_command(line: str) -> str:
     """The command in a line of screen text, or an empty string."""
     line = line.strip()
+    line = _ONE_FOR_L.sub("-l", line)
     bare = _PROMPT.sub("", line).strip()
     prompted = bare != line
     parts = bare.split()

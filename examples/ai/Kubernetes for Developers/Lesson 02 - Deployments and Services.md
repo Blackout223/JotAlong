@@ -31,14 +31,22 @@ By the end you will be able to roll out a new version of an application without 
 
 Topics, in order: Deployments and Services; Deployments; Kubectl and image; Services.
 
+## Important takeaways
+
+- You should never create Pods directly in production, because nothing will restart them if the node dies. ([00:47](https://course.example/kubernetes-for-developers-2?t=47))
+- The most important setting here is maxUnavailable, which limits how many Pods can be down during the update. ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
+- Remember that labels are how everything in Kubernetes finds everything else. ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
+- To summarize, use Deployments to manage Pods and use Services to reach them. ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
+- Always set resource requests and limits on your containers, because the scheduler depends on them. ([03:29](https://course.example/kubernetes-for-developers-2?t=209))
+
 ## Key concepts
 
-- **Pod**: A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:26](https://course.example/kubernetes-for-developers-2?t=26))
-- **Deployment**: A Deployment is a controller that keeps the number of Pods you asked for running at all times. ([01:11](https://course.example/kubernetes-for-developers-2?t=71))
-- **Rolling update**: A rolling update means that old Pods are replaced a few at a time, so users never see an outage. ([01:29](https://course.example/kubernetes-for-developers-2?t=89))
-- **Service**: A Service is a stable network address in front of a group of Pods. ([02:33](https://course.example/kubernetes-for-developers-2?t=153))
-- **ClusterIP**: ClusterIP is the default type, and it is only reachable from inside the cluster. ([02:57](https://course.example/kubernetes-for-developers-2?t=177))
-- **LoadBalancer**: LoadBalancer asks your cloud provider for a real load balancer with a public address. ([03:09](https://course.example/kubernetes-for-developers-2?t=189))
+- A **Pod** is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:26](https://course.example/kubernetes-for-developers-2?t=26))
+- A **Deployment** is a controller that keeps the number of Pods you asked for running at all times. ([01:11](https://course.example/kubernetes-for-developers-2?t=71))
+- A **rolling update** means that old Pods are replaced a few at a time, so users never see an outage. ([01:29](https://course.example/kubernetes-for-developers-2?t=89))
+- A **Service** is a stable network address in front of a group of Pods. ([02:33](https://course.example/kubernetes-for-developers-2?t=153))
+- **ClusterIP** is the default type, and it is only reachable from inside the cluster. ([02:57](https://course.example/kubernetes-for-developers-2?t=177))
+- **LoadBalancer** asks your cloud provider for a real load balancer with a public address. ([03:09](https://course.example/kubernetes-for-developers-2?t=189))
 
 ## Lesson notes
 
@@ -92,6 +100,8 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 ### Commands
 
+> I will jump into the terminal and run kubectl apply to create it. *(said at 02:05)*
+
 Read from the screen at [02:06](https://course.example/kubernetes-for-developers-2?t=126):
 
 ```bash
@@ -104,7 +114,7 @@ Output on screen:
 deployment.apps/web created
 ```
 
-*Said at 02:05:* I will jump into the terminal and run kubectl apply to create it.
+> kubectl get pods shows us the three Pods that are starting up. *(said at 02:11)*
 
 Read from the screen at [02:06](https://course.example/kubernetes-for-developers-2?t=126):
 
@@ -120,8 +130,6 @@ web-5d9c7b8f6d-2xkqp   1/1     Running   0          8s
 web-5d9c7b8f6d-9mzvt   1/1     Running   0          8s
 web-5d9c7b8f6d-tl4hn   1/1     Running   0          8s
 ```
-
-*Said at 02:11:* kubectl get pods shows us the three Pods that are starting up.
 
 Read from the screen at [02:18](https://course.example/kubernetes-for-developers-2?t=138):
 
@@ -193,14 +201,6 @@ spec:
 - **Pod** was introduced in [Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)
 - **Container** is used here and was introduced in [Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)
 
-## Important takeaways
-
-- You should never create Pods directly in production, because nothing will restart them if the node dies. ([00:47](https://course.example/kubernetes-for-developers-2?t=47))
-- The most important setting here is maxUnavailable, which limits how many Pods can be down during the update. ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
-- Remember that labels are how everything in Kubernetes finds everything else. ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
-- To summarize, use Deployments to manage Pods and use Services to reach them. ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
-- Always set resource requests and limits on your containers, because the scheduler depends on them. ([03:29](https://course.example/kubernetes-for-developers-2?t=209))
-
 ## Revision questions
 
 > **What is a Pod?**
@@ -250,15 +250,6 @@ spec:
 > **Fill in the gap: To summarize, use Deployments to manage Pods and use _____ to reach them.**
 >
 > Services ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
-
-## Flashcards
-
-- What is a Pod? :: A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers.
-- What is a Deployment? :: A Deployment is a controller that keeps the number of Pods you asked for running at all times.
-- What is a rolling update? :: A rolling update means that old Pods are replaced a few at a time, so users never see an outage.
-- What is a Service? :: A Service is a stable network address in front of a group of Pods.
-- What is ClusterIP? :: ClusterIP is the default type, and it is only reachable from inside the cluster.
-- What is LoadBalancer? :: LoadBalancer asks your cloud provider for a real load balancer with a public address.
 
 ## Video timestamps
 

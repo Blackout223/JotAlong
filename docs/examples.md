@@ -88,7 +88,7 @@ graphics card (`qwen3.5:4b`, and `qwen3.5:2b` for pictures).
 | --- | --- | --- |
 | **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | The same, plus "It acts like a gatekeeper for your website, stopping bad traffic" *(labelled as added by AI)* |
 | **A command** | The command, its output, time, and what the instructor said about it | The same, plus "This command lists all security groups that have a rule allowing traffic from any IP address" |
-| **A question** | "What is a WAF?" | "Why should you not expose a database to the whole internet?" |
+| **A question** | "What is a WAF?" | "Why does it matter that databases are not exposed to the whole internet?" |
 | **A course guide** | Starts with the list of lessons | Starts with an overview of what the course teaches |
 
 It also redrew the diagram from the screen as text that you can edit:

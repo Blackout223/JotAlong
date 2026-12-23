@@ -143,4 +143,5 @@ def test_spoken_filler_is_removed_and_the_rest_stays():
 
 def test_a_definition_shows_its_term_once():
     assert define("Firewall", "A firewall is a filter for traffic.") == "A **firewall** is a filter for traffic."
+    assert define("traffic flow", "Users reach the firewall first.").startswith("**Traffic flow**: Users")
     assert define("TLS", "It protects data on its way.") == "**TLS**: It protects data on its way."

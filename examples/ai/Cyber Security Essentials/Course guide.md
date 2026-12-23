@@ -23,28 +23,28 @@ tags:
 
 ## Key concepts
 
-- **Least privilege**: Least privilege is the rule that every person and program gets only the access it needs. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:43](https://course.example/cyber-security-essentials-1?t=43))
-- **Multi-factor authentication**: Multi-factor authentication is a login that asks for a second proof, such as a code from your phone. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:30](https://course.example/cyber-security-essentials-1?t=30))
-- **Nmap**: Nmap is a tool that shows which ports of a machine are open and which services answer. ([2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:13](https://course.example/cyber-security-essentials-2?t=13))
+- **Least privilege** is the rule that every person and program gets only the access it needs. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:43](https://course.example/cyber-security-essentials-1?t=43))
+- **Multi-factor authentication** is a login that asks for a second proof, such as a code from your phone. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:30](https://course.example/cyber-security-essentials-1?t=30))
+- **Nmap** is a tool that shows which ports of a machine are open and which services answer. ([2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:13](https://course.example/cyber-security-essentials-2?t=13))
     - Builds on **Port**
-- **Phishing**: Phishing is an attack that tricks people into giving away passwords or opening a harmful file. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:15](https://course.example/cyber-security-essentials-1?t=15))
-- **Port**: A port is a numbered door through which a program accepts network connections. ([2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:07](https://course.example/cyber-security-essentials-2?t=7))
-- **Telnet**: Telnet is an old protocol that sends passwords without encryption, so replace it with SSH. ([2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:45](https://course.example/cyber-security-essentials-2?t=45))
-- **Threat**: A threat is anything that could use a vulnerability to cause harm. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:10](https://course.example/cyber-security-essentials-1?t=10))
+- **Phishing** is an attack that tricks people into giving away passwords or opening a harmful file. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:15](https://course.example/cyber-security-essentials-1?t=15))
+- A **port** is a numbered door through which a program accepts network connections. ([2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:07](https://course.example/cyber-security-essentials-2?t=7))
+- **Telnet** is an old protocol that sends passwords without encryption, so replace it with SSH. ([2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:45](https://course.example/cyber-security-essentials-2?t=45))
+- A **threat** is anything that could use a vulnerability to cause harm. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:10](https://course.example/cyber-security-essentials-1?t=10))
     - Builds on **Vulnerability**
-- **Vulnerability**: A vulnerability is a weakness in a system that an attacker can use. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:05](https://course.example/cyber-security-essentials-1?t=5))
+- A **vulnerability** is a weakness in a system that an attacker can use. ([1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md) at [00:05](https://course.example/cyber-security-essentials-1?t=5))
 
 ## Command reference
 
 ### nmap
+
+> To see the services and their versions, we use nmap with the option sV. *(said at 00:26)*
 
 Shown in [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:27](https://course.example/cyber-security-essentials-2?t=27)
 
 ```bash
 nmap -sV 192.168.56.10
 ```
-
-*Said at 00:26:* To see the services and their versions, we use nmap with the option sV.
 
 ### ufw
 

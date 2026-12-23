@@ -29,11 +29,15 @@ In this lesson we're going to learn how traffic from the internet reaches our Po
 
 Main terms: Service, Ingress, Pods, Deployment, traffic.
 
+## Important takeaways
+
+- Remember that an Ingress does nothing until an Ingress controller is installed. ([00:26](https://course.example/kubernetes-for-developers-3?t=26))
+
 ## Key concepts
 
-- **Ingress**: An Ingress is a set of rules that sends web traffic to the right Service. ([00:06](https://course.example/kubernetes-for-developers-3?t=6))
-- **Service**: A Service keeps the same address while Pods are replaced by a Deployment. ([00:20](https://course.example/kubernetes-for-developers-3?t=20))
-- **Deployment**: The Deployment keeps the Pods alive, the Service finds them, and the Ingress opens the door. ([00:38](https://course.example/kubernetes-for-developers-3?t=38))
+- An **Ingress** is a set of rules that sends web traffic to the right Service. ([00:06](https://course.example/kubernetes-for-developers-3?t=6))
+- A **Service** keeps the same address while Pods are replaced by a Deployment. ([00:20](https://course.example/kubernetes-for-developers-3?t=20))
+- The **Deployment** keeps the Pods alive, the Service finds them, and the Ingress opens the door. ([00:38](https://course.example/kubernetes-for-developers-3?t=38))
 
 ## Lesson notes
 
@@ -57,10 +61,6 @@ Main terms: Service, Ingress, Pods, Deployment, traffic.
 - **Deployment** was introduced in [Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Pod** is used here and was introduced in [Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)
 
-## Important takeaways
-
-- Remember that an Ingress does nothing until an Ingress controller is installed. ([00:26](https://course.example/kubernetes-for-developers-3?t=26))
-
 ## Revision questions
 
 > **What is an Ingress?**
@@ -74,16 +74,6 @@ Main terms: Service, Ingress, Pods, Deployment, traffic.
 > **What is the Deployment?**
 >
 > The Deployment keeps the Pods alive, the Service finds them, and the Ingress opens the door. ([00:38](https://course.example/kubernetes-for-developers-3?t=38))
-
-## Flashcards
-
-- What is an Ingress? :: An Ingress is a set of rules that sends web traffic to the right Service.
-- What is a Service? :: A Service keeps the same address while Pods are replaced by a Deployment.
-- What is the Deployment? :: The Deployment keeps the Pods alive, the Service finds them, and the Ingress opens the door.
-
-## Video timestamps
-
-- [00:00](https://course.example/kubernetes-for-developers-3?t=0) Ingress and Service
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

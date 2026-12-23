@@ -40,6 +40,8 @@ def define(term: str, text: str) -> str:
     found = re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.I)
     if found and len(text[: found.start()].split()) <= 3:
         return f"{esc(text[: found.start()])}**{esc(found.group(0))}**{esc(text[found.end() :])}"
+    if re.fullmatch(r"[a-z]+( [a-z]+)+", term):
+        term = term[0].upper() + term[1:]
     return f"**{esc(term)}**: {esc(text)}"
 
 

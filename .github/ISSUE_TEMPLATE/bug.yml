@@ -11,6 +11,6 @@ body:
     attributes: { label: Edition, options: [Model-free, AI] }
   - type: textarea
     attributes:
-      label: Output of autonotes doctor
+      label: Output of lessoncairn doctor
       description: Remove your user name from the paths if you like.
       render: text

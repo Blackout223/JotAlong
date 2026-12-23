@@ -1,12 +1,12 @@
 """What the AI edition adds to a course guide and to pictures, with a stand-in for the model."""
 
 import pytest
-from autonotes_ai.engine import AiEngine
-from autonotes_ai.providers import ProviderError
-from autonotes_core import plugins
-from autonotes_core.config import DEFAULTS
-from autonotes_core.models import Frame, Lesson, LessonData
-from autonotes_core.pipeline import Pipeline
+from lessoncairn_ai.engine import AiEngine
+from lessoncairn_ai.providers import ProviderError
+from lessoncairn_core import plugins
+from lessoncairn_core.config import DEFAULTS
+from lessoncairn_core.models import Frame, Lesson, LessonData
+from lessoncairn_core.pipeline import Pipeline
 from test_ai_engine import FINAL, PART, FakeProvider, fake, script_cues  # noqa: F401
 from test_course import AWS, DEPLOYMENTS, DIAGRAM, PODS, add, guide
 
@@ -99,8 +99,8 @@ PICTURE = {
 
 
 def test_only_arrows_between_labels_in_the_picture_are_kept(fake, script_cues):  # noqa: F811
-    from autonotes_core.render import Renderer
-    from autonotes_core.templates import BUILT_IN
+    from lessoncairn_core.render import Renderer
+    from lessoncairn_core.templates import BUILT_IN
 
     picture = Frame(1, 20, "x.jpg", lines=DIAGRAM, text="\n".join(x.text for x in DIAGRAM))
     data = LessonData(Lesson(5, "k", "", "Traffic", "Kubernetes"), script_cues, [picture])
@@ -155,14 +155,14 @@ def test_a_definition_from_an_earlier_lesson_is_not_dated_to_this_one(fake, scri
     ],
 )
 def test_questions_that_a_small_model_mixed_up(question, answer, kept):
-    from autonotes_ai.engine import _question
+    from lessoncairn_ai.engine import _question
 
     assert _question({"question": question, "answer": answer}) == kept
 
 
 def _source():
-    from autonotes_ai.grounding import Source
-    from autonotes_core.timeline import Sentence
+    from lessoncairn_ai.grounding import Source
+    from lessoncairn_core.timeline import Sentence
 
     lines = [
         "An Ingress is a set of rules that sends web traffic to the right Service.",
@@ -189,7 +189,7 @@ def test_the_time_is_that_of_the_best_line_when_a_model_names_them_all():
 
 
 def test_a_link_between_terms_needs_a_sentence_that_says_it():
-    from autonotes_ai.engine import _read_relations
+    from lessoncairn_ai.engine import _read_relations
 
     entries = [
         {"from": "Deployment", "relation": "creates and manages", "to": "Ingress"},

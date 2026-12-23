@@ -44,7 +44,7 @@ The 4B download tried here holds only the part that handles text. `ollama pull q
 
 **Course guides.** With the 2B model, the AI part of a guide for three short lessons took about one minute on this machine. The part made by rules takes well under a second.
 
-**Diagrams.** The 2B model described a simple diagram of five boxes well, but got its arrows wrong: it named boxes as if they were labels on arrows. AutoNotes leaves such arrows out, so expect a description and the box labels from this model, not a redrawn diagram.
+**Diagrams.** The 2B model describes a simple diagram well, but is not reliable at its arrows. For the diagram in the [examples](examples.md), it named the arrows correctly in some runs and not in others. LessonCairn leaves out arrows that cannot be right, so you may get only the description and the labels.
 
 **Quality.** The 4B model explained ideas in its own words and kept the parts of the note distinct. The 2B model tended to join sentences from the transcript, call instructions "examples", and repeat the overview in the questions. If 4B is too slow, the model-free version is often a better choice than 2B.
 

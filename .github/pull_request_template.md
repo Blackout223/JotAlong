@@ -1,4 +1,4 @@
-## What changes for the person using AutoNotes
+## What changes for the person using LessonCairn
 
 ## How you tested it
 

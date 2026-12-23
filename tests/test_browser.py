@@ -22,7 +22,7 @@ def browser(tmp_path_factory):
     """Launch Chromium with the extension. Extra switches can be passed in."""
     with playwright.sync_playwright() as p:
         opened = []
-        own = os.environ.get("AUTONOTES_TEST_CHROMIUM")  # a browser that Playwright did not install itself
+        own = os.environ.get("LESSONCAIRN_TEST_CHROMIUM")  # a browser that Playwright did not install itself
         where = {"executable_path": own} if own else {"channel": "chromium"}
 
         def launch(*extra: str):
@@ -110,7 +110,7 @@ def test_watching_a_lesson_produces_a_note(browser, live, course):
     assert "**Pod**: A Pod is the smallest unit" in note
     assert "kubectl rollout undo" in note
     assert "you watched" not in note, "the whole lesson was watched"
-    assert "#autonotes-t=" in note
+    assert "#lessoncairn-t=" in note
     assert len(detail["transcript"]) == 36
     assert 5 <= len(detail["frames"]) <= 9
     assert [p.name for p in Path(live[2].config["notes_dir"]).rglob("*.md")] == [
@@ -240,7 +240,7 @@ def test_time_link_opens_at_the_moment(browser, live, course):
     context, _ = browser()
     pair(context, live)
     page = context.new_page()
-    page.goto(f"http://course.test:{course[0]}/learn/4#autonotes-t=90")
+    page.goto(f"http://course.test:{course[0]}/learn/4#lessoncairn-t=90")
     page.wait_for_function("document.querySelector('video').currentTime >= 90")
     assert "#" not in page.url
 

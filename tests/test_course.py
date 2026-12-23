@@ -4,12 +4,12 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from autonotes_basic.engine import RulesEngine
-from autonotes_basic.extract import find_commands, find_snippets
-from autonotes_basic.visual import look_at
-from autonotes_core.course import build_guide, program, term_key
-from autonotes_core.models import Cue, Frame, Lesson, Note, OcrLine
-from autonotes_core.storage import SCHEMA, Store
+from lessoncairn_basic.engine import RulesEngine
+from lessoncairn_basic.extract import find_commands, find_snippets
+from lessoncairn_basic.visual import look_at
+from lessoncairn_core.course import build_guide, program, term_key
+from lessoncairn_core.models import Cue, Frame, Lesson, Note, OcrLine
+from lessoncairn_core.storage import SCHEMA, Store
 from test_rules_engine import frame
 
 PODS = [
@@ -225,7 +225,7 @@ def test_guide_follows_deleted_and_renamed_lessons(two):
 
 def test_a_spelling_seen_on_screen_beats_one_that_was_heard():
     heard, seen = Note("a", "rules"), Note("b", "rules")
-    from autonotes_core.models import Code
+    from lessoncairn_core.models import Code
 
     heard.commands = [Code("kubectl get pods", "bash", 5, "said")]
     seen.commands = [Code("kubectl get pods", "bash", 9, "screen")]
@@ -242,7 +242,7 @@ def test_program_names():
 
 
 def test_library_and_search(two):
-    from autonotes_core.course import build_library
+    from lessoncairn_core.course import build_library
 
     app, first, second = two
     library = build_library(app.store.notes())
@@ -265,7 +265,7 @@ def test_a_database_of_version_one_is_upgraded(tmp_path):
     import re
 
     old = re.sub(r"CREATE TABLE guide.*?\n\);\n", "", SCHEMA, flags=re.S)
-    db = sqlite3.connect(tmp_path / "autonotes.db")
+    db = sqlite3.connect(tmp_path / "lessoncairn.db")
     db.executescript(
         old
         + "PRAGMA user_version = 1;"

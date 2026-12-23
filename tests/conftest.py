@@ -17,9 +17,9 @@ import uvicorn
 FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(FIXTURES))
 
-from autonotes_core.config import Config  # noqa: E402
-from autonotes_core.pipeline import Pipeline  # noqa: E402
-from autonotes_core.storage import Store  # noqa: E402
+from lessoncairn_core.config import Config  # noqa: E402
+from lessoncairn_core.pipeline import Pipeline  # noqa: E402
+from lessoncairn_core.storage import Store  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -29,7 +29,7 @@ def lesson_media() -> tuple[Path, Path]:
         pytest.skip("needs espeak-ng and ffmpeg to build the test video")
     import make_video
 
-    return make_video.build(Path(os.environ.get("AUTONOTES_TEST_MEDIA", Path(__file__).parent / ".media")))
+    return make_video.build(Path(os.environ.get("LESSONCAIRN_TEST_MEDIA", Path(__file__).parent / ".media")))
 
 
 class App:
@@ -69,8 +69,8 @@ def free_port() -> int:
 @pytest.fixture
 def live(tmp_path: Path):
     """The real server on a real port, as (address, token, pipeline)."""
-    from autonotes_core.config import access_token
-    from autonotes_core.server import create_app
+    from lessoncairn_core.config import access_token
+    from lessoncairn_core.server import create_app
 
     port = free_port()
     Config(tmp_path).update({"notes_dir": str(tmp_path / "notes"), "speech": "off"})

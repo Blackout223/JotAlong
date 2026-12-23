@@ -4,8 +4,8 @@ import time
 import wave
 
 import pytest
-from autonotes_core.server import create_app
 from fastapi.testclient import TestClient
+from lessoncairn_core.server import create_app
 from PIL import Image, ImageDraw
 
 LESSON = {"key": "x:1", "url": "https://learn.test/1", "title": "Pods", "course": "K8s", "number": 1, "duration": 60}
@@ -192,7 +192,7 @@ def test_settings(client, tmp_path):
 
 
 def test_audio_becomes_text_with_video_times(client, monkeypatch):
-    from autonotes_core.models import Cue
+    from lessoncairn_core.models import Cue
 
     class Fake:
         def transcribe(self, path, language):
@@ -225,7 +225,7 @@ def test_audio_becomes_text_with_video_times(client, monkeypatch):
 def test_work_interrupted_by_a_crash_is_finished(make_app):
     app = make_app()
     lesson = app.lesson()
-    from autonotes_core.models import Cue
+    from lessoncairn_core.models import Cue
 
     app.store.add_cues(lesson, [Cue(i * 6, i * 6 + 5, t) for i, t in enumerate(TALK)])
     app.store.set_state(lesson, "processing")
@@ -239,7 +239,7 @@ def test_work_interrupted_by_a_crash_is_finished(make_app):
 
 
 def test_a_lesson_left_open_gets_its_note(app):
-    from autonotes_core.models import Cue
+    from lessoncairn_core.models import Cue
 
     lesson = app.lesson()
     app.store.add_cues(lesson, [Cue(i * 6, i * 6 + 5, t) for i, t in enumerate(TALK)])
@@ -251,7 +251,7 @@ def test_a_lesson_left_open_gets_its_note(app):
 
 
 def test_own_template(app):
-    from autonotes_core.models import Cue
+    from lessoncairn_core.models import Cue
 
     (app.home / "templates").mkdir()
     (app.home / "templates" / "exam.toml").write_text(

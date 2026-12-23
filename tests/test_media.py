@@ -1,10 +1,10 @@
 import io
 
 import pytest
-from autonotes_core.media import changed, is_blank, layout_text, open_image, screen_title, signature
-from autonotes_core.models import OcrLine
-from autonotes_core.ocr.rapid import RapidOcr
-from autonotes_core.ocr.tesseract import TesseractOcr
+from lessoncairn_core.media import changed, is_blank, layout_text, open_image, screen_title, signature
+from lessoncairn_core.models import OcrLine
+from lessoncairn_core.ocr.rapid import RapidOcr
+from lessoncairn_core.ocr.tesseract import TesseractOcr
 from make_video import draw
 from PIL import Image
 
@@ -52,8 +52,8 @@ def test_side_by_side_text_shares_a_line():
 def test_reading_the_screen(slides, engine):
     if not engine.available()[0]:
         pytest.skip(f"{engine.name} is not installed")
-    from autonotes_basic.extract import find_commands, find_snippets
-    from autonotes_core.models import Frame
+    from lessoncairn_basic.extract import find_commands, find_snippets
+    from lessoncairn_core.models import Frame
 
     terminal = Frame(1, 5, "", lines=engine().read(str(slides["term1"])))
     assert [c.code for c in find_commands([], [terminal])] == [

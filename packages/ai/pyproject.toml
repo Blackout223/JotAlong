@@ -3,31 +3,31 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "autonotes-ai"
+name = "lessoncairn-ai"
 version = "0.1.0"
-description = "AutoNotes, AI edition: study notes from video courses using local open-weight models."
+description = "LessonCairn, AI edition: study notes from video courses using local open-weight models."
 license = "Apache-2.0"
 requires-python = ">=3.11"
-dependencies = ["autonotes-core", "autonotes-basic"]
+dependencies = ["lessoncairn-core", "lessoncairn-basic"]
 
 [project.optional-dependencies]
-ocr = ["autonotes-core[ocr]"]
-whisper = ["autonotes-core[whisper]"]
-vosk = ["autonotes-core[vosk]"]
+ocr = ["lessoncairn-core[ocr]"]
+whisper = ["lessoncairn-core[whisper]"]
+vosk = ["lessoncairn-core[vosk]"]
 
 [project.scripts]
-autonotes-ai = "autonotes_ai.cli:main"
+lessoncairn-ai = "lessoncairn_ai.cli:main"
 
-[project.entry-points."autonotes.engines"]
-ai = "autonotes_ai.engine:AiEngine"
+[project.entry-points."lessoncairn.engines"]
+ai = "lessoncairn_ai.engine:AiEngine"
 
-[project.entry-points."autonotes.providers"]
-ollama = "autonotes_ai.providers:OllamaProvider"
-openai-compatible = "autonotes_ai.providers:OpenAiCompatibleProvider"
+[project.entry-points."lessoncairn.providers"]
+ollama = "lessoncairn_ai.providers:OllamaProvider"
+openai-compatible = "lessoncairn_ai.providers:OpenAiCompatibleProvider"
 
 [tool.uv.sources]
-autonotes-core = { workspace = true }
-autonotes-basic = { workspace = true }
+lessoncairn-core = { workspace = true }
+lessoncairn-basic = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/autonotes_ai"]
+packages = ["src/lessoncairn_ai"]

@@ -4,8 +4,8 @@
  * while that app restarts.
  */
 "use strict";
-var AutoNotes = globalThis.AutoNotes || {};
-globalThis.AutoNotes = AutoNotes;
+var LessonCairn = globalThis.LessonCairn || {};
+globalThis.LessonCairn = LessonCairn;
 
 (() => {
   const SEND_EVERY = 4; // ticks, about seconds
@@ -31,9 +31,9 @@ globalThis.AutoNotes = AutoNotes;
       this.ticks = 0;
       this.sending = false;
       this.counts = { cues: 0, frames: 0 };
-      this.captions = new AutoNotes.Captions(
+      this.captions = new LessonCairn.Captions(
         video,
-        AutoNotes.captionSelector(info.url),
+        LessonCairn.captionSelector(info.url),
         document.documentElement.lang,
         (source, cues) => {
           this.counts.cues += cues.length;
@@ -41,7 +41,7 @@ globalThis.AutoNotes = AutoNotes;
           this.cues.splice(0, this.cues.length - MAX_WAITING);
         },
       );
-      this.frames = new AutoNotes.Frames(video);
+      this.frames = new LessonCairn.Frames(video);
       this.onSeek = () => {
         this.last = null;
         this.captions.seeked();
@@ -233,6 +233,6 @@ globalThis.AutoNotes = AutoNotes;
     }
   }
 
-  AutoNotes.Session = Session;
-  AutoNotes.ask = ask;
+  LessonCairn.Session = Session;
+  LessonCairn.ask = ask;
 })();

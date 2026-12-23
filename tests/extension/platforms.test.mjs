@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "../../extension/content/platforms.js";
 
-const { describe } = globalThis.AutoNotes;
+const { describe } = globalThis.LessonCairn;
 
 /** Just enough of a document: a tab title and a map from selector to text. */
 const page = (title, found = {}) => ({
@@ -19,7 +19,7 @@ test("an unknown site is named after its tab", () => {
     [info.title, info.number, info.course, info.platform, info.key],
     ["Security groups", 3, "AWS Basics", "generic", "learn.example/aws/3"],
   );
-  assert.equal(info.time_link, "https://learn.example/aws/3?utm_source=x#autonotes-t={t}");
+  assert.equal(info.time_link, "https://learn.example/aws/3?utm_source=x#lessoncairn-t={t}");
 });
 
 test("a dash inside a title is not taken for a course", () => {

@@ -1,7 +1,7 @@
 from auto_captions import rolling_vtt
-from autonotes_core.models import Cue
-from autonotes_core.speech.vosk import split_on_pauses
-from autonotes_core.timeline import merge_ranges, merge_sources, only_watched, parse_subtitles, to_sentences
+from lessoncairn_core.models import Cue
+from lessoncairn_core.speech.vosk import split_on_pauses
+from lessoncairn_core.timeline import merge_ranges, merge_sources, only_watched, parse_subtitles, to_sentences
 
 
 def test_rolling_captions_are_unrolled():

@@ -3,26 +3,26 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "autonotes-basic"
+name = "lessoncairn-basic"
 version = "0.1.0"
-description = "AutoNotes, model-free edition: structured study notes from video courses using rules only."
+description = "LessonCairn, model-free edition: structured study notes from video courses using rules only."
 license = "Apache-2.0"
 requires-python = ">=3.11"
-dependencies = ["autonotes-core"]
+dependencies = ["lessoncairn-core"]
 
 [project.optional-dependencies]
-ocr = ["autonotes-core[ocr]"]
-whisper = ["autonotes-core[whisper]"]
-vosk = ["autonotes-core[vosk]"]
+ocr = ["lessoncairn-core[ocr]"]
+whisper = ["lessoncairn-core[whisper]"]
+vosk = ["lessoncairn-core[vosk]"]
 
 [project.scripts]
-autonotes = "autonotes_basic.cli:main"
+lessoncairn = "lessoncairn_basic.cli:main"
 
-[project.entry-points."autonotes.engines"]
-rules = "autonotes_basic.engine:RulesEngine"
+[project.entry-points."lessoncairn.engines"]
+rules = "lessoncairn_basic.engine:RulesEngine"
 
 [tool.uv.sources]
-autonotes-core = { workspace = true }
+lessoncairn-core = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/autonotes_basic"]
+packages = ["src/lessoncairn_basic"]

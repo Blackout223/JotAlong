@@ -1,5 +1,5 @@
 /**
- * What AutoNotes knows about each site: how to name a lesson and how to link to a moment in it.
+ * What LessonCairn knows about each site: how to name a lesson and how to link to a moment in it.
  *
  * To add a site, add one entry. Every field is optional; the generic entry fills the gaps, so a site
  * without an entry still works.
@@ -12,8 +12,8 @@
  *   captions     CSS selector of the element that shows captions as text, for players without text tracks
  */
 "use strict";
-var AutoNotes = globalThis.AutoNotes || {};
-globalThis.AutoNotes = AutoNotes;
+var LessonCairn = globalThis.LessonCairn || {};
+globalThis.LessonCairn = LessonCairn;
 
 (() => {
   const text = (doc, ...selectors) => {
@@ -44,7 +44,7 @@ globalThis.AutoNotes = AutoNotes;
     return `${joined}${name}={t}${suffix}`;
   };
 
-  AutoNotes.platforms = [
+  LessonCairn.platforms = [
     {
       name: "youtube",
       hosts: ["youtube.com", "youtube-nocookie.com"],
@@ -119,19 +119,19 @@ globalThis.AutoNotes = AutoNotes;
     ".mejs__captions-text",
   ].join(", ");
 
-  AutoNotes.platformFor = (url) => {
+  LessonCairn.platformFor = (url) => {
     const host = new URL(url).hostname;
-    return AutoNotes.platforms.find((p) => p.hosts.some((h) => host === h || host.endsWith(`.${h}`)));
+    return LessonCairn.platforms.find((p) => p.hosts.some((h) => host === h || host.endsWith(`.${h}`)));
   };
 
-  AutoNotes.captionSelector = (url) => {
-    const own = AutoNotes.platformFor(url)?.captions;
+  LessonCairn.captionSelector = (url) => {
+    const own = LessonCairn.platformFor(url)?.captions;
     return own ? `${own}, ${GENERIC_CAPTIONS}` : GENERIC_CAPTIONS;
   };
 
   /** Name the lesson shown on this page. Runs in the top frame, even when the player is in an iframe. */
-  AutoNotes.describe = (doc, url) => {
-    const platform = AutoNotes.platformFor(url);
+  LessonCairn.describe = (doc, url) => {
+    const platform = LessonCairn.platformFor(url);
     const site = new URL(url).hostname.replace(/^www\./, "");
     let found = {};
     try {
@@ -152,8 +152,8 @@ globalThis.AutoNotes = AutoNotes;
       number: found.number ?? title.number ?? null,
       course: (found.course || rest.find((r) => r.trim().length > 2) || site).slice(0, 300),
       platform: platform?.name || "generic",
-      // The extension itself understands #autonotes-t, which gives every other site working time links.
-      time_link: platform?.timeLink?.(url) || `${own}#autonotes-t={t}`,
+      // The extension itself understands #lessoncairn-t, which gives every other site working time links.
+      time_link: platform?.timeLink?.(url) || `${own}#lessoncairn-t={t}`,
     };
   };
 })();

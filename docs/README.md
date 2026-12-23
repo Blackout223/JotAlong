@@ -1,0 +1,29 @@
+# Documentation
+
+## Use LessonCairn
+
+| I want to | Read |
+| --- | --- |
+| See what the notes look like | [Examples](examples.md) |
+| Set it up for the first time | [How to run LessonCairn](../RUNNING.md) |
+| Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
+| Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
+| Send notes to Joplin, Logseq, Notion or Anki | [Other apps](user-guide.md#other-apps) |
+| Use the AI version | [Set up the AI version](user-guide.md#set-up-the-ai-version) |
+| Know if my computer is fast enough | [Hardware, speed and cost](hardware.md) |
+| Fix a problem | [When something is wrong](user-guide.md#when-something-is-wrong) |
+| Know what each version can and cannot do | [The four core features](core-features.md) |
+| See what comes next | [Roadmap](roadmap.md) |
+
+## Work on the code
+
+| I want to | Read |
+| --- | --- |
+| Make a first change | [Contributing](../CONTRIBUTING.md) |
+| Understand how it is built, and why it is secure | [Architecture](development/architecture.md) |
+| Add a site, a notes app or an AI provider | [Plugins](development/plugins.md) |
+| Run the tests, and see what they do not cover | [Testing](development/testing.md) |
+| Know what it should do | [Requirements](development/requirements.md) |
+| Know what was compared before building it | [Research](development/research.md) |
+| Check the licences of what it uses | [Licences](development/licences.md) |
+| Make the examples again | [Examples folder](../examples/README.md) |

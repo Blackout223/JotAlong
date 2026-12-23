@@ -11,11 +11,11 @@ const clock = (t) => {
 };
 
 const STATES = {
-  offline: "AutoNotes is not running on this computer. Start it, and note-taking continues by itself.",
-  unpaired: "This browser is not connected yet. Open the AutoNotes dashboard and choose Connect.",
+  offline: "LessonCairn is not running on this computer. Start it, and note-taking continues by itself.",
+  unpaired: "This browser is not connected yet. Open the LessonCairn dashboard and choose Connect.",
   paused: "Note-taking is paused.",
   connecting: "Connecting…",
-  refused: "AutoNotes could not store this lesson.",
+  refused: "LessonCairn could not store this lesson.",
 };
 
 let paused = false;
@@ -44,7 +44,7 @@ async function refresh() {
   $("listen-help").hidden = lesson.captions || here;
   if (!lesson.speech_ready) {
     $("listen-help").textContent =
-      "This video shows no captions. Turn them on in the player, or install speech recognition from the AutoNotes settings.";
+      "This video shows no captions. Turn them on in the player, or install speech recognition from the LessonCairn settings.";
   }
   $("listen").onclick = async () => {
     const answer = await send(here ? { type: "stop-listening" } : { type: "listen", tabId: tab.id });

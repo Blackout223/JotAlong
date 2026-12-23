@@ -1,9 +1,9 @@
 [project]
-name = "autonotes-workspace"
+name = "lessoncairn-workspace"
 version = "0.1.0"
-description = "Workspace root for AutoNotes. Install packages/basic or packages/ai, not this."
+description = "Workspace root for LessonCairn. Install packages/basic or packages/ai, not this."
 requires-python = ">=3.11"
-dependencies = ["autonotes-core", "autonotes-basic", "autonotes-ai"]
+dependencies = ["lessoncairn-core", "lessoncairn-basic", "lessoncairn-ai"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8", "httpx>=0.27", "playwright>=1.49", "pytest-xdist>=3"]
@@ -15,9 +15,9 @@ package = false
 members = ["packages/*"]
 
 [tool.uv.sources]
-autonotes-core = { workspace = true }
-autonotes-basic = { workspace = true }
-autonotes-ai = { workspace = true }
+lessoncairn-core = { workspace = true }
+lessoncairn-basic = { workspace = true }
+lessoncairn-ai = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -37,4 +37,4 @@ ignore = ["S101", "S603", "S607", "SIM108", "SIM905"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "E501"]
-"packages/basic/src/autonotes_basic/e*.py" = ["E501"]  # long patterns read better on one line
+"packages/basic/src/lessoncairn_basic/e*.py" = ["E501"]  # long patterns read better on one line

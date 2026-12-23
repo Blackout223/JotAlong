@@ -1,11 +1,11 @@
 import pytest
 from auto_captions import rolling_vtt
-from autonotes_basic.engine import RulesEngine
-from autonotes_basic.extract import find_commands, find_snippets, screen_command, spoken_commands
-from autonotes_basic.text import clean_sentence, find_tools
-from autonotes_core.models import Frame, Lesson, LessonData, OcrLine
-from autonotes_core.timeline import Sentence, merge_sources, parse_subtitles, to_sentences
 from lesson_script import SCRIPT
+from lessoncairn_basic.engine import RulesEngine
+from lessoncairn_basic.extract import find_commands, find_snippets, screen_command, spoken_commands
+from lessoncairn_basic.text import clean_sentence, find_tools
+from lessoncairn_core.models import Frame, Lesson, LessonData, OcrLine
+from lessoncairn_core.timeline import Sentence, merge_sources, parse_subtitles, to_sentences
 
 
 def frame(t: float, lines: list[str], id: int = 1) -> Frame:
@@ -169,3 +169,26 @@ def test_plain_words_are_not_tools():
 )
 def test_options_misread_by_ocr(read, meant):
     assert screen_command(read) == meant
+
+
+def test_verbs_are_not_main_terms():
+    from lessoncairn_basic.text import key_phrases
+    from lessoncairn_core.timeline import Sentence
+
+    lines = [
+        "A Service keeps the same address.",
+        "A Deployment keeps the Pods alive behind the Service.",
+        "The Service reaches our Pods.",
+        "Traffic reaches your Deployment.",
+    ]
+    found = key_phrases([Sentence(text, n, n + 1) for n, text in enumerate(lines)])
+    assert {"Service", "Pods", "Deployment"} <= set(found) and not {"keeps", "reaches"} & set(found)
+
+
+def test_a_term_known_from_another_lesson_is_a_concept_here_too():
+    from lessoncairn_basic.extract import find_concepts
+    from lessoncairn_core.timeline import Sentence
+
+    lines = [Sentence("A Pod is the smallest unit that you can schedule on a cluster.", 5, 9)]
+    assert not find_concepts(lines, [])
+    assert [c.term for c in find_concepts(lines, [], known=["Pods"])] == ["Pod"]

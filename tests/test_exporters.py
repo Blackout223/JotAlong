@@ -6,10 +6,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from autonotes_core.exporters.base import ExportError, fill_template, safe_name, split_note
-from autonotes_core.exporters.logseq import outline
-from autonotes_core.models import Lesson, Note, Question
-from autonotes_core.render import anki, esc
+from lessoncairn_core.exporters.base import ExportError, fill_template, safe_name, split_note
+from lessoncairn_core.exporters.logseq import outline
+from lessoncairn_core.models import Lesson, Note, Question
+from lessoncairn_core.render import anki, esc
 from PIL import Image
 
 NOTE = """# IAM
@@ -238,7 +238,7 @@ def test_joplin(ready, joplin):
 
 
 def test_joplin_token_never_leaves_this_computer(app):
-    from autonotes_core.exporters.joplin import JoplinExporter
+    from lessoncairn_core.exporters.joplin import JoplinExporter
 
     app.config.update({"joplin_url": "http://evil.example:41184", "joplin_token": "secret"})
     assert JoplinExporter(app.config.all(), app.home).check()[0] is False

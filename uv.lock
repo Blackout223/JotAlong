@@ -8,10 +8,10 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "autonotes-ai",
-    "autonotes-basic",
-    "autonotes-core",
-    "autonotes-workspace",
+    "lessoncairn-ai",
+    "lessoncairn-basic",
+    "lessoncairn-core",
+    "lessoncairn-workspace",
 ]
 
 [[package]]
@@ -46,65 +46,65 @@ wheels = [
 ]
 
 [[package]]
-name = "autonotes-ai"
+name = "lessoncairn-ai"
 version = "0.1.0"
 source = { editable = "packages/ai" }
 dependencies = [
-    { name = "autonotes-basic" },
-    { name = "autonotes-core" },
+    { name = "lessoncairn-basic" },
+    { name = "lessoncairn-core" },
 ]
 
 [package.optional-dependencies]
 ocr = [
-    { name = "autonotes-core", extra = ["ocr"] },
+    { name = "lessoncairn-core", extra = ["ocr"] },
 ]
 vosk = [
-    { name = "autonotes-core", extra = ["vosk"] },
+    { name = "lessoncairn-core", extra = ["vosk"] },
 ]
 whisper = [
-    { name = "autonotes-core", extra = ["whisper"] },
+    { name = "lessoncairn-core", extra = ["whisper"] },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "autonotes-basic", editable = "packages/basic" },
-    { name = "autonotes-core", editable = "packages/core" },
-    { name = "autonotes-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
-    { name = "autonotes-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
-    { name = "autonotes-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
+    { name = "lessoncairn-basic", editable = "packages/basic" },
+    { name = "lessoncairn-core", editable = "packages/core" },
+    { name = "lessoncairn-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
+    { name = "lessoncairn-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
+    { name = "lessoncairn-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
 ]
 provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
-name = "autonotes-basic"
+name = "lessoncairn-basic"
 version = "0.1.0"
 source = { editable = "packages/basic" }
 dependencies = [
-    { name = "autonotes-core" },
+    { name = "lessoncairn-core" },
 ]
 
 [package.optional-dependencies]
 ocr = [
-    { name = "autonotes-core", extra = ["ocr"] },
+    { name = "lessoncairn-core", extra = ["ocr"] },
 ]
 vosk = [
-    { name = "autonotes-core", extra = ["vosk"] },
+    { name = "lessoncairn-core", extra = ["vosk"] },
 ]
 whisper = [
-    { name = "autonotes-core", extra = ["whisper"] },
+    { name = "lessoncairn-core", extra = ["whisper"] },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "autonotes-core", editable = "packages/core" },
-    { name = "autonotes-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
-    { name = "autonotes-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
-    { name = "autonotes-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
+    { name = "lessoncairn-core", editable = "packages/core" },
+    { name = "lessoncairn-core", extras = ["ocr"], marker = "extra == 'ocr'", editable = "packages/core" },
+    { name = "lessoncairn-core", extras = ["vosk"], marker = "extra == 'vosk'", editable = "packages/core" },
+    { name = "lessoncairn-core", extras = ["whisper"], marker = "extra == 'whisper'", editable = "packages/core" },
 ]
 provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
-name = "autonotes-core"
+name = "lessoncairn-core"
 version = "0.1.0"
 source = { editable = "packages/core" }
 dependencies = [
@@ -142,13 +142,13 @@ requires-dist = [
 provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
-name = "autonotes-workspace"
+name = "lessoncairn-workspace"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "autonotes-ai" },
-    { name = "autonotes-basic" },
-    { name = "autonotes-core" },
+    { name = "lessoncairn-ai" },
+    { name = "lessoncairn-basic" },
+    { name = "lessoncairn-core" },
 ]
 
 [package.dev-dependencies]
@@ -162,9 +162,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "autonotes-ai", editable = "packages/ai" },
-    { name = "autonotes-basic", editable = "packages/basic" },
-    { name = "autonotes-core", editable = "packages/core" },
+    { name = "lessoncairn-ai", editable = "packages/ai" },
+    { name = "lessoncairn-basic", editable = "packages/basic" },
+    { name = "lessoncairn-core", editable = "packages/core" },
 ]
 
 [package.metadata.requires-dev]

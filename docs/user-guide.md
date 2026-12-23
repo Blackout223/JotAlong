@@ -1,16 +1,22 @@
 # User guide
 
-## Start AutoNotes
+New here? Start with [How to run LessonCairn](../RUNNING.md). To see what you will get, look at the [examples](examples.md).
 
-AutoNotes must be running while you watch.
+**Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
+[course guides](#course-guides-and-the-library) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
+[AI version](#set-up-the-ai-version) · [import a file](#import-a-file) · [problems](#when-something-is-wrong)
 
-| Edition | Command, in the project folder |
+## Start LessonCairn
+
+LessonCairn must be running while you watch.
+
+| Version | Command, in the project folder |
 | --- | --- |
-| Model-free | `uv run --package autonotes-basic --extra ocr autonotes` |
-| AI | `uv run --package autonotes-ai --extra ocr autonotes-ai` |
+| Model-free | `uv run --package lessoncairn-basic --extra ocr lessoncairn` |
+| AI | `uv run --package lessoncairn-ai --extra ocr lessoncairn-ai` |
 
 `--extra ocr` lets it read commands and code from the picture. Add `--extra whisper` for videos without captions.
-Both editions use the same lessons and settings, so you can switch at any time.
+Both versions use the same lessons and settings, so you can switch at any time.
 
 ## Watch a lesson
 
@@ -27,18 +33,18 @@ The note is written when the video ends, or three minutes after you stop watchin
 
 ### Videos without captions
 
-1. Start AutoNotes with `--extra whisper`.
-2. Play the video, click the AutoNotes button and choose **Listen to this tab**.
+1. Start LessonCairn with `--extra whisper`.
+2. Play the video, click the LessonCairn button and choose **Listen to this tab**.
 
 Browsers require that click for every tab. The first use downloads the speech model, about 150 MB for `base`.
 
 ## Course guides and the library
 
-After the second lesson of a course, AutoNotes writes a **Course guide**. It joins all lessons: concepts, commands, files, diagrams,
+After the second lesson of a course, LessonCairn writes a **Course guide**. It joins all lessons: concepts, commands, files, diagrams,
 takeaways and questions, each with its lesson and time. Open it in the list on the left, or find `Course guide` next to your
 lesson notes. It is updated with every lesson. You can switch it off in the settings.
 
-In the AI edition, choose **Write again** on the course page to add an overview, themes and questions across lessons.
+In the AI version, choose **Write again** on the course page to add an overview, themes and questions across lessons.
 
 **Library** lists every concept, command and file from all your courses. The search box also looks through what was said and what
 was on screen.
@@ -46,7 +52,7 @@ was on screen.
 ## Use Obsidian
 
 1. In the dashboard, open **Settings** and set **Notes app** to **Obsidian**.
-2. Enter the folder of your vault. AutoNotes suggests the vaults it finds.
+2. Enter the folder of your vault. LessonCairn suggests the vaults it finds.
 3. Press **Save and test this destination**.
 
 You get this, and can change it with **Name of each note**:
@@ -60,24 +66,26 @@ Courses/
     Attachments/
 ```
 
-The course guide links to each lesson note. Questions fold open, course and tags become properties, and terms from earlier lessons link to them. No Obsidian plugin is
-needed.
+- The course guide links to each lesson note, and terms link to the lesson that explained them.
+- Questions fold open, so you can test yourself.
+- Course and tags become properties.
+- No Obsidian plugin is needed.
 
-**Your edits are safe.** Write below the last line of a note, and AutoNotes will never touch it. If you change the generated part,
-AutoNotes leaves the whole note alone from then on, until you choose to replace it.
+**Your edits are safe.** Write below the last line of a note, and LessonCairn will never touch it. If you change the generated part,
+LessonCairn leaves the whole note alone from then on, until you choose to replace it.
 
 ### Other apps
 
-- **Joplin:** open Joplin's settings, choose **Web Clipper**, enable it and copy the token into AutoNotes.
+- **Joplin:** open Joplin's settings, choose **Web Clipper**, enable it and copy the token into LessonCairn.
 - **Logseq:** choose your graph folder. Only graphs made of files work, not the new database graphs.
 - **Notion:** import the Markdown folder there. Direct export is not built in.
 - **Anki:** press **Anki cards** on a lesson, then use **File > Import** in Anki.
 
-## Set up the AI edition
+## Set up the AI version
 
 1. Install [Ollama](https://ollama.com/download).
 2. Download a model: `ollama pull qwen3.5:4b`. See [hardware](hardware.md) for which one fits your computer.
-3. Start `autonotes-ai`, open **Settings** and press **Save and test the model**.
+3. Start `lessoncairn-ai`, open **Settings** and press **Save and test the model**.
 
 To describe diagrams too, enter the same model under **Model for describing screenshots**. Without a graphics card this adds
 about a minute per picture.
@@ -93,21 +101,21 @@ the lesson word by word, which catches invented facts but not every misunderstan
 ## Import a file
 
 ```bash
-uv run --package autonotes-basic --extra ocr autonotes import lecture.mp4 --course "Networking" --number 3
+uv run --package lessoncairn-basic --extra ocr lessoncairn import lecture.mp4 --course "Networking" --number 3
 ```
 
 This needs `ffmpeg`. Subtitles with the same name beside the video are used automatically. A `.vtt` or `.srt` file works alone too.
 
 ## Delete things
 
-**Delete** on a lesson removes its transcript, screenshots and note from AutoNotes. Exported notes stay in your notes app. To remove
+**Delete** on a lesson removes its transcript, screenshots and note from LessonCairn. Exported notes stay in your notes app. To remove
 everything, delete the folder shown at the end of the settings page.
 
 ## When something is wrong
 
 | What you see | What to do |
 | --- | --- |
-| Red ! on the button | AutoNotes is not running, or the browser is not connected. Open the dashboard |
+| Red ! on the button | LessonCairn is not running, or the browser is not connected. Open the dashboard |
 | "No captions" | Turn captions on in the player, or use **Listen to this tab** |
 | No screenshots, or a warning about them | The site protects its picture. Notes from captions still work |
 | A command has a wrong character | It was read from the picture, and `l`, `1`, `O` and `0` can be confused. Check it against the screenshot |
@@ -116,4 +124,4 @@ everything, delete the folder shown at the end of the settings page.
 | "There was not enough text" | The video had no captions and no sound was heard |
 | The model takes very long | Choose a smaller one, such as `qwen3.5:2b` |
 
-`autonotes doctor` lists what is installed and what is missing.
+`lessoncairn doctor` lists what is installed and what is missing.

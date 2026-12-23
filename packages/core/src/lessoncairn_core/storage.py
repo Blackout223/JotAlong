@@ -1,0 +1,497 @@
+"""SQLite storage. One connection per thread, write-ahead logging, foreign keys on."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import sqlite3
+import threading
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
+from .timeline import merge_ranges, merge_sources, only_watched
+
+SCHEMA_VERSION = 2
+SCHEMA = """
+CREATE TABLE courses (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
+);
+CREATE TABLE lessons (
+  id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, course_id INTEGER REFERENCES courses(id),
+  number INTEGER, title TEXT NOT NULL, renamed INTEGER NOT NULL DEFAULT 0, url TEXT NOT NULL,
+  platform TEXT NOT NULL, duration REAL, language TEXT NOT NULL, time_link TEXT NOT NULL DEFAULT '',
+  state TEXT NOT NULL DEFAULT 'watching', message TEXT NOT NULL DEFAULT '',
+  created TEXT NOT NULL, updated TEXT NOT NULL
+);
+CREATE TABLE cues (
+  id INTEGER PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  source TEXT NOT NULL, start REAL NOT NULL, "end" REAL NOT NULL, text TEXT NOT NULL,
+  UNIQUE (lesson_id, source, start, text)
+);
+CREATE TABLE watched (
+  id INTEGER PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  start REAL NOT NULL, "end" REAL NOT NULL
+);
+CREATE TABLE frames (
+  id INTEGER PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  t REAL NOT NULL, path TEXT NOT NULL, hash TEXT NOT NULL, reason TEXT NOT NULL,
+  ocr_done INTEGER NOT NULL DEFAULT 0, lines TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE marks (
+  id INTEGER PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  t REAL NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE audio (
+  id INTEGER PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  t REAL NOT NULL, rate REAL NOT NULL, path TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE notes (
+  lesson_id INTEGER PRIMARY KEY REFERENCES lessons(id) ON DELETE CASCADE,
+  engine TEXT NOT NULL, data TEXT NOT NULL, markdown TEXT NOT NULL,
+  edited INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL
+);
+CREATE TABLE course_memory (
+  lesson_id INTEGER PRIMARY KEY REFERENCES lessons(id) ON DELETE CASCADE, data TEXT NOT NULL
+);
+CREATE TABLE exports (
+  lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, destination TEXT NOT NULL,
+  target TEXT NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL,
+  PRIMARY KEY (lesson_id, destination)
+);
+CREATE TABLE guides (
+  course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+  state TEXT NOT NULL DEFAULT 'queued', message TEXT NOT NULL DEFAULT '', use_ai INTEGER NOT NULL DEFAULT 0,
+  engine TEXT NOT NULL DEFAULT '', ai TEXT NOT NULL DEFAULT '', markdown TEXT NOT NULL DEFAULT '',
+  edited INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL
+);
+CREATE TABLE guide_exports (
+  course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE, destination TEXT NOT NULL,
+  target TEXT NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL,
+  PRIMARY KEY (course_id, destination)
+);
+CREATE INDEX cues_lesson ON cues(lesson_id, start);
+CREATE INDEX frames_lesson ON frames(lesson_id, t);
+CREATE VIRTUAL TABLE search USING fts5(text, lesson_id UNINDEXED, kind UNINDEXED, t UNINDEXED);
+"""
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+class Store:
+    def __init__(self, home: Path) -> None:
+        self.home = home
+        self.path = home / "lessoncairn.db"
+        for end in ("", "-wal", "-shm"):  # the name before the app was renamed
+            if (old := home / f"autonotes.db{end}").exists() and not (new := home / f"lessoncairn.db{end}").exists():
+                old.rename(new)
+        self.media = home / "media"
+        self.media.mkdir(parents=True, exist_ok=True)
+        self._local = threading.local()
+        self._write = threading.RLock()
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version == 0:
+            self.db.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
+        elif version < SCHEMA_VERSION:
+            self._upgrade()
+        elif version > SCHEMA_VERSION:
+            raise RuntimeError("This database was made by a newer version of LessonCairn. Please update.")
+
+    def _upgrade(self) -> None:
+        """Version 2 added course guides, and code and screen text to the search."""
+        tables = "".join(re.findall(r"CREATE TABLE guide.*?\n\);\n", SCHEMA, re.S))
+        self.db.executescript(f"BEGIN; {tables} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
+        for row in self.rows("SELECT lesson_id, markdown FROM notes"):
+            self.index(row["lesson_id"], row["markdown"])
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        if not hasattr(self._local, "db"):
+            db = sqlite3.connect(self.path, timeout=15, isolation_level=None)
+            db.row_factory = sqlite3.Row
+            db.execute("PRAGMA journal_mode = WAL")
+            db.execute("PRAGMA foreign_keys = ON")
+            self._local.db = db
+        return self._local.db
+
+    def run(self, sql: str, *args: Any) -> sqlite3.Cursor:
+        with self._write:
+            return self.db.execute(sql, args)
+
+    def rows(self, sql: str, *args: Any) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.db.execute(sql, args).fetchall()]
+
+    # Lessons
+
+    def _course_id(self, name: str) -> int | None:
+        name = name.strip()
+        if not name:
+            return None
+        self.run("INSERT OR IGNORE INTO courses (name, created) VALUES (?, ?)", name, now())
+        return self.db.execute("SELECT id FROM courses WHERE name = ?", (name,)).fetchone()[0]
+
+    def open_lesson(self, info: dict[str, Any]) -> int:
+        """Create a lesson, or reopen it when the same video is watched again."""
+        with self._write:
+            course = self._course_id(info.get("course") or "")
+            row = self.db.execute("SELECT id, renamed FROM lessons WHERE key = ?", (info["key"],)).fetchone()
+            if row is None:
+                return self.run(
+                    "INSERT INTO lessons (key, course_id, number, title, url, platform, duration, language,"
+                    " time_link, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    info["key"],
+                    course,
+                    info.get("number"),
+                    info["title"],
+                    info["url"],
+                    info.get("platform") or "generic",
+                    info.get("duration"),
+                    info.get("language") or "en",
+                    info.get("time_link") or "",
+                    now(),
+                    now(),
+                ).lastrowid
+            if not row["renamed"]:
+                self.run(
+                    "UPDATE lessons SET title = ?, course_id = COALESCE(?, course_id),"
+                    " number = COALESCE(?, number) WHERE id = ?",
+                    info["title"],
+                    course,
+                    info.get("number"),
+                    row["id"],
+                )
+            self.run(
+                "UPDATE lessons SET url = ?, time_link = ?, duration = COALESCE(?, duration),"
+                " state = 'watching', message = '', updated = ? WHERE id = ?",
+                info["url"],
+                info.get("time_link") or "",
+                info.get("duration"),
+                now(),
+                row["id"],
+            )
+            return row["id"]
+
+    def rename_lesson(self, lesson_id: int, title: str, course: str, number: int | None) -> None:
+        self.run(
+            "UPDATE lessons SET title = ?, course_id = ?, number = ?, renamed = 1, updated = ? WHERE id = ?",
+            title.strip() or "Untitled",
+            self._course_id(course),
+            number,
+            now(),
+            lesson_id,
+        )
+
+    def set_state(self, lesson_id: int, state: str, message: str = "") -> None:
+        self.run(
+            "UPDATE lessons SET state = ?, message = ?, updated = ? WHERE id = ?",
+            state,
+            message,
+            now(),
+            lesson_id,
+        )
+
+    def touch(self, lesson_id: int) -> None:
+        self.run("UPDATE lessons SET updated = ? WHERE id = ?", now(), lesson_id)
+
+    _LESSON = "SELECT l.*, COALESCE(c.name, '') AS course FROM lessons l LEFT JOIN courses c ON c.id = l.course_id"
+
+    def lesson(self, lesson_id: int) -> Lesson | None:
+        rows = self.rows(f"{self._LESSON} WHERE l.id = ?", lesson_id)
+        if not rows:
+            return None
+        return Lesson(**{k: v for k, v in rows[0].items() if k in Lesson.__dataclass_fields__})
+
+    def lessons(self) -> list[dict[str, Any]]:
+        return self.rows(
+            "SELECT l.id, l.title, l.number, l.platform, l.state, l.message, l.duration, l.url, l.created,"
+            " l.updated, COALESCE(c.name, '') AS course, n.engine, n.edited, n.updated AS noted"
+            " FROM lessons l LEFT JOIN courses c ON c.id = l.course_id"
+            " LEFT JOIN notes n ON n.lesson_id = l.id ORDER BY l.updated DESC, l.id DESC"
+        )
+
+    def in_state(self, *states: str) -> list[dict[str, Any]]:
+        marks = ",".join("?" * len(states))
+        return self.rows(f"SELECT id, state, updated FROM lessons WHERE state IN ({marks})", *states)  # noqa: S608
+
+    def lesson_dir(self, lesson_id: int) -> Path:
+        path = self.media / str(int(lesson_id))
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+
+    def delete_lesson(self, lesson_id: int) -> None:
+        with self._write:
+            self.run("DELETE FROM search WHERE lesson_id = ?", lesson_id)
+            self.run("DELETE FROM lessons WHERE id = ?", lesson_id)
+            self.forget_empty_courses()
+        shutil.rmtree(self.media / str(int(lesson_id)), ignore_errors=True)
+
+    def forget_empty_courses(self) -> None:
+        self.run("DELETE FROM courses WHERE id NOT IN (SELECT course_id FROM lessons WHERE course_id > 0)")
+
+    # Courses
+
+    def course_of(self, lesson_id: int) -> int | None:
+        rows = self.rows("SELECT course_id FROM lessons WHERE id = ?", lesson_id)
+        return rows[0]["course_id"] if rows else None
+
+    def courses(self) -> list[dict[str, Any]]:
+        return self.rows(
+            "SELECT c.id, c.name, COUNT(n.lesson_id) AS notes, g.state, g.engine, g.updated"
+            " FROM courses c JOIN lessons l ON l.course_id = c.id LEFT JOIN notes n ON n.lesson_id = l.id"
+            " LEFT JOIN guides g ON g.course_id = c.id GROUP BY c.id ORDER BY c.name"
+        )
+
+    def notes(self, course_id: int | None = None) -> list[tuple[Lesson, Note]]:
+        """Lessons with their notes, in course order. All courses when none is named."""
+        rows = self.rows(
+            "SELECT l.*, COALESCE(c.name, '') AS course, n.data FROM lessons l JOIN notes n ON n.lesson_id = l.id"
+            " LEFT JOIN courses c ON c.id = l.course_id WHERE ? IS NULL OR l.course_id = ?"
+            " ORDER BY c.name, l.number IS NULL, l.number, l.id",
+            course_id,
+            course_id,
+        )
+        known = Lesson.__dataclass_fields__
+        return [
+            (Lesson(**{k: v for k, v in r.items() if k in known}), Note.from_dict(json.loads(r["data"]))) for r in rows
+        ]
+
+    def guide(self, course_id: int) -> dict[str, Any] | None:
+        rows = self.rows(
+            "SELECT g.*, c.name AS course FROM guides g JOIN courses c ON c.id = g.course_id WHERE c.id = ?", course_id
+        )
+        return {**rows[0], "ai": json.loads(rows[0]["ai"] or "null")} if rows else None
+
+    def queue_guide(self, course_id: int, use_ai: bool = False) -> None:
+        self.run(
+            "INSERT INTO guides (course_id, use_ai, updated) VALUES (?, ?, ?) ON CONFLICT (course_id) DO UPDATE SET"
+            " state = 'queued', message = '', use_ai = MAX(excluded.use_ai, use_ai)",
+            course_id,
+            int(use_ai),
+            now(),
+        )
+
+    def save_guide(self, course_id: int, engine: str, ai: dict[str, Any] | None, markdown: str) -> None:
+        self.run(
+            "UPDATE guides SET engine = ?, ai = ?, markdown = ?, edited = 0, use_ai = 0, updated = ?"
+            " WHERE course_id = ?",
+            engine,
+            json.dumps(ai, ensure_ascii=False) if ai else "",
+            markdown,
+            now(),
+            course_id,
+        )
+
+    def edit_guide(self, course_id: int, markdown: str) -> None:
+        self.run(
+            "UPDATE guides SET markdown = ?, edited = 1, updated = ? WHERE course_id = ?", markdown, now(), course_id
+        )
+
+    def set_guide_state(self, course_id: int, state: str, message: str = "") -> None:
+        self.run("UPDATE guides SET state = ?, message = ? WHERE course_id = ?", state, message, course_id)
+
+    # Captured material
+
+    def add_cues(self, lesson_id: int, cues: Iterable[Cue]) -> int:
+        with self._write:
+            before = self.db.total_changes
+            self.db.execute("BEGIN")
+            self.db.executemany(
+                'INSERT OR IGNORE INTO cues (lesson_id, source, start, "end", text) VALUES (?,?,?,?,?)',
+                [(lesson_id, c.source, round(c.start, 2), round(c.end, 2), c.text) for c in cues],
+            )
+            self.db.execute("COMMIT")
+            return self.db.total_changes - before
+
+    def cues(self, lesson_id: int) -> list[Cue]:
+        rows = self.rows(
+            'SELECT start, "end", text, source FROM cues WHERE lesson_id = ? ORDER BY start, id', lesson_id
+        )
+        return [Cue(**r) for r in rows]
+
+    def add_watched(self, lesson_id: int, ranges: list[tuple[float, float]]) -> None:
+        with self._write:
+            merged = merge_ranges(self.watched(lesson_id) + list(ranges), gap=1.5)
+            self.db.execute("BEGIN")
+            self.db.execute("DELETE FROM watched WHERE lesson_id = ?", (lesson_id,))
+            self.db.executemany(
+                'INSERT INTO watched (lesson_id, start, "end") VALUES (?,?,?)',
+                [(lesson_id, a, b) for a, b in merged],
+            )
+            self.db.execute("COMMIT")
+
+    def watched(self, lesson_id: int) -> list[tuple[float, float]]:
+        rows = self.rows('SELECT start, "end" FROM watched WHERE lesson_id = ? ORDER BY start', lesson_id)
+        return [(r["start"], r["end"]) for r in rows]
+
+    def add_frame(self, lesson_id: int, t: float, path: str, phash: str, reason: str) -> int:
+        return self.run(
+            "INSERT INTO frames (lesson_id, t, path, hash, reason) VALUES (?,?,?,?,?)",
+            lesson_id,
+            t,
+            path,
+            phash,
+            reason,
+        ).lastrowid
+
+    def frame_hashes(self, lesson_id: int) -> list[str]:
+        return [r["hash"] for r in self.rows("SELECT hash FROM frames WHERE lesson_id = ?", lesson_id)]
+
+    def frames(self, lesson_id: int) -> list[Frame]:
+        out = []
+        for r in self.rows("SELECT * FROM frames WHERE lesson_id = ? ORDER BY t, id", lesson_id):
+            lines = [OcrLine(**x) for x in json.loads(r["lines"])]
+            out.append(Frame(r["id"], r["t"], r["path"], r["reason"], lines, "\n".join(x.text for x in lines)))
+        return out
+
+    def add_mark(self, lesson_id: int, t: float, kind: str, text: str) -> int:
+        return self.run(
+            "INSERT INTO marks (lesson_id, t, kind, text) VALUES (?,?,?,?)", lesson_id, t, kind, text
+        ).lastrowid
+
+    def marks(self, lesson_id: int) -> list[Mark]:
+        rows = self.rows("SELECT id, t, kind, text FROM marks WHERE lesson_id = ? ORDER BY t", lesson_id)
+        return [Mark(**r) for r in rows]
+
+    def lesson_data(self, lesson_id: int, scope: str = "watched") -> LessonData:
+        lesson = self.lesson(lesson_id)
+        if lesson is None:
+            raise KeyError(lesson_id)
+        watched = self.watched(lesson_id)
+        cues = merge_sources(self.cues(lesson_id))
+        if scope == "watched":
+            cues = only_watched(cues, watched)
+        return LessonData(
+            lesson,
+            cues,
+            self.frames(lesson_id),
+            self.marks(lesson_id),
+            watched,
+            self.course_memory(lesson),
+            self.other_courses(lesson.course),
+            str(self.media),
+        )
+
+    # Notes
+
+    def save_note(self, lesson_id: int, engine: str, data: dict[str, Any], markdown: str) -> None:
+        with self._write:
+            self.run(
+                "INSERT INTO notes (lesson_id, engine, data, markdown, updated) VALUES (?,?,?,?,?)"
+                " ON CONFLICT (lesson_id) DO UPDATE SET engine = excluded.engine, data = excluded.data,"
+                " markdown = excluded.markdown, edited = 0, updated = excluded.updated",
+                lesson_id,
+                engine,
+                json.dumps(data, ensure_ascii=False),
+                markdown,
+                now(),
+            )
+            self.run(
+                "INSERT INTO course_memory (lesson_id, data) VALUES (?, ?)"
+                " ON CONFLICT (lesson_id) DO UPDATE SET data = excluded.data",
+                lesson_id,
+                json.dumps(data.get("memory") or {}, ensure_ascii=False),
+            )
+        self.index(lesson_id, markdown)
+
+    def edit_note(self, lesson_id: int, markdown: str) -> None:
+        self.run(
+            "UPDATE notes SET markdown = ?, edited = 1, updated = ? WHERE lesson_id = ?",
+            markdown,
+            now(),
+            lesson_id,
+        )
+        self.index(lesson_id, markdown)
+
+    def note(self, lesson_id: int) -> dict[str, Any] | None:
+        rows = self.rows("SELECT * FROM notes WHERE lesson_id = ?", lesson_id)
+        return {**rows[0], "data": json.loads(rows[0]["data"])} if rows else None
+
+    def course_memory(self, lesson: Lesson) -> list[dict[str, Any]]:
+        """What earlier lessons of the same course covered, oldest first."""
+        if not lesson.course:
+            return []
+        rows = self.rows(
+            "SELECT m.data, l.id, l.title, l.number FROM course_memory m JOIN lessons l ON l.id = m.lesson_id"
+            " JOIN courses c ON c.id = l.course_id WHERE c.name = ? AND l.id != ?"
+            " AND (l.number < ? OR (? IS NULL OR l.number IS NULL) AND l.id < ?) ORDER BY l.number, l.id",
+            lesson.course,
+            lesson.id,
+            lesson.number,
+            lesson.number,
+            lesson.id,
+        )
+        return [
+            {**json.loads(r["data"]), "lesson_id": r["id"], "title": r["title"], "number": r["number"]} for r in rows
+        ]
+
+    def other_courses(self, course: str) -> list[dict[str, Any]]:
+        """What lessons of all other courses explained."""
+        rows = self.rows(
+            "SELECT m.data, l.id, l.title, c.name FROM course_memory m JOIN lessons l ON l.id = m.lesson_id"
+            " JOIN courses c ON c.id = l.course_id WHERE c.name != ? ORDER BY l.id",
+            course,
+        )
+        return [
+            {"terms": json.loads(r["data"]).get("terms", {}), "lesson_id": r["id"], "title": r["title"]}
+            | {"course": r["name"]}
+            for r in rows
+        ]
+
+    # Search
+
+    def index(self, lesson_id: int, markdown: str) -> None:
+        with self._write:
+            self.db.execute("BEGIN")
+            self.db.execute("DELETE FROM search WHERE lesson_id = ?", (lesson_id,))
+            self.db.execute("INSERT INTO search VALUES (?, ?, 'note', NULL)", (markdown, lesson_id))
+            self.db.executemany(
+                "INSERT INTO search VALUES (?, ?, 'transcript', ?)",
+                [(c.text, lesson_id, c.start) for c in merge_sources(self.cues(lesson_id))],
+            )
+            data = (self.note(lesson_id) or {"data": {}})["data"]
+            code = [*data.get("commands", []), *data.get("snippets", [])]
+            self.db.executemany(
+                "INSERT INTO search VALUES (?, ?, 'code', ?)",
+                [(f"{c.get('name', '')}\n{c['code']}".strip(), lesson_id, c.get("t")) for c in code],
+            )
+            self.db.executemany(
+                "INSERT INTO search VALUES (?, ?, 'screen', ?)",
+                [(f.text, lesson_id, f.t) for f in self.frames(lesson_id) if f.text],
+            )
+            self.db.execute("COMMIT")
+
+    def find(self, query: str, limit: int = 40) -> list[dict[str, Any]]:
+        terms = re.findall(r"\w+", query)
+        if not terms:
+            return []
+        match = " ".join(f'"{t}"' for t in terms[:-1]) + f' "{terms[-1]}"*'
+        return self.rows(
+            "SELECT s.lesson_id, s.kind, s.t, l.title, COALESCE(c.name, '') AS course,"
+            " snippet(search, 0, '\u0001', '\u0002', '…', 18) AS snippet"
+            " FROM search s JOIN lessons l ON l.id = s.lesson_id LEFT JOIN courses c ON c.id = l.course_id"
+            " WHERE search MATCH ? ORDER BY bm25(search) LIMIT ?",
+            match,
+            limit,
+        )
+
+    # Exports
+
+    def export_record(self, lesson_id: int, destination: str) -> dict[str, Any] | None:
+        rows = self.rows("SELECT * FROM exports WHERE lesson_id = ? AND destination = ?", lesson_id, destination)
+        return rows[0] if rows else None
+
+    def save_export(self, lesson_id: int, destination: str, target: str, digest: str) -> None:
+        self.run(
+            "INSERT INTO exports VALUES (?,?,?,?,?) ON CONFLICT (lesson_id, destination) DO UPDATE SET"
+            " target = excluded.target, hash = excluded.hash, updated = excluded.updated",
+            lesson_id,
+            destination,
+            target,
+            digest,
+            now(),
+        )

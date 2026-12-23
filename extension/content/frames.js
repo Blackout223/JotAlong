@@ -3,8 +3,8 @@
  * slide or a finished command. A presenter's moving face does not count as a change.
  */
 "use strict";
-var AutoNotes = globalThis.AutoNotes || {};
-globalThis.AutoNotes = AutoNotes;
+var LessonCairn = globalThis.LessonCairn || {};
+globalThis.LessonCairn = LessonCairn;
 
 (() => {
   const W = 48;
@@ -91,5 +91,5 @@ globalThis.AutoNotes = AutoNotes;
     }
   }
 
-  AutoNotes.Frames = Frames;
+  LessonCairn.Frames = Frames;
 })();

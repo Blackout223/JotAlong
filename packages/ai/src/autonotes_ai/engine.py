@@ -45,6 +45,7 @@ MIN_WORDS, MAX_WORDS = 220, 900
 MAX_SCREEN_LINES = 40
 MAX_DESCRIBED = 4
 MAX_COURSE_TEXT = 12000
+MAX_EXAMPLE_WORDS = 70
 MAX_COURSE_TERMS = 40
 
 
@@ -78,6 +79,7 @@ class AiEngine:
         parts = split_parts(sentences, data.frames)
         total = len(parts) + 1
         before = _course_so_far(data)
+        earlier = [f"{t} {d}" for m in data.course_context for t, d in m.get("terms", {}).items()]
         note = Note(title=lesson.title, engine=f"ai:{self.settings['model']}")
         note.keywords, note.tools, note.snippets = rules.keywords, rules.tools, rules.snippets
         note.commands = [replace(c) for c in rules.commands]
@@ -93,7 +95,7 @@ class AiEngine:
             commands = [c for c in note.commands if start <= (c.t or 0) < end]
             try:
                 answer = self._ask_part(provider, data, n, len(parts), part, frames, commands, note, before)
-                topic, lost = _read_part(answer, part, frames, commands, note)
+                topic, lost = _read_part(answer, part, frames, commands, note, earlier)
                 dropped += lost
             except (ValueError, KeyError, TypeError, AttributeError) as error:
                 log.warning("part %d was unusable: %s", n + 1, type(error).__name__)
@@ -105,15 +107,18 @@ class AiEngine:
             note.topics.append(topic)
 
         note.concepts = _merge_concepts(note.concepts)
-        note.examples = distinct(note.examples)
+        note.examples = distinct(note.examples) or rules.examples
         progress(total, total)
-        source = Source(sentences, "\n".join(f.text for f in data.frames))
+        source = Source(sentences, "\n".join(f.text for f in data.frames), earlier)
         try:
             dropped += self._finish(provider, data, note, source, before)
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             log.warning("the summary was unusable: %s", type(error).__name__)
             note.overview, note.takeaways, note.questions = rules.overview, rules.takeaways, rules.questions
             failed += 1
+        if len(note.topics) == 1:
+            note.topics[0].summary = None  # the overview says the same
+        note.questions = note.questions or rules.questions
         self._describe(provider, data, note)
         note.relations += term_links(data, note.concepts)
         cards = [Question(ask(c), c.definition.text, c.definition.t, "ai") for c in note.concepts]
@@ -177,22 +182,22 @@ class AiEngine:
         )
         dropped = 0
         for key in ("what_is_taught", "why_it_matters"):
-            text = str(answer[key]).strip()
+            text = source.without_mix_ups(str(answer[key]).strip())
             if text:
                 # A purpose is often the model's own reasoning, so it is labelled unless the lesson says it.
                 note.overview.append(Item(text, None, "ai" if source.supports(text, 0.5) else "extra"))
         for entry in answer["takeaways"]:
             text = str(entry["text"]).strip()
             t = source.locate(text)
-            if t is not None and source.supports(text):
+            if t is not None and source.supports(text) and not source.from_elsewhere(text):
                 note.takeaways.append(Item(text, t, "ai"))
             else:
                 dropped += 1
         note.takeaways = distinct(note.takeaways)
         for entry in answer["questions"]:
-            question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
+            question, reply = _question(entry)
             t = source.locate(reply)
-            if question and t is not None and source.supports(reply, 0.5):
+            if question and t is not None and source.supports(reply, 0.5) and not source.from_elsewhere(reply):
                 note.questions.append(Question(question, reply, t, "ai"))
             else:
                 dropped += 1
@@ -252,6 +257,14 @@ class AiEngine:
         )
 
 
+def _question(entry: dict[str, Any]) -> tuple[str, str]:
+    """A question and its answer. Small models swap the two, or answer with the question itself."""
+    question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
+    if reply.endswith("?") and not question.endswith("?"):
+        question, reply = reply, question
+    return ("", "") if reply.endswith("?") or term_key(question) == term_key(reply) else (question, reply)
+
+
 def _read_picture(answer: dict[str, Any], visual: Visual, frame: Frame) -> None:
     """Keep the description, and only those arrows whose two ends are written in the picture."""
     visual.description = " ".join(str(answer["description"]).split())[:700]
@@ -269,6 +282,8 @@ def _read_picture(answer: dict[str, Any], visual: Visual, frame: Frame) -> None:
     for entry in answer["arrows"]:
         a, b = label(str(entry["from"])), label(str(entry["to"]))
         link = [a, str(entry["label"]).strip()[:40], b]
+        if label(link[1]):
+            continue  # it named a third box, so what it calls an arrow is not one
         if a and b and a != b and not any(a == x and b == y for x, _, y in links):
             links.append(link)
     visual.links = links
@@ -304,16 +319,22 @@ def _write_course(provider: Any, guide: Guide) -> None:
     def labelled(text: str) -> Item:
         return Item(text, None, "ai" if source.supports(text, 0.5) else "extra")
 
-    overview = [labelled(t) for k in ("what_it_teaches", "how_it_builds_up") if (t := str(answer[k]).strip())]
+    overview = [
+        labelled(t)
+        for k in ("what_it_teaches", "how_it_builds_up")
+        if (t := source.without_mix_ups(str(answer[k]).strip()))
+    ]
     themes = []
     for entry in answer["themes"]:
         lessons = sorted({ids[n] for n in entry["lessons"] if n in ids}, key=list(ids.values()).index)
-        title, text = str(entry["title"]).strip(), str(entry["explanation"]).strip()
-        if lessons and title and text:
+        title, text = str(entry["title"]).strip(), source.without_mix_ups(str(entry["explanation"]).strip())
+        bag = set(content_stems(text))
+        repeats = any(len(bag & set(content_stems(i.text))) > 0.8 * len(bag) for i in overview)
+        if lessons and title and text and not repeats:
             themes.append(Theme(title, labelled(text), lessons))
     questions = []
     for entry in answer["questions"]:
-        question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
+        question, reply = _question(entry)
         place = source.locate(reply)
         if question and place is not None and source.supports(reply, 0.5):
             questions.append((Question(question, reply, None, "ai"), ids[int(place)]))
@@ -330,10 +351,12 @@ def _read_relations(entries: list[dict[str, Any]], source: Source) -> list[Relat
         pair = frozenset((a, b))
         if len(pair) < 2 or pair in seen or not relation or len(relation.split()) > 12:
             continue
-        seen.add(pair)
         wanted = set(content_stems(a)), set(content_stems(b))
-        together = any(all(w <= bag for w in wanted) for bag in source.bags)
-        out.append(Relation(a, relation, b, "ai" if together else "extra"))
+        said = set(content_stems(relation))
+        # One sentence must name both things and share a word with the claim, or it is a guess.
+        if any(all(w <= bag for w in wanted) and said & bag for bag in source.bags):
+            seen.add(pair)
+            out.append(Relation(a, relation, b, "ai"))
     return out
 
 
@@ -363,9 +386,14 @@ def split_parts(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[in
 
 
 def _read_part(
-    answer: dict[str, Any], part: list[Sentence], frames: list[Frame], commands: list[Code], note: Note
+    answer: dict[str, Any],
+    part: list[Sentence],
+    frames: list[Frame],
+    commands: list[Code],
+    note: Note,
+    earlier: list[str],
 ) -> tuple[Topic, int]:
-    source = Source(part, "\n".join(f.text for f in frames))
+    source = Source(part, "\n".join(f.text for f in frames), earlier)
     dropped = 0
 
     def grounded(entries: list[dict[str, Any]]) -> list[Item]:
@@ -374,7 +402,7 @@ def _read_part(
         for entry in entries:
             text = str(entry["text"]).strip()
             t = source.locate(text, entry.get("lines"))
-            if is_chatter(text):
+            if is_chatter(text) or source.from_elsewhere(text):
                 continue
             if t is None or not source.supports(text):
                 dropped += 1
@@ -383,17 +411,21 @@ def _read_part(
         return distinct(items)
 
     title = str(answer["title"]).strip().rstrip(".") or f"Part from {stamp(part[0].start)}"
-    summary = str(answer["summary"]).strip()
+    summary = source.without_mix_ups(str(answer["summary"]).strip())
     topic = Topic(title, part[0].start, part[-1].end)
     if summary:
         topic.summary = Item(summary, None, "ai" if source.supports(summary, 0.5) else "extra")
     points, examples = grounded(answer["points"]), grounded(answer["examples"])
+    # A model that finds no example may hand back the whole lesson instead.
+    examples = [e for e in examples if len(e.text.split()) <= MAX_EXAMPLE_WORDS]
     concepts = []
     for entry in answer["concepts"]:
         term, text = str(entry["term"]).strip(), str(entry["definition"]).strip()
         if not term or not text or not source.supports(term, 0.5):
             dropped += 1
             continue
+        if source.from_elsewhere(f"{term} {text}"):
+            continue  # the note links to the lesson that explained it
         t = source.locate(f"{term} {text}", entry.get("lines"))
         origin = "ai" if t is not None and source.supports(text, 0.5) else "extra"
         concepts.append(Concept(term, Item(text, t, origin), str(entry.get("in_simpler_words", "")).strip()))

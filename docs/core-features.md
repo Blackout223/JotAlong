@@ -30,7 +30,7 @@ lesson for its course summary. The more lessons, the less of each it sees.
 | Slide | Its title names the topic, its text is searchable | |
 
 **Limits.** Rules read the labels of a diagram but cannot see its arrows. The AI version can, and it makes mistakes. An arrow is kept
-only when both of its ends are written in the picture, but the arrow itself can still be wrong. That is why redrawn diagrams are
+only when both of its ends are written in the picture and its label is not a third box, but the arrow itself can still be wrong. That is why redrawn diagrams are
 marked and always sit next to the screenshot. Pictures are looked at only when you choose a vision model in the settings, and at most
 four for each lesson.
 

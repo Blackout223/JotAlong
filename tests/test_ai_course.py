@@ -25,7 +25,7 @@ COURSE = {
         {"question": "Why not create Pods yourself?", "answer": "A Deployment replaces a Pod that crashes."},
         {"question": "Who pays?", "answer": "Penguins during winter storms."},
     ],
-    "relations": [{"from": "Deployment", "relation": "replaces", "to": "Pod"}],
+    "relations": [{"from": "Deployment", "relation": "keeps the wanted number of", "to": "Pod"}],
 }
 
 
@@ -55,7 +55,7 @@ def test_a_model_adds_themes_and_its_inventions_are_labelled(course):
     assert "blockchain rituals beforehand. *(added by AI)*" in text
     assert "### Keeping Pods alive" in text and "Covered in [1. Pods](lesson:1), [2. Deployments](lesson:2)." in text
     assert "Nowhere" not in text and "Penguins" not in text
-    assert "Why not create Pods yourself?" in text and "**Deployment** replaces **Pod**" in text
+    assert "Why not create Pods yourself?" in text and "**Deployment** keeps the wanted number of **Pod**" in text
     assert "- **Pod**: A Pod is the smallest unit" in text, "the rules' part is still there"
     assert len(FakeProvider.prompts) == 1
 
@@ -93,6 +93,7 @@ PICTURE = {
         {"from": "Users", "label": "", "to": "load balancer"},
         {"from": "Load balancer", "label": "HTTP", "to": "Web server 1"},
         {"from": "Load balancer", "label": "", "to": "Mainframe"},
+        {"from": "Users", "label": "Load balancer", "to": "Web server 2"},
     ],
 }
 
@@ -131,3 +132,67 @@ def test_earlier_definitions_help_the_model(fake, script_cues):  # noqa: F811
     data.course_context = [earlier]
     AiEngine(dict(DEFAULTS)).generate(data)
     assert "Pod: The smallest unit." in fake.prompts[0] and "Quasar" not in fake.prompts[0]
+
+
+def test_a_definition_from_an_earlier_lesson_is_not_dated_to_this_one(fake, script_cues):  # noqa: F811
+    old = "A Volume is a directory whose data outlives the containers of its Pod."
+    data = LessonData(Lesson(5, "k", "", "Deployments", "Kubernetes"), script_cues)
+    data.course_context = [{"lesson_id": 2, "title": "Volumes", "number": 2, "terms": {"Volume": old, "Pod": "x"}}]
+    concept = {"term": "Pod volume", "definition": old, "in_simpler_words": "", "lines": [4]}
+    fake.answers = [{**PART, "concepts": [*PART["concepts"], concept], "points": [{"text": old, "lines": [4]}]}] * 2
+    note = AiEngine(dict(DEFAULTS)).generate(data)
+    everything = [c.definition.text for c in note.concepts] + [p.text for t in note.topics for p in t.points]
+    assert old not in everything and "Pod" in [c.term for c in note.concepts]
+
+
+@pytest.mark.parametrize(
+    ("question", "answer", "kept"),
+    [
+        ("What is a Pod?", "The smallest unit.", ("What is a Pod?", "The smallest unit.")),
+        ("The smallest unit.", "What is a Pod?", ("What is a Pod?", "The smallest unit.")),
+        ("What is a Pod?", "What is a Pod?", ("", "")),
+        ("Explain Pods.", "Explain pods", ("", "")),
+    ],
+)
+def test_questions_that_a_small_model_mixed_up(question, answer, kept):
+    from autonotes_ai.engine import _question
+
+    assert _question({"question": question, "answer": answer}) == kept
+
+
+def _source():
+    from autonotes_ai.grounding import Source
+    from autonotes_core.timeline import Sentence
+
+    lines = [
+        "An Ingress is a set of rules that sends web traffic to the right Service.",
+        "A Service keeps the same address while Pods are replaced by a Deployment.",
+        "The Deployment keeps the Pods alive and the Ingress opens the door.",
+    ]
+    return Source([Sentence(text, n * 10.0, n * 10.0 + 9) for n, text in enumerate(lines)])
+
+
+def test_a_statement_moved_to_another_subject_is_refused():
+    source = _source()
+    wrong = "An Ingress keeps the same address while Pods are replaced by a Deployment."
+    right = "A Service keeps the same address while a Deployment replaces its Pods."
+    assert not source.supports(wrong) and source.supports(right)
+    assert source.without_mix_ups(f"{right} {wrong}") == right
+    assert source.supports("Pods are replaced by a Deployment while the Service keeps the same address.")
+
+
+def test_the_time_is_that_of_the_best_line_when_a_model_names_them_all():
+    source = _source()
+    assert source.locate("The Deployment keeps the Pods alive.", [1, 2, 3]) == 20
+    assert source.locate("A Service keeps the same address.", [1, 2, 3]) == 10
+    assert source.locate("A Service keeps the same address.", [1]) == 10
+
+
+def test_a_link_between_terms_needs_a_sentence_that_says_it():
+    from autonotes_ai.engine import _read_relations
+
+    entries = [
+        {"from": "Deployment", "relation": "creates and manages", "to": "Ingress"},
+        {"from": "Ingress", "relation": "directs traffic to", "to": "Service"},
+    ]
+    assert [(r.a, r.b, r.origin) for r in _read_relations(entries, _source())] == [("Ingress", "Service", "ai")]

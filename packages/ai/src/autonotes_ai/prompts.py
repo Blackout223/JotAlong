@@ -40,7 +40,7 @@ VISION_SCHEMA: dict[str, Any] = {
     "properties": {
         "shows": {"type": "string", "enum": ["diagram", "chart", "terminal", "code", "slide", "other"]},
         "description": _TEXT,
-        "arrows": _list({"from": _TEXT, "label": _TEXT, "to": _TEXT}, 12),
+        "arrows": _list({"from": _TEXT, "to": _TEXT, "label": _TEXT}, 12),
     },
     "required": ["shows", "description", "arrows"],
     "additionalProperties": False,
@@ -54,8 +54,9 @@ def vision_prompt(title: str, topic: str, seen: list[str]) -> str:
     out.append(
         "Say what it shows. Then describe it: for a diagram, chart or architecture, explain in at most three sentences"
         " what the parts are and how they are connected. For a program or a terminal, say in one sentence what is being"
-        " done. If it is a diagram, list its arrows: the text at the start, the text written on the arrow or nothing,"
-        " and the text at the end, exactly as written in the picture. Leave the list empty for anything else."
+        " done. If it is a diagram, list every arrow once. An arrow goes from one box straight to the next box: give"
+        " the text in the first box, the text in the second box, and the words written on the arrow line itself, which"
+        " is usually empty. Three boxes in a row have two arrows. Leave the list empty for anything else."
         " Describe only what is visible. If you cannot tell, say so."
     )
     return "\n\n".join(out)

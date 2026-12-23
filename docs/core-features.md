@@ -1,0 +1,74 @@
+# The four core features
+
+AutoNotes should turn videos into a knowledge base you can reuse, search and follow from one idea to the next. Four features carry
+that. For each one, this page says what rules can do, what needs an AI model, and what neither can do.
+
+**The dividing line.** Rules can find, copy, compare, sort and count. They cannot say what something *means*. So the model-free
+version does all the collecting, linking and organising, and the AI version adds explanations on top of the same result. If the
+model is missing or fails, you still have everything in the "rules" column.
+
+## 1. Learning across lessons and courses
+
+| | Rules (both versions) | AI adds |
+| --- | --- | --- |
+| Terms in a course | "Pod was introduced in lesson 1", and which earlier terms a lesson relies on | Earlier definitions are given to the model, so it understands a lesson that builds on them |
+| Terms between courses | "Pod is also explained in: AWS, EKS" | |
+| How ideas connect | A definition that mentions another term "builds on" it | Relations in words: "Deployment replaces Pod" |
+| The course as a whole | Lessons in order, with what each one covers | How the lessons build on each other, and the themes that run through them |
+
+**Limits.** Terms are matched by name, ignoring plurals and hyphens. "SG" and "security group" stay separate. The same word can mean
+something else in another course, so links between courses say only "also explained in". The AI version reads a shortened text of each
+lesson for its course summary. The more lessons, the less of each it sees.
+
+## 2. Understanding what is on screen
+
+| | Rules (both versions) | AI adds |
+| --- | --- | --- |
+| Kind of picture | Terminal, code, diagram, slide or picture, judged from where the text sits | |
+| Terminal and code | Read as text, see feature 3 | One sentence on what each command does |
+| Diagram | The screenshot and every label in it, searchable | What it shows, and its arrows redrawn as an editable Mermaid chart |
+| Slide | Its title names the topic, its text is searchable | |
+
+**Limits.** Rules read the labels of a diagram but cannot see its arrows. The AI version can, and it makes mistakes. An arrow is kept
+only when both of its ends are written in the picture, but the arrow itself can still be wrong. That is why redrawn diagrams are
+marked and always sit next to the screenshot. Pictures are looked at only when you choose a vision model in the settings, and at most
+four for each lesson.
+
+## 3. Commands, scripts and configuration
+
+This feature is done by rules in **both** versions. A model may explain a command, but it can never write or change one.
+
+- Commands with the output that followed them, code with its indentation and file name, and whole shell scripts.
+- A command typed over several screenshots, or a file that grows through a course, is kept once, in its fullest version.
+- Each entry says where it was seen. A command that was only heard says so, because its spelling is a guess.
+- JSON, Python and YAML are parsed. If that fails, the note says the code may be cut off or misread.
+- The course guide sorts commands by program, and the library shows all of them over all courses.
+
+**Limits.** Text is read from a picture, and `l`, `1`, `O` and `0` can be confused. A file that scrolls is kept as the parts that were
+seen, not joined. Parsing finds broken code, not a wrong value.
+
+## 4. Documentation from lessons and courses
+
+| | Rules (both versions) | AI adds |
+| --- | --- | --- |
+| Lesson | Overview, concepts, topics, technical notes, takeaways, questions | Explained in new words, with simpler versions of hard ideas |
+| Course guide | Glossary, command reference, files, diagrams, takeaways, questions and tools, without repeats | Overview, themes, and questions that need several lessons |
+
+The guide is written after the second lesson of a course and updated with every new one, in seconds. In the AI version, the updates
+also use rules only. The model's part is kept, and the guide says which lessons it does not cover yet. Choose **Write again** on the
+course page to renew it.
+
+**Limits.** The guide is built from what AutoNotes found in each lesson, not from changes you made to a lesson note.
+
+## What holds for all four
+
+| Promise | How it is kept |
+| --- | --- |
+| Accuracy | Rules copy the instructor's sentences. AI statements are compared with the lesson, then dropped or labelled "added by AI" when it does not back them |
+| Sources | Every concept, command, file and takeaway names its lesson and time |
+| Original code | Copied by rules. A test checks that a model cannot change a command |
+| Your edits | An edited note or guide is never replaced without asking. In your notes app, text below the last line is never touched |
+| No AI in the model-free version | [test_editions.py](../tests/test_editions.py) checks that its code cannot reach a model |
+
+The comparison with the lesson looks at words, names and numbers. It cannot catch a sentence that uses the right words to say
+something wrong.

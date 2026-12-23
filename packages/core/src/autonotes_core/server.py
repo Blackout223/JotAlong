@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .config import Config, access_token
+from .course import build_library
 from .exporters.base import ExportError
 from .exporters.obsidian import find_vaults
 from .models import Cue, Note, Question
@@ -193,6 +194,14 @@ def create_app(
             pipeline.finish(lesson_id)
         return {"ok": True}
 
+    def exported(work: Any) -> dict[str, Any]:
+        try:
+            return vars(work())
+        except ExportError as error:
+            raise HTTPException(409, str(error)) from None
+        except OSError as error:
+            raise HTTPException(409, error.strerror or "the file could not be saved") from None
+
     # Dashboard
 
     @app.get("/api/status")
@@ -258,13 +267,19 @@ def create_app(
     @app.patch("/api/lessons/{lesson_id}")
     def rename(lesson_id: int, body: RenameIn) -> dict[str, bool]:
         need(lesson_id)
+        before = store.course_of(lesson_id)
         store.rename_lesson(lesson_id, body.title, body.course, body.number)
+        store.forget_empty_courses()
+        for course in {before, store.course_of(lesson_id)}:
+            pipeline.course_changed(course)
         return {"ok": True}
 
     @app.delete("/api/lessons/{lesson_id}")
     def delete(lesson_id: int) -> dict[str, bool]:
         need(lesson_id)
+        course = store.course_of(lesson_id)
         store.delete_lesson(lesson_id)
+        pipeline.course_changed(course)
         return {"ok": True}
 
     @app.put("/api/lessons/{lesson_id}/note")
@@ -284,12 +299,7 @@ def create_app(
     @app.post("/api/lessons/{lesson_id}/export")
     def export(lesson_id: int, destination: str = "", force: bool = False) -> dict[str, Any]:
         need(lesson_id)
-        try:
-            return vars(pipeline.export(lesson_id, destination, force))
-        except ExportError as error:
-            raise HTTPException(409, str(error)) from None
-        except OSError as error:
-            raise HTTPException(409, error.strerror or "the file could not be saved") from None
+        return exported(lambda: pipeline.export(lesson_id, destination, force))
 
     @app.get("/api/lessons/{lesson_id}/anki")
     def anki_cards(lesson_id: int) -> PlainTextResponse:
@@ -300,6 +310,47 @@ def create_app(
         cards.flashcards = [Question(**q) for q in note["data"]["flashcards"]]
         cards.questions = [Question(**q) for q in note["data"]["questions"]]
         return PlainTextResponse(anki(cards, lesson.course or lesson.title))
+
+    def need_course(course_id: int) -> dict[str, Any]:
+        found = next((c for c in store.courses() if c["id"] == course_id), None)
+        if found is None:
+            raise HTTPException(404, "no such course")
+        return found
+
+    @app.get("/api/courses")
+    def courses() -> list[dict[str, Any]]:
+        return store.courses()
+
+    @app.get("/api/courses/{course_id}")
+    def course_detail(course_id: int) -> dict[str, Any]:
+        course, guide = need_course(course_id), store.guide(course_id)
+        keys = ("state", "message", "engine", "markdown", "edited", "updated")
+        return {**course, "guide": {k: guide[k] for k in keys} if guide else None}
+
+    @app.post("/api/courses/{course_id}/guide")
+    def write_guide(course_id: int) -> dict[str, bool]:
+        if not need_course(course_id)["notes"]:
+            raise HTTPException(409, "No lesson of this course has a note yet.")
+        pipeline.request_guide(course_id)
+        return {"ok": True}
+
+    @app.put("/api/courses/{course_id}/guide")
+    def edit_guide(course_id: int, markdown: Annotated[str, Body(embed=True, max_length=5_000_000)]) -> dict[str, bool]:
+        need_course(course_id)
+        if not store.guide(course_id):
+            raise HTTPException(409, "this course has no guide yet")
+        store.edit_guide(course_id, markdown)
+        return {"ok": True}
+
+    @app.post("/api/courses/{course_id}/export")
+    def export_guide(course_id: int, destination: str = "", force: bool = False) -> dict[str, Any]:
+        need_course(course_id)
+        return exported(lambda: pipeline.export_guide(course_id, destination, force))
+
+    @app.get("/api/library")
+    def library() -> dict[str, Any]:
+        """Every concept, command and file from every lesson, each with the places it comes from."""
+        return build_library(store.notes())
 
     @app.get("/api/frames/{frame_id}")
     def frame(frame_id: int) -> FileResponse:

@@ -32,6 +32,17 @@ The note is written when the video ends, or three minutes after you stop watchin
 
 Browsers require that click for every tab. The first use downloads the speech model, about 150 MB for `base`.
 
+## Course guides and the library
+
+After the second lesson of a course, AutoNotes writes a **Course guide**. It joins all lessons: concepts, commands, files, diagrams,
+takeaways and questions, each with its lesson and time. Open it in the list on the left, or find `Course guide` next to your
+lesson notes. It is updated with every lesson. You can switch it off in the settings.
+
+In the AI edition, choose **Write again** on the course page to add an overview, themes and questions across lessons.
+
+**Library** lists every concept, command and file from all your courses. The search box also looks through what was said and what
+was on screen.
+
 ## Use Obsidian
 
 1. In the dashboard, open **Settings** and set **Notes app** to **Obsidian**.
@@ -43,12 +54,13 @@ You get this, and can change it with **Name of each note**:
 ```
 Courses/
   AWS Solutions Architect/
+    Course guide.md
     Lesson 01 - Introduction.md
     Lesson 02 - IAM.md
     Attachments/
 ```
 
-Questions fold open, course and tags become properties, and terms from earlier lessons link to them. No Obsidian plugin is
+The course guide links to each lesson note. Questions fold open, course and tags become properties, and terms from earlier lessons link to them. No Obsidian plugin is
 needed.
 
 **Your edits are safe.** Write below the last line of a note, and AutoNotes will never touch it. If you change the generated part,

@@ -110,23 +110,25 @@ const frameNode = (id, alt) => {
 
 let status = {};
 async function refreshSide() {
-  const [next, lessons] = await Promise.all([api("GET", "status"), api("GET", "lessons")]);
+  const [next, lessons, known] = await Promise.all([api("GET", "status"), api("GET", "lessons"), api("GET", "courses")]);
+  const ids = new Map(known.map((c) => [c.name, c.id]));
   status = next;
   $("pause").textContent = status.paused ? "Resume note-taking" : "Pause note-taking";
   $("edition").textContent = `${status.edition} ${status.version}`;
   const courses = Map.groupBy(lessons, (l) => l.course || "Other lessons");
-  const here = location.hash;
+  const entry = (href, label, className = "") => {
+    const link = h("a", { href, className }, label);
+    if (link.hash === location.hash) link.setAttribute("aria-current", "page");
+    return link;
+  };
   $("courses").replaceChildren(
     ...[...courses].flatMap(([course, items]) => [
       h("h2", {}, course),
+      ids.has(course) && entry(`#/course/${ids.get(course)}`, "Course guide", "guide"),
       ...items
         .toSorted((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9) || a.id - b.id)
-        .map((l) => {
-          const link = h("a", { href: `#/lesson/${l.id}` }, lessonName(l));
-          if (link.hash === here) link.setAttribute("aria-current", "page");
-          return link;
-        }),
-    ]),
+        .map((l) => entry(`#/lesson/${l.id}`, lessonName(l))),
+    ].filter(Boolean)),
   );
   return lessons;
 }
@@ -216,20 +218,10 @@ async function lessonPage(id, tab = "note") {
     await reload();
   }, note ? "" : "primary");
 
-  const send = async (force = false) => {
-    const result = await api("POST", `lessons/${id}/export?force=${force}`);
-    if (result.status === "kept") {
-      if (confirm(`${result.message}\n\nReplace it anyway? A backup of your version is kept.`)) return send(true);
-      return;
-    }
-    toast(result.status === "unchanged" ? "Already up to date." : `Saved to ${result.target}`);
-    if (result.open_url) location.href = result.open_url;
-  };
-
   const bar = h("div", { className: "bar" },
     write,
-    note && button("Edit", () => editor(id, note.markdown, body)),
-    note && button("Save to notes app", () => send()),
+    note && button("Edit", () => editor(`lessons/${id}/note`, note.markdown, body, () => lessonPage(id))),
+    note && button("Save to notes app", () => send(`lessons/${id}`)),
     note && button("Anki cards", async () => {
       const cards = await api("GET", `lessons/${id}/anki`);
       h("a", { href: URL.createObjectURL(new Blob([cards])), download: `${lesson.title}.txt` }).click();
@@ -274,18 +266,29 @@ async function lessonPage(id, tab = "note") {
   }
 }
 
-function editor(id, markdown, body) {
+/** Export a lesson or a course guide to the notes app. */
+async function send(path, force = false) {
+  const result = await api("POST", `${path}/export?force=${force}`);
+  if (result.status === "kept") {
+    if (confirm(`${result.message}\n\nReplace it anyway? A backup of your version is kept.`)) await send(path, true);
+    return;
+  }
+  toast(result.status === "unchanged" ? "Already up to date." : `Saved to ${result.target}`);
+  if (result.open_url) location.href = result.open_url;
+}
+
+function editor(path, markdown, body, done) {
   const area = h("textarea", { className: "editor", value: markdown, spellcheck: true });
   area.setAttribute("aria-label", "Note in Markdown");
   body.replaceChildren(
     area,
     h("div", { className: "bar" },
       button("Save changes", async () => {
-        await api("PUT", `lessons/${id}/note`, { markdown: area.value });
+        await api("PUT", path, { markdown: area.value });
         toast("Changes saved.");
-        await lessonPage(id);
+        await done();
       }, "primary"),
-      button("Cancel", () => lessonPage(id))));
+      button("Cancel", done)));
   area.focus();
 }
 
@@ -317,7 +320,115 @@ function details(lesson, body) {
       h("div", {}, h("button", { className: "primary" }, "Save details")))));
 }
 
+// A whole course
+
+async function coursePage(id) {
+  const course = await api("GET", `courses/${id}`);
+  const { guide } = course;
+  const busy = ["queued", "processing"].includes(guide?.state);
+  const written = guide?.markdown;
+  const body = h("div", { className: "note" });
+  if (written) body.append(render(guide.markdown, frameNode));
+  else {
+    body.append(h("p", { className: "lead" }, course.notes
+      ? "A course guide joins the notes of all lessons: concepts, commands, files, diagrams, takeaways and questions."
+      : "Write the note of at least one lesson first."));
+  }
+  view.replaceChildren(
+    ...(written ? [] : [h("h1", {}, course.name)]),
+    h("p", { className: "meta" }, busy ? `${status.activity || "Waiting to be written"}…` : guide?.message || ""),
+    h("div", { className: "bar" },
+      course.notes > 0 && button(written ? "Write again" : "Write course guide", async () => {
+        if (guide?.edited && !confirm("You edited this guide. Writing it again replaces your changes. Continue?")) return;
+        await api("POST", `courses/${id}/guide`);
+        await coursePage(id);
+      }, written ? "" : "primary"),
+      written && button("Edit", () => editor(`courses/${id}/guide`, guide.markdown, body, () => coursePage(id))),
+      written && button("Save to notes app", () => send(`courses/${id}`))),
+    body,
+  );
+  if (busy) {
+    setTimeout(async () => {
+      if (location.hash !== `#/course/${id}` || view.querySelector("textarea")) return;
+      status = await api("GET", "status");
+      await coursePage(id);
+    }, 2000);
+  }
+}
+
+// Library: everything learned, over all courses
+
+const placeNode = (p) =>
+  h("span", {},
+    h("a", { href: `#/lesson/${p.lesson}` }, [p.course, p.title].filter(Boolean).join(": ")),
+    p.t === null ? "" : " at ",
+    p.t === null ? "" : p.link ? h("a", { href: p.link, target: "_blank", rel: "noreferrer" }, clock(p.t)) : clock(p.t));
+
+const block = (code) => render(`\`\`\`\`\`\`\n${code}\n\`\`\`\`\`\``);
+
+const LIBRARY = {
+  concepts: {
+    label: "Concepts",
+    text: (x) => [x.term, ...x.explained.map((e) => e.text)],
+    node: (x) => [h("h2", {}, x.term), ...x.explained.map((e) =>
+      h("p", {}, e.text, e.origin === "extra" ? h("em", {}, " (added by AI)") : "", h("br"), h("small", {}, placeNode(e))))],
+  },
+  commands: {
+    label: "Commands",
+    text: (x) => [x.code, x.explanation],
+    node: (x) => [
+      block(x.code),
+      x.explanation && h("p", {}, h("em", {}, "Added by AI: "), x.explanation),
+      h("p", {}, h("small", {}, x.origin === "said" ? "Heard, so check the spelling. " : "", ...x.shown.map(placeNode))),
+    ],
+  },
+  files: {
+    label: "Scripts and configuration",
+    text: (x) => [x.name, x.lang, x.code],
+    node: (x) => [
+      h("h2", {}, x.name || x.lang),
+      block(x.code),
+      x.problem && h("p", { className: "problem" }, x.problem),
+      h("p", {}, h("small", {}, ...x.shown.map(placeNode))),
+    ],
+  },
+};
+
+async function libraryPage(tab) {
+  const all = await api("GET", "library");
+  const { text, node } = LIBRARY[tab];
+  const items = all[tab];
+  const list = h("div", { className: "library" });
+  const filter = h("input", { type: "search", placeholder: "Filter", autocomplete: "off" });
+  filter.setAttribute("aria-label", "Filter this list");
+  const show = () => {
+    const wanted = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = items.filter((x) => {
+      const words = text(x).join(" ").toLowerCase();
+      return wanted.every((w) => words.includes(w));
+    });
+    list.replaceChildren(
+      ...found.slice(0, 200).map((x) => h("section", {}, ...node(x).filter(Boolean))),
+      ...(found.length > 200 ? [h("p", { className: "lead" }, `${found.length - 200} more. Filter to find them.`)] : []),
+      ...(found.length ? [] : [h("p", { className: "lead" }, items.length ? "Nothing matches." : "Nothing here yet. It fills as you take notes.")]));
+  };
+  filter.oninput = show;
+  show();
+  view.replaceChildren(
+    h("h1", {}, "Library"),
+    h("p", { className: "lead" }, "Everything your lessons explained and showed, with the place it comes from."),
+    h("div", { className: "tabs" }, ...Object.entries(LIBRARY).map(([key, { label }]) => {
+      const link = h("a", { href: `#/library/${key}` }, `${label} (${all[key].length})`);
+      if (key === tab) link.setAttribute("aria-current", "page");
+      return link;
+    })),
+    filter, list,
+  );
+}
+
 // Search
+
+const FOUND = { transcript: "Said", code: "Code", screen: "On screen" };
 
 async function search(query) {
   $("q").value = query;
@@ -332,8 +443,8 @@ async function search(query) {
           ...found.map((r) =>
             h("li", {},
               h("div", {}, h("a", { href: `#/lesson/${r.lesson_id}` }, r.title), h("p", {}, ...snippet(r.snippet))),
-              h("p", { className: "meta" }, r.kind === "transcript" ? `Said at ${clock(r.t)}` : "In the note"))))
-      : h("p", { className: "lead" }, "Nothing found. Search looks at your notes and at everything said in a lesson."));
+              h("p", { className: "meta" }, FOUND[r.kind] ? `${FOUND[r.kind]} at ${clock(r.t)}` : "In the note"))))
+      : h("p", { className: "lead" }, "Nothing found. Search looks at your notes, at everything said, and at code and text on screen."));
 }
 
 // Settings
@@ -407,6 +518,8 @@ async function settingsPage() {
       status.templates.map((t) => `${t.name}: ${t.description}`).join(" ")),
     field("Cover", choose("notes_scope", [["watched", "Only the parts I watched"], ["full", "The whole lesson when captions allow it"]])),
     check("auto_generate", "Write the note when a lesson ends"),
+    check("course_guides", "Keep a guide for every course with two or more notes",
+      ai ? "Updates use rules only, so they are quick. Open the course and choose Write again to let the AI model rewrite its part." : ""),
     field("Minutes without playback before a lesson counts as ended", text("idle_minutes", { type: "number", min: 1, max: 120 }))),
   ai && h("fieldset", {},
     h("legend", {}, "AI model"),
@@ -451,6 +564,8 @@ async function route() {
     const lessons = await refreshSide();
     if (mine !== latest) return;
     if (page === "lesson") await lessonPage(Number(arg));
+    else if (page === "course") await coursePage(Number(arg));
+    else if (page === "library") await libraryPage(LIBRARY[arg] ? arg : "concepts");
     else if (page === "search") await search(decodeURIComponent(arg));
     else if (page === "settings") await settingsPage();
     else await home(lessons);

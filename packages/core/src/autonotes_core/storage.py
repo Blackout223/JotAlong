@@ -12,10 +12,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .models import Cue, Frame, Lesson, LessonData, Mark, OcrLine
+from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
 from .timeline import merge_ranges, merge_sources, only_watched
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA = """
 CREATE TABLE courses (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
@@ -62,6 +62,17 @@ CREATE TABLE exports (
   target TEXT NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL,
   PRIMARY KEY (lesson_id, destination)
 );
+CREATE TABLE guides (
+  course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+  state TEXT NOT NULL DEFAULT 'queued', message TEXT NOT NULL DEFAULT '', use_ai INTEGER NOT NULL DEFAULT 0,
+  engine TEXT NOT NULL DEFAULT '', ai TEXT NOT NULL DEFAULT '', markdown TEXT NOT NULL DEFAULT '',
+  edited INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL
+);
+CREATE TABLE guide_exports (
+  course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE, destination TEXT NOT NULL,
+  target TEXT NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL,
+  PRIMARY KEY (course_id, destination)
+);
 CREATE INDEX cues_lesson ON cues(lesson_id, start);
 CREATE INDEX frames_lesson ON frames(lesson_id, t);
 CREATE VIRTUAL TABLE search USING fts5(text, lesson_id UNINDEXED, kind UNINDEXED, t UNINDEXED);
@@ -83,8 +94,17 @@ class Store:
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version == 0:
             self.db.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
+        elif version < SCHEMA_VERSION:
+            self._upgrade()
         elif version > SCHEMA_VERSION:
             raise RuntimeError("This database was made by a newer version of AutoNotes. Please update.")
+
+    def _upgrade(self) -> None:
+        """Version 2 added course guides, and code and screen text to the search."""
+        tables = "".join(re.findall(r"CREATE TABLE guide.*?\n\);\n", SCHEMA, re.S))
+        self.db.executescript(f"BEGIN; {tables} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
+        for row in self.rows("SELECT lesson_id, markdown FROM notes"):
+            self.index(row["lesson_id"], row["markdown"])
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -204,8 +224,72 @@ class Store:
         with self._write:
             self.run("DELETE FROM search WHERE lesson_id = ?", lesson_id)
             self.run("DELETE FROM lessons WHERE id = ?", lesson_id)
-            self.run("DELETE FROM courses WHERE id NOT IN (SELECT course_id FROM lessons WHERE course_id > 0)")
+            self.forget_empty_courses()
         shutil.rmtree(self.media / str(int(lesson_id)), ignore_errors=True)
+
+    def forget_empty_courses(self) -> None:
+        self.run("DELETE FROM courses WHERE id NOT IN (SELECT course_id FROM lessons WHERE course_id > 0)")
+
+    # Courses
+
+    def course_of(self, lesson_id: int) -> int | None:
+        rows = self.rows("SELECT course_id FROM lessons WHERE id = ?", lesson_id)
+        return rows[0]["course_id"] if rows else None
+
+    def courses(self) -> list[dict[str, Any]]:
+        return self.rows(
+            "SELECT c.id, c.name, COUNT(n.lesson_id) AS notes, g.state, g.engine, g.updated"
+            " FROM courses c JOIN lessons l ON l.course_id = c.id LEFT JOIN notes n ON n.lesson_id = l.id"
+            " LEFT JOIN guides g ON g.course_id = c.id GROUP BY c.id ORDER BY c.name"
+        )
+
+    def notes(self, course_id: int | None = None) -> list[tuple[Lesson, Note]]:
+        """Lessons with their notes, in course order. All courses when none is named."""
+        rows = self.rows(
+            "SELECT l.*, COALESCE(c.name, '') AS course, n.data FROM lessons l JOIN notes n ON n.lesson_id = l.id"
+            " LEFT JOIN courses c ON c.id = l.course_id WHERE ? IS NULL OR l.course_id = ?"
+            " ORDER BY c.name, l.number IS NULL, l.number, l.id",
+            course_id,
+            course_id,
+        )
+        known = Lesson.__dataclass_fields__
+        return [
+            (Lesson(**{k: v for k, v in r.items() if k in known}), Note.from_dict(json.loads(r["data"]))) for r in rows
+        ]
+
+    def guide(self, course_id: int) -> dict[str, Any] | None:
+        rows = self.rows(
+            "SELECT g.*, c.name AS course FROM guides g JOIN courses c ON c.id = g.course_id WHERE c.id = ?", course_id
+        )
+        return {**rows[0], "ai": json.loads(rows[0]["ai"] or "null")} if rows else None
+
+    def queue_guide(self, course_id: int, use_ai: bool = False) -> None:
+        self.run(
+            "INSERT INTO guides (course_id, use_ai, updated) VALUES (?, ?, ?) ON CONFLICT (course_id) DO UPDATE SET"
+            " state = 'queued', message = '', use_ai = MAX(excluded.use_ai, use_ai)",
+            course_id,
+            int(use_ai),
+            now(),
+        )
+
+    def save_guide(self, course_id: int, engine: str, ai: dict[str, Any] | None, markdown: str) -> None:
+        self.run(
+            "UPDATE guides SET engine = ?, ai = ?, markdown = ?, edited = 0, use_ai = 0, updated = ?"
+            " WHERE course_id = ?",
+            engine,
+            json.dumps(ai, ensure_ascii=False) if ai else "",
+            markdown,
+            now(),
+            course_id,
+        )
+
+    def edit_guide(self, course_id: int, markdown: str) -> None:
+        self.run(
+            "UPDATE guides SET markdown = ?, edited = 1, updated = ? WHERE course_id = ?", markdown, now(), course_id
+        )
+
+    def set_guide_state(self, course_id: int, state: str, message: str = "") -> None:
+        self.run("UPDATE guides SET state = ?, message = ? WHERE course_id = ?", state, message, course_id)
 
     # Captured material
 
@@ -285,6 +369,7 @@ class Store:
             self.marks(lesson_id),
             watched,
             self.course_memory(lesson),
+            self.other_courses(lesson.course),
             str(self.media),
         )
 
@@ -341,6 +426,19 @@ class Store:
             {**json.loads(r["data"]), "lesson_id": r["id"], "title": r["title"], "number": r["number"]} for r in rows
         ]
 
+    def other_courses(self, course: str) -> list[dict[str, Any]]:
+        """What lessons of all other courses explained."""
+        rows = self.rows(
+            "SELECT m.data, l.id, l.title, c.name FROM course_memory m JOIN lessons l ON l.id = m.lesson_id"
+            " JOIN courses c ON c.id = l.course_id WHERE c.name != ? ORDER BY l.id",
+            course,
+        )
+        return [
+            {"terms": json.loads(r["data"]).get("terms", {}), "lesson_id": r["id"], "title": r["title"]}
+            | {"course": r["name"]}
+            for r in rows
+        ]
+
     # Search
 
     def index(self, lesson_id: int, markdown: str) -> None:
@@ -351,6 +449,16 @@ class Store:
             self.db.executemany(
                 "INSERT INTO search VALUES (?, ?, 'transcript', ?)",
                 [(c.text, lesson_id, c.start) for c in merge_sources(self.cues(lesson_id))],
+            )
+            data = (self.note(lesson_id) or {"data": {}})["data"]
+            code = [*data.get("commands", []), *data.get("snippets", [])]
+            self.db.executemany(
+                "INSERT INTO search VALUES (?, ?, 'code', ?)",
+                [(f"{c.get('name', '')}\n{c['code']}".strip(), lesson_id, c.get("t")) for c in code],
+            )
+            self.db.executemany(
+                "INSERT INTO search VALUES (?, ?, 'screen', ?)",
+                [(f.text, lesson_id, f.t) for f in self.frames(lesson_id) if f.text],
             )
             self.db.execute("COMMIT")
 

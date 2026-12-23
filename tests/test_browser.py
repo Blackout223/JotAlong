@@ -245,6 +245,36 @@ def test_time_link_opens_at_the_moment(browser, live, course):
     assert "#" not in page.url
 
 
+def test_course_guide_and_library(browser, live):
+    from types import SimpleNamespace
+
+    from test_course import APPLY, DEPLOYMENTS, PODS, add
+
+    store, pipeline = live[2].store, live[2]
+    lesson = lambda **info: store.open_lesson({"url": "https://learn.test/1", **info})  # noqa: E731
+    worker = SimpleNamespace(request_note=pipeline.request_note, drain=lambda: None)
+    app = SimpleNamespace(store=store, pipeline=worker, lesson=lesson)
+    add(app, "Kubernetes", 1, "Pods", PODS, [APPLY])
+    add(app, "Kubernetes", 2, "Deployments", DEPLOYMENTS, [APPLY])
+    context, _ = browser()
+    page = pair(context, live)
+    course = wait_for(lambda: next((c for c in get(live, "courses") if c["state"] == "done"), None), what="the guide")
+    page.reload()
+    page.click("text=Course guide")
+    page.wait_for_selector("h1:has-text('Kubernetes: course guide')")
+    assert page.locator("main a:has-text('1. Pods')").first.get_attribute("href").startswith("#/lesson/")
+    page.get_by_role("button", name="Edit", exact=True).click()
+    page.fill("textarea", "# My own guide")
+    page.click("text=Save changes")
+    page.wait_for_selector("h1:has-text('My own guide')")
+    assert get(live, f"courses/{course['id']}")["guide"]["edited"]
+    page.click("text=Library")
+    page.click("text=Commands (2)")
+    page.fill("main input[type=search]", "apply")
+    page.wait_for_selector("text=kubectl apply -f web.yaml")
+    assert page.locator(".library section").count() == 1
+
+
 def test_listening_to_a_video_without_captions(browser, live, course):
     port, pages = course
     pages["/silent"] = ("text/html", course_page("No captions here", captions=False))

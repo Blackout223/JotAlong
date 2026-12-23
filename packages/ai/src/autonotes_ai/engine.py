@@ -11,6 +11,7 @@ part, then ties them together. Three things keep small local models honest:
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,19 @@ from autonotes_basic.extract import distinct, is_chatter
 from autonotes_basic.text import content_stems
 from autonotes_basic.topics import split_topics
 from autonotes_core import plugins
-from autonotes_core.models import Code, Concept, Frame, Item, LessonData, Note, Question, Relation, Topic
+from autonotes_core.course import Guide, Theme, mentions, term_key, term_links, used_terms
+from autonotes_core.models import (
+    Code,
+    Concept,
+    Frame,
+    Item,
+    LessonData,
+    Note,
+    Question,
+    Relation,
+    Topic,
+    Visual,
+)
 from autonotes_core.timeline import Sentence, stamp, to_sentences
 
 from . import prompts
@@ -31,6 +44,8 @@ log = logging.getLogger(__name__)
 MIN_WORDS, MAX_WORDS = 220, 900
 MAX_SCREEN_LINES = 40
 MAX_DESCRIBED = 4
+MAX_COURSE_TEXT = 12000
+MAX_COURSE_TERMS = 40
 
 
 class AiEngine:
@@ -65,7 +80,8 @@ class AiEngine:
         before = _course_so_far(data)
         note = Note(title=lesson.title, engine=f"ai:{self.settings['model']}")
         note.keywords, note.tools, note.snippets = rules.keywords, rules.tools, rules.snippets
-        note.commands = [Code(c.code, c.lang, c.t, c.origin) for c in rules.commands]
+        note.commands = [replace(c) for c in rules.commands]
+        note.visuals = rules.visuals
         dropped = failed = 0
 
         for n, (a, b) in enumerate(parts):
@@ -99,7 +115,7 @@ class AiEngine:
             note.overview, note.takeaways, note.questions = rules.overview, rules.takeaways, rules.questions
             failed += 1
         self._describe(provider, data, note)
-        note.relations += _links_to_course(data, note)
+        note.relations += term_links(data, note.concepts)
         cards = [Question(ask(c), c.definition.text, c.definition.t, "ai") for c in note.concepts]
         note.flashcards = cards + note.questions
         if failed:
@@ -138,6 +154,7 @@ class AiEngine:
             [c.code for c in commands],
             [c.term for c in note.concepts],
             before if n == 0 else "",
+            [f"{e['term']}: {e['definition'][:200]}" for e in used_terms(data, " ".join(s.text for s in part))],
         )
         schema = prompts.part_schema(len(commands))
         try:
@@ -179,33 +196,145 @@ class AiEngine:
                 note.questions.append(Question(question, reply, t, "ai"))
             else:
                 dropped += 1
-        seen: set[frozenset[str]] = set()
-        for entry in answer.get("relations", []):
-            a, relation, b = (str(entry[k]).strip() for k in ("from", "relation", "to"))
-            pair = frozenset((a, b))
-            if len(pair) < 2 or pair in seen or not relation or len(relation.split()) > 12:
-                continue
-            seen.add(pair)
-            wanted = set(content_stems(a)), set(content_stems(b))
-            together = any(all(w <= bag for w in wanted) for bag in source.bags)
-            note.relations.append(Relation(a, relation, b, "ai" if together else "extra"))
+        note.relations += _read_relations(answer.get("relations", []), source)
         return dropped
 
     def _describe(self, provider: Any, data: LessonData, note: Note) -> None:
-        """Describe pictures with little readable text, which are the likely diagrams."""
+        """Look at the pictures that text recognition cannot explain: diagrams first, then those you took."""
         model = self.settings["vision_model"]
         if not model:
             return
-        pictures = [f for f in data.frames if f.reason == "manual" or len(f.text) < 400]
-        for frame in pictures[:MAX_DESCRIBED]:
+        frames = {f.id: f for f in data.frames}
+        order = {"diagram": 0, "picture": 2, "slide": 3}
+        wanted = [
+            (1 if frames[v.frame_id].reason == "manual" and v.kind != "diagram" else order[v.kind], v.t, v)
+            for v in note.visuals
+            if v.kind in order or frames[v.frame_id].reason == "manual"
+        ]
+        for _, _, visual in sorted(wanted, key=lambda x: x[:2])[:MAX_DESCRIBED]:
+            frame = frames[visual.frame_id]
             topic = next((t.title for t in reversed(note.topics) if t.start <= frame.t), note.title)
-            prompt = prompts.VISION_PROMPT.format(title=note.title, topic=topic)
+            seen = list(dict.fromkeys(x.text.strip() for x in frame.lines if x.conf > 0.7))[:MAX_SCREEN_LINES]
             try:
-                text = provider.ask(prompts.VISION_SYSTEM, prompt, image=Path(data.media) / frame.path, model=model)
-            except (ProviderError, OSError, KeyError, TypeError) as error:
+                answer = provider.ask(
+                    prompts.VISION_SYSTEM,
+                    prompts.vision_prompt(note.title, topic, seen),
+                    prompts.VISION_SCHEMA,
+                    image=Path(data.media) / frame.path,
+                    model=model,
+                )
+                _read_picture(answer, visual, frame)
+            except (ProviderError, OSError) as error:
                 note.warnings.append(f"Screenshots were not described: {error}")
                 return
-            note.frame_notes[frame.id] = " ".join(text.split())[:700]
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                log.warning("a picture description was unusable: %s", type(error).__name__)
+
+    def course(self, guide: Guide) -> None:
+        """Add an overview, themes and links between lessons to a guide built by the rules."""
+        provider_class = plugins.load("providers").get(self.settings["provider"])
+        reason = f"The AI service {self.settings['provider']} is not installed."
+        if provider_class is not None:
+            provider = provider_class(self.settings)
+            ready, reason = provider.check()
+            if ready:
+                try:
+                    _write_course(provider, guide)
+                    guide.engine = f"ai:{self.settings['model']}"
+                    return
+                except ProviderError as error:
+                    reason = str(error)
+                except (ValueError, KeyError, TypeError, AttributeError) as error:
+                    log.warning("the course summary was unusable: %s", type(error).__name__)
+                    reason = "Its answer could not be read."
+        guide.warnings.insert(
+            0, f"The AI model was not used, so this guide was built by the model-free rules. {reason}"
+        )
+
+
+def _read_picture(answer: dict[str, Any], visual: Visual, frame: Frame) -> None:
+    """Keep the description, and only those arrows whose two ends are written in the picture."""
+    visual.description = " ".join(str(answer["description"]).split())[:700]
+    if visual.kind not in ("diagram", "slide", "picture") or answer["shows"] != "diagram":
+        return
+    written = [(term_key(x.text), x.text.strip()) for x in frame.lines if x.conf > 0.5 and term_key(x.text)]
+
+    def label(name: str) -> str:
+        key = term_key(name)
+        return next((text for k, text in written if k == key), "") or next(
+            (text for k, text in written if key and (mentions(key, k) or mentions(k, key))), ""
+        )
+
+    links = []
+    for entry in answer["arrows"]:
+        a, b = label(str(entry["from"])), label(str(entry["to"]))
+        link = [a, str(entry["label"]).strip()[:40], b]
+        if a and b and a != b and not any(a == x and b == y for x, _, y in links):
+            links.append(link)
+    visual.links = links
+    if links:
+        visual.kind = "diagram"
+
+
+def _write_course(provider: Any, guide: Guide) -> None:
+    room = MAX_COURSE_TEXT // max(1, len(guide.lessons))
+    listed, statements = [], []
+    for n, lesson in enumerate(guide.lessons, 1):
+        concepts = [c for c in guide.concepts if lesson.id in {c.place.lesson, *(p.lesson for p in c.also)}]
+        summary = [guide.summaries[lesson.id].text] if lesson.id in guide.summaries else []
+        lines = (
+            summary
+            + [f"{c.term}: {c.definition.text}" for c in concepts]
+            + [i.text for i in guide.takeaways.get(lesson.id, [])]
+        )
+        text = f"[{n}] {lesson.title}\n"
+        for line in lines:
+            if len(text) + len(line) > room:
+                break
+            text += f"- {line}\n"
+        listed.append(text)
+        statements += [Sentence(line, n, n) for line in [lesson.title, *lines]]
+    terms = [c.term for c in guide.concepts][:MAX_COURSE_TERMS]
+    answer = provider.ask(
+        prompts.FINAL_SYSTEM, prompts.course_prompt(guide.course, listed), prompts.course_schema(terms)
+    )
+    source = Source(statements)
+    ids = {n: lesson.id for n, lesson in enumerate(guide.lessons, 1)}
+
+    def labelled(text: str) -> Item:
+        return Item(text, None, "ai" if source.supports(text, 0.5) else "extra")
+
+    overview = [labelled(t) for k in ("what_it_teaches", "how_it_builds_up") if (t := str(answer[k]).strip())]
+    themes = []
+    for entry in answer["themes"]:
+        lessons = sorted({ids[n] for n in entry["lessons"] if n in ids}, key=list(ids.values()).index)
+        title, text = str(entry["title"]).strip(), str(entry["explanation"]).strip()
+        if lessons and title and text:
+            themes.append(Theme(title, labelled(text), lessons))
+    questions = []
+    for entry in answer["questions"]:
+        question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
+        place = source.locate(reply)
+        if question and place is not None and source.supports(reply, 0.5):
+            questions.append((Question(question, reply, None, "ai"), ids[int(place)]))
+    relations = _read_relations(answer.get("relations", []), source)
+    # Nothing is stored until the whole answer was readable.
+    guide.overview, guide.themes, guide.linked_questions, guide.relations = overview, themes, questions, relations
+
+
+def _read_relations(entries: list[dict[str, Any]], source: Source) -> list[Relation]:
+    out = []
+    seen: set[frozenset[str]] = set()
+    for entry in entries:
+        a, relation, b = (str(entry[k]).strip() for k in ("from", "relation", "to"))
+        pair = frozenset((a, b))
+        if len(pair) < 2 or pair in seen or not relation or len(relation.split()) > 12:
+            continue
+        seen.add(pair)
+        wanted = set(content_stems(a)), set(content_stems(b))
+        together = any(all(w <= bag for w in wanted) for bag in source.bags)
+        out.append(Relation(a, relation, b, "ai" if together else "extra"))
+    return out
 
 
 def split_parts(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[int, int]]:
@@ -295,19 +424,6 @@ def _merge_concepts(concepts: list[Concept]) -> list[Concept]:
 def _course_so_far(data: LessonData) -> str:
     recent = [f"{m['title']}: {m['summary']}" for m in data.course_context[-3:] if m.get("summary")]
     return " ".join(recent)[:1200]
-
-
-def _links_to_course(data: LessonData, note: Note) -> list[Relation]:
-    """Point back to the lesson that first explained a term. Found by matching names, not by the model."""
-    first: dict[frozenset[str], tuple[int, str]] = {}
-    for earlier in data.course_context:
-        for term in earlier.get("terms", {}):
-            first.setdefault(frozenset(content_stems(term)), (earlier["lesson_id"], earlier["title"]))
-    out = []
-    for concept in note.concepts:
-        if found := first.get(frozenset(content_stems(concept.term))):
-            out.append(Relation(concept.term, "was introduced in", f"lesson:{found[0]}|{found[1]}"))
-    return out
 
 
 def _fall_back(rules: Note, reason: str) -> Note:

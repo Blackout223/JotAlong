@@ -117,6 +117,7 @@ dependencies = [
 [package.optional-dependencies]
 ocr = [
     { name = "onnxruntime" },
+    { name = "pyyaml" },
     { name = "rapidocr" },
 ]
 vosk = [
@@ -133,6 +134,7 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'ocr'", specifier = ">=1.17" },
     { name = "pillow", specifier = ">=10" },
     { name = "platformdirs", specifier = ">=4" },
+    { name = "pyyaml", marker = "extra == 'ocr'", specifier = ">=6" },
     { name = "rapidocr", marker = "extra == 'ocr'", specifier = ">=3" },
     { name = "uvicorn", specifier = ">=0.30" },
     { name = "vosk", marker = "extra == 'vosk'", specifier = ">=0.3.45" },

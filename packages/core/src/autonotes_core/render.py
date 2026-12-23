@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from .models import Code, Frame, Item, LessonData, Note
+from .models import Code, Frame, Item, Lesson, LessonData, Note, Relation, Visual
 from .templates import Template
 from .timeline import merge_ranges, stamp, to_sentences
 
@@ -26,6 +26,59 @@ def fence(code: str, lang: str = "") -> str:
     return f"{ticks}{lang}\n{code.rstrip()}\n{ticks}"
 
 
+SOURCES = {"screen": "Read from the screen", "said": "Heard in the audio, so check the spelling"}
+
+
+def stamp_link(lesson: Lesson, t: float) -> str:
+    """A time in the video, as a link when the site can open one."""
+    link = lesson.time_link
+    return f"[{stamp(t)}]({link.replace('{t}', str(int(t)))})" if link else stamp(t)
+
+
+def relation_line(relation: Relation) -> str:
+    target, _, title = relation.b.partition("|")
+    other = f"[{esc(title)}]({target})" if target.startswith("lesson:") else f"**{esc(relation.b)}**"
+    label = " *(added by AI)*" if relation.origin == "extra" else ""
+    return f"- **{esc(relation.a)}** {esc(relation.relation)} {other}{label}"
+
+
+def code_block(item: Code, source: str, output: bool = True) -> str:
+    parts = [source, fence(item.code, item.lang)]
+    if item.problem:
+        parts.append(f"*Check this against the video:* {esc(item.problem)}")
+    if item.output and output:
+        parts += ["Output on screen:", fence(item.output, "text")]
+    if item.explanation:
+        parts.append(f"*What it does (added by AI):* {esc(item.explanation)}")
+    return "\n\n".join(parts)
+
+
+def about_visual(visual: Visual) -> list[str]:
+    out = []
+    if visual.kind == "diagram" and visual.labels:
+        out.append(f"*Text in this diagram:* {', '.join(esc(x) for x in visual.labels)}")
+    if visual.description:
+        out.append(f"*Screenshot described by AI:* {esc(visual.description)}")
+    if visual.links:
+        out += ["*Diagram redrawn by AI, so check it against the screenshot:*", fence(mermaid(visual.links), "mermaid")]
+    return out
+
+
+def mermaid(links: list[list[str]]) -> str:
+    """A flow chart of [from, label, to]. Quotes and brackets have a meaning in Mermaid, so they are removed."""
+    names = list(dict.fromkeys(x for a, _, b in links for x in (a, b)))
+    ids = {name: f"n{i}" for i, name in enumerate(names)}
+
+    def clean(text: str) -> str:
+        return re.sub(r"[\"<>\[\]{}|`#;\n]+", " ", text).strip()
+
+    out = ["flowchart LR", *(f'    {ids[n]}["{clean(n) or "?"}"]' for n in names)]
+    for a, label, b in links:
+        text = f'|"{clean(label)}"|' if clean(label) else ""
+        out.append(f"    {ids[a]} -->{text} {ids[b]}")
+    return "\n".join(out)
+
+
 class Renderer:
     def __init__(self, data: LessonData, note: Note, template: Template, max_screenshots: int = 8) -> None:
         self.data, self.note, self.template = data, note, template
@@ -33,10 +86,7 @@ class Renderer:
         self.shots = choose_frames(data.frames, note, max_screenshots)
 
     def time(self, t: float | None) -> str:
-        if t is None:
-            return ""
-        link = self.lesson.time_link
-        return f"[{stamp(t)}]({link.replace('{t}', str(int(t)))})" if link else stamp(t)
+        return "" if t is None else stamp_link(self.lesson, t)
 
     def item(self, item: Item) -> str:
         label = {"screen": " *(on screen)*", "user": " *(you)*", "extra": " *(added by AI)*"}.get(item.origin, "")
@@ -114,12 +164,8 @@ class Renderer:
         return "\n\n".join(out)
 
     def code(self, item: Code) -> str:
-        source = {"screen": "Read from the screen", "said": "Heard in the audio, so check the spelling"}
-        parts = [f"{source.get(item.origin, 'From the lesson')} at {self.time(item.t)}:"]
-        parts.append(fence(item.code, item.lang))
-        if item.explanation:
-            parts.append(f"*What it does (added by AI):* {esc(item.explanation)}")
-        return "\n\n".join(parts)
+        name = f"**{esc(item.name)}** · " if item.name else ""
+        return code_block(item, f"{name}{SOURCES.get(item.origin, 'From the lesson')} at {self.time(item.t)}:")
 
     def _technical(self) -> str:
         note, out = self.note, []
@@ -135,16 +181,7 @@ class Renderer:
         return self.bullets(self.note.examples)
 
     def _relations(self) -> str:
-        return "\n".join(
-            f"- **{esc(r.a)}** {esc(r.relation)} "
-            + (
-                f"[{esc(r.b.split('|', 1)[1])}]({r.b.split('|', 1)[0]})"
-                if r.b.startswith("lesson:")
-                else f"**{esc(r.b)}**"
-            )
-            + (" *(added by AI)*" if r.origin == "extra" else "")
-            for r in self.note.relations
-        )
+        return "\n".join(relation_line(r) for r in self.note.relations)
 
     def _takeaways(self) -> str:
         return self.bullets(self.note.takeaways)
@@ -165,9 +202,8 @@ class Renderer:
 
     def shot(self, frame: Frame) -> str:
         text = f"![Screenshot at {stamp(frame.t)}](frame:{frame.id})"
-        if description := self.note.frame_notes.get(frame.id):
-            text += f"\n\n*Screenshot described by AI:* {esc(description)}"
-        return text
+        visual = next((v for v in self.note.visuals if v.frame_id == frame.id), None)
+        return "\n\n".join([text, *about_visual(visual)]) if visual else text
 
     def _screenshots(self) -> str:
         used = {i for t in self.note.topics for i in t.frame_ids} if "topics" in self.template.sections else set()

@@ -25,6 +25,7 @@ class Bundle:
     keywords: list[str] = field(default_factory=list)
     previous: dict[str, Any] | None = None  # the last export of this lesson to this destination
     lesson_name: Callable[[int], str] = lambda _: ""
+    lesson_target: Callable[[int], str] = lambda _: ""  # where another lesson was exported to, or empty
 
 
 @dataclass
@@ -181,7 +182,8 @@ class FileExporter:
     def image(self, caption: str, file: Path, note: Path) -> str:
         raise NotImplementedError
 
-    def lesson_link(self, text: str, name: str) -> str:
+    def lesson_link(self, text: str, name: str, target: Path | None, note: Path) -> str:
+        """A link to another lesson. `target` is its file, when it was exported before."""
         return text
 
     def body(self, text: str) -> str:
@@ -262,14 +264,23 @@ class FileExporter:
             source = bundle.media / shot.path if shot else None
             if not source or not source.is_file():
                 return ""
-            name = f"{fill_template('{course}', bundle.lesson)[0][:40]}-{bundle.lesson.id}-{shot.id}{source.suffix}"
+            name = (
+                f"{fill_template('{course}', bundle.lesson)[0][:40]}-{shot.path.split('/')[0]}-{shot.id}{source.suffix}"
+            )
             target = _ready(self.attachments(bundle) / safe_name(name).replace(" ", "-"))
             if not target.exists():
                 shutil.copyfile(source, target)
             return self.image(match.group(1), target, path)
 
         text = _FRAME.sub(frame, bundle.markdown)
-        return _LESSON.sub(lambda m: self.lesson_link(m.group(1), bundle.lesson_name(int(m.group(2)))), text)
+
+        def lesson(match: re.Match[str]) -> str:
+            other = int(match.group(2))
+            target = bundle.lesson_target(other)
+            file = Path(target) if target and Path(target).is_file() else None
+            return self.lesson_link(match.group(1), bundle.lesson_name(other), file, path)
+
+        return _LESSON.sub(lesson, text)
 
 
 def _has_id(path: Path, note_id: str) -> bool:

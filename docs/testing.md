@@ -5,6 +5,8 @@
 | `test_timeline` | Rolling captions, replays, gaps, sentences, subtitle files | |
 | `test_rules_engine` | Notes of the model-free edition, commands, code | |
 | `test_ai_engine` | Invented statements, broken answers, missing model, permission for external services | A fake model |
+| `test_course` | Links between lessons, course guides, library, kinds of screenshots, upgrading an old database | |
+| `test_ai_course` | What a model adds to guides and diagrams, and that inventions are dropped | A fake model |
 | `test_ollama` | A note from a real local model | Ollama |
 | `test_media` | Duplicate and black pictures, reading slides, terminals and YAML | OCR for part of it |
 | `test_server` | API, token, pausing, deleting, crash recovery | |

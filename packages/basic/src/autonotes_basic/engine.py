@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from autonotes_core.course import term_links
 from autonotes_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
 from autonotes_core.timeline import Sentence, to_sentences
 
@@ -20,6 +21,7 @@ from .extract import (
 )
 from .text import central, clean_sentence, content_stems, find_tools, key_phrases
 from .topics import name_topic, split_topics
+from .visual import look_at
 
 _INTRO = re.compile(
     r"\b(?:in this (?:video|lesson|lecture|section|module|tutorial|course)|(?:today|here),? we(?:'|’)?(?:re| are|ll| will)"
@@ -50,6 +52,7 @@ class RulesEngine:
         note.concepts = find_concepts(sentences, keywords)
         note.commands = find_commands(sentences, data.frames)
         note.snippets = find_snippets(data.frames)
+        note.visuals = [look_at(f) for f in data.frames]
         note.examples = distinct(find_examples(sentences))
         used = {i.text for i in note.examples} | {c.definition.text for c in note.concepts}
         note.takeaways = self._takeaways(sentences, ranks, used)
@@ -57,6 +60,7 @@ class RulesEngine:
         note.topics = self._topics(sentences, ranks, data.frames, note.concepts, used)
         note.overview = self._overview(sentences, note)
         note.questions = self._questions(note)
+        note.relations = term_links(data, note.concepts)
         note.flashcards = [Question(ask(c), c.definition.text, c.definition.t) for c in note.concepts]
         if len(sentences) and not data.frames:
             note.warnings.append("No screenshots were captured, so commands shown only on screen are missing.")

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Literal
 
 # Where a piece of a note came from. The renderer labels everything that is not the source itself.
@@ -76,7 +76,8 @@ class LessonData:
     frames: list[Frame] = field(default_factory=list)
     marks: list[Mark] = field(default_factory=list)
     watched: list[tuple[float, float]] = field(default_factory=list)
-    course_context: list[dict[str, Any]] = field(default_factory=list)
+    course_context: list[dict[str, Any]] = field(default_factory=list)  # earlier lessons of this course
+    library: list[dict[str, Any]] = field(default_factory=list)  # lessons of other courses
     media: str = ""  # folder that the frame paths are relative to
 
 
@@ -101,6 +102,21 @@ class Code:
     t: float | None = None
     origin: Origin = "screen"
     explanation: str = ""  # always labelled as added by AI
+    name: str = ""  # file name, when the screen showed one
+    output: str = ""  # what the terminal printed after a command
+    problem: str = ""  # why the text may be incomplete or misread
+
+
+@dataclass
+class Visual:
+    """What a screenshot shows."""
+
+    frame_id: int
+    t: float
+    kind: str  # terminal | code | diagram | slide | picture
+    labels: list[str] = field(default_factory=list)  # text read from a diagram
+    description: str = ""  # always labelled as written by AI
+    links: list[list[str]] = field(default_factory=list)  # [from, label, to], as seen by an AI model
 
 
 @dataclass
@@ -144,10 +160,45 @@ class Note:
     questions: list[Question] = field(default_factory=list)
     flashcards: list[Question] = field(default_factory=list)
     relations: list[Relation] = field(default_factory=list)
-    frame_notes: dict[int, str] = field(default_factory=dict)  # AI descriptions of screenshots
+    visuals: list[Visual] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     memory: dict[str, Any] = field(default_factory=dict)  # kept for later lessons of the course
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Note:
+        """Read a stored note, also one that an older version wrote."""
+        raw = {"title": "", "engine": "rules", **data}
+        note = _build(cls, raw)
+        note.overview, note.examples, note.takeaways = (
+            [_build(Item, x) for x in raw.get(k, [])] for k in ("overview", "examples", "takeaways")
+        )
+        note.commands, note.snippets = ([_build(Code, x) for x in raw.get(k, [])] for k in ("commands", "snippets"))
+        note.questions, note.flashcards = (
+            [_build(Question, x) for x in raw.get(k, [])] for k in ("questions", "flashcards")
+        )
+        note.concepts = [
+            Concept(x["term"], _build(Item, x["definition"]), x.get("simpler", "")) for x in raw.get("concepts", [])
+        ]
+        note.relations = [_build(Relation, x) for x in raw.get("relations", [])]
+        note.visuals = [_build(Visual, x) for x in raw.get("visuals", [])]
+        note.topics = [
+            _build(
+                Topic,
+                {
+                    **x,
+                    "summary": _build(Item, x["summary"]) if x.get("summary") else None,
+                    "points": [_build(Item, p) for p in x.get("points", [])],
+                },
+            )
+            for x in raw.get("topics", [])
+        ]
+        return note
+
+
+def _build(cls: Any, raw: dict[str, Any]) -> Any:
+    known = {f.name for f in fields(cls)}
+    return cls(**{k: v for k, v in raw.items() if k in known})

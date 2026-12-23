@@ -16,13 +16,15 @@ Status: ✅ works and is tested, 🟡 works with the limit described, ⬜ not bu
 | F8 | Write structured notes without AI | ✅ |
 | F9 | Write notes with a local model, and label what the lesson did not say | ✅ |
 | F10 | Revision questions, flashcards, Anki export | ✅ |
-| F11 | Carry terms and summaries from lesson to lesson in a course | ✅ |
-| F12 | Describe diagrams with a local vision model | 🟡 slow without a graphics card |
+| F11 | Link terms between the lessons of a course, and between courses | ✅ by name |
+| F12 | Tell terminals, code, slides and diagrams apart. Describe and redraw diagrams with a local vision model | 🟡 the model is slow without a graphics card, and needs checking |
 | F13 | Export to Markdown, Obsidian, Logseq and Joplin without duplicates | 🟡 Joplin is tested against a stand-in for its API |
 | F14 | Never overwrite what the person edited | ✅ |
 | F15 | Mark moments, add notes and take screenshots while watching | ✅ |
-| F16 | Search all notes and transcripts | ✅ |
+| F16 | Search all notes, transcripts, code and text on screen, and browse them in a library | ✅ |
 | F17 | Import video, audio and subtitle files | ✅ |
+| F20 | Write a guide for a whole course, and keep it up to date | ✅ |
+| F21 | Keep command output, file names and scripts, and point out code that does not parse | ✅ |
 | F18 | Export to Notion | ⬜ needs an account and a cloud service, so it is left to a plugin |
 | F19 | One-click installer for people who do not use a terminal | ⬜ see the [roadmap](roadmap.md) |
 
@@ -35,5 +37,5 @@ Status: ✅ works and is tested, 🟡 works with the limit described, ⬜ not bu
 | N3 | The editions stay separate | Separate packages, and a test reads their imports |
 | N4 | A crash loses nothing | Waiting work is stored in the database, and the extension resends until confirmed |
 | N5 | Watching is not disturbed | The page does one small comparison per second, and only while a lesson plays |
-| N6 | Windows, macOS and Linux | Python and Chromium only. So far run on Linux |
+| N6 | Windows, macOS and Linux | Python and Chromium only. Tests run on all three, browser tests on Linux |
 | N7 | A new site, engine or export needs no change to the core | Entry points, see [plugins](plugins.md) |

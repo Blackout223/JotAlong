@@ -6,6 +6,7 @@ Everything waiting to be done is recorded in the database, so a crash or a reboo
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import wave
 from collections import deque
@@ -15,9 +16,11 @@ from typing import Any
 
 from . import plugins
 from .config import Config
+from .course import build_guide
 from .exporters.base import Bundle, ExportError, Result, fill_template
+from .guide import GuideRenderer
 from .media import changed, is_blank, open_image, signature
-from .models import Cue
+from .models import Cue, Lesson
 from .render import Renderer
 from .storage import Store
 from .templates import BUILT_IN, load_templates
@@ -88,6 +91,7 @@ class Pipeline:
     def start(self) -> None:
         for row in self.store.in_state("processing"):  # interrupted by a crash
             self.store.set_state(row["id"], "queued")
+        self.store.run("UPDATE guides SET state = 'queued' WHERE state = 'processing'")
         self._thread = threading.Thread(target=self._loop, name="autonotes-worker", daemon=True)
         self._thread.start()
 
@@ -121,7 +125,7 @@ class Pipeline:
             if self._next_audio() or self._next_frame():
                 return True
             self._finish_idle()
-            return self._next_note()
+            return self._next_note() or self._next_guide()
         finally:
             self.activity = ""
 
@@ -252,23 +256,123 @@ class Pipeline:
             self.store.set_state(lesson_id, "done", f"Not exported: {error}")
         except OSError as error:
             self.store.set_state(lesson_id, "done", f"Not exported: {error.strerror or 'the file could not be saved'}")  # noqa: E501
+        self.course_changed(self.store.course_of(lesson_id))
+
+    # Course guides
+
+    def course_changed(self, course_id: int | None) -> None:
+        """Keep the guide of a course up to date. One lesson alone does not need a guide."""
+        if course_id is None or not self.config["course_guides"]:
+            return
+        guide = self.store.guide(course_id)
+        if guide and guide["edited"]:
+            message = "Your notes changed since you edited this guide. Write it again to include them."
+            self.store.set_guide_state(course_id, "done", message)
+        elif guide or len(self.store.notes(course_id)) > 1:
+            self.store.queue_guide(course_id)
+            self._wake.set()
+
+    def request_guide(self, course_id: int) -> None:
+        self.store.queue_guide(course_id, use_ai=self.config["engine"] != "rules" and self.allow_ai)
+        self._wake.set()
+
+    def _next_guide(self) -> bool:
+        rows = self.store.rows("SELECT course_id, use_ai FROM guides WHERE state = 'queued' LIMIT 1")
+        if not rows:
+            return False
+        course_id = rows[0]["course_id"]
+        self.store.set_guide_state(course_id, "processing")
+        self.activity = "Writing a course guide"
+        try:
+            message = self.write_guide(course_id, bool(rows[0]["use_ai"]))
+            if self.store.guide(course_id)["state"] == "processing":  # not when a change queued it again meanwhile
+                self.store.set_guide_state(course_id, "done", message)
+        except Exception as error:  # noqa: BLE001
+            log.warning("guide for course %s failed: %s", course_id, type(error).__name__)
+            message = str(error) if isinstance(error, NoteError) else f"Unexpected {type(error).__name__}"
+            self.store.set_guide_state(course_id, "failed", message)
+        return True
+
+    def write_guide(self, course_id: int, use_ai: bool = False) -> str:
+        """Write and export a guide. Returns a message for the person, or an empty one."""
+        old = self.store.guide(course_id)
+        notes = self.store.notes(course_id)
+        if not old or not notes:
+            raise NoteError("No lesson of this course has a note yet.")
+        guide = build_guide(old["course"], notes, self.store.other_courses(old["course"]))
+        if use_ai:
+            settings = self.config.all()
+            engine = self.engines().get(settings["engine"])
+            if hasattr(engine, "course"):
+                engine(settings).course(guide)
+        elif old["ai"] and self.allow_ai:
+            guide.restore_ai(old["ai"])
+        markdown = GuideRenderer(guide).render()
+        self.store.save_guide(course_id, guide.engine, guide.ai_part() if guide.engine != "rules" else None, markdown)
+        try:
+            return self.export_guide(course_id).message
+        except ExportError as error:
+            return f"Not exported: {error}"
+        except OSError as error:
+            return f"Not exported: {error.strerror or 'the file could not be saved'}"
+
+    def export_guide(self, course_id: int, destination: str = "", force: bool = False) -> Result:
+        settings = self.config.all()
+        destination = destination or settings["destination"]
+        cls = self._exporter(destination)
+        guide = self.store.guide(course_id)
+        if not guide or not guide["markdown"]:
+            raise ExportError("This course has no guide yet.")
+        shown = {int(n) for n in re.findall(r"\(frame:(\d+)\)", guide["markdown"])}
+        frames = {f.id: f for lesson, _ in self.store.notes(course_id) for f in self.store.frames(lesson.id)}
+        previous = self.store.rows(
+            "SELECT * FROM guide_exports WHERE course_id = ? AND destination = ?", course_id, destination
+        )
+        as_lesson = Lesson(0, f"course:{guide['course']}", "", "Course guide", guide["course"], platform="")
+        as_lesson.created = guide["updated"]
+        bundle = Bundle(
+            lesson=as_lesson,
+            markdown=guide["markdown"],
+            frames={n: f for n, f in frames.items() if n in shown},
+            media=self.store.media,
+            keywords=["course-guide"],
+            previous=previous[0] if previous else None,
+            lesson_name=lambda n: self._lesson_name(n, destination),
+            lesson_target=lambda n: self._lesson_target(n, destination),
+        )
+        result = cls(settings, self.store.home).export(bundle, force)
+        self.store.run(
+            "INSERT OR REPLACE INTO guide_exports VALUES (?,?,?,?,datetime('now'))",
+            course_id,
+            destination,
+            result.target,
+            result.digest,
+        )
+        return result
+
+    def _exporter(self, destination: str) -> Any:
+        cls = plugins.load("exporters").get(destination)
+        if cls is None:
+            raise ExportError(f"There is no destination called {destination}.")
+        return cls
+
+    def _lesson_target(self, lesson_id: int, destination: str) -> str:
+        return (self.store.export_record(lesson_id, destination) or {"target": ""})["target"]
+
+    def _lesson_name(self, lesson_id: int, destination: str) -> str:
+        target = self._lesson_target(lesson_id, destination)
+        if target.endswith(".md"):
+            return Path(target).stem
+        found = self.store.lesson(lesson_id)
+        return fill_template(self.config["path_template"], found)[-1] if found else ""
 
     def export(self, lesson_id: int, destination: str = "", force: bool = False) -> Result:
         settings = self.config.all()
         destination = destination or settings["destination"]
-        cls = plugins.load("exporters").get(destination)
-        if cls is None:
-            raise ExportError(f"There is no destination called {destination}.")
+        cls = self._exporter(destination)
         lesson, note = self.store.lesson(lesson_id), self.store.note(lesson_id)
         if not lesson or not note:
             raise ExportError("This lesson has no note yet.")
-
-        def lesson_name(other: int) -> str:
-            record = self.store.export_record(other, destination)
-            if record and record["target"].endswith(".md"):
-                return Path(record["target"]).stem
-            found = self.store.lesson(other)
-            return fill_template(settings["path_template"], found)[-1] if found else ""
 
         bundle = Bundle(
             lesson=lesson,
@@ -277,7 +381,8 @@ class Pipeline:
             media=self.store.media,
             keywords=note["data"].get("keywords", []),
             previous=self.store.export_record(lesson_id, destination),
-            lesson_name=lesson_name,
+            lesson_name=lambda n: self._lesson_name(n, destination),
+            lesson_target=lambda n: self._lesson_target(n, destination),
         )
         result = cls(settings, self.store.home).export(bundle, force)
         self.store.save_export(lesson_id, destination, result.target, result.digest)

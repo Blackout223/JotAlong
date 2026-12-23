@@ -94,7 +94,12 @@ class JoplinExporter:
             return f"![{match.group(1)}](:/{rid})"
 
         old = self._call("GET", f"notes/{note_id}", query={"fields": "id,body,deleted_time"})
-        body = _LESSON.sub(r"\1", _FRAME.sub(frame, plain_callouts(bundle.markdown))).strip()
+
+        def other(match: re.Match[str]) -> str:
+            found = re.search(r"openNote\?id=(\w{32})$", bundle.lesson_target(int(match.group(2))))
+            return f"[{match.group(1)}](:/{found[1]})" if found else match.group(1)
+
+        body = _LESSON.sub(other, _FRAME.sub(frame, plain_callouts(bundle.markdown))).strip()
         target = f"joplin://x-callback-url/openNote?id={note_id}"
         mark = f"<!-- {END_MARK} Write below this line. AutoNotes never changes it. -->"
         own = "\n## My notes\n"

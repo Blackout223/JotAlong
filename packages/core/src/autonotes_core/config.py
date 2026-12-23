@@ -16,6 +16,7 @@ DEFAULTS: dict[str, Any] = {
     "language": "en",
     "notes_scope": "watched",  # watched | full
     "auto_generate": True,
+    "course_guides": True,  # keep a guide for every course with two or more notes
     "idle_minutes": 3,
     "speech": "auto",  # auto | off | plugin name. Only used when a video has no captions.
     "whisper_model": "base",

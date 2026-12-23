@@ -69,7 +69,7 @@ are always taken from A's rules, never from the model.
 
 Every sentence is the instructor's, minus filler words. A test checks that.
 
-**What it cannot do:** explain, rephrase, join an idea spread over several sentences, understand a diagram, or notice that the
+**What it cannot do:** explain, rephrase, join an idea spread over several sentences, see the arrows of a diagram, or notice that the
 instructor corrected themselves. It works best on structured teaching in English with punctuated captions. The sentence patterns
 are English, so other languages get topics, commands and key terms, but few definitions or takeaways.
 
@@ -80,10 +80,27 @@ are English, so other languages get topics, commands and key terms, but few defi
 3. Check every statement: do its words, numbers and names occur in the lesson? If not, it is dropped or labelled
    "added by AI".
 4. One request to tie the parts together: overview, takeaways, questions, relations.
-5. Optionally, a vision model describes screenshots with little text.
+5. Optionally, a vision model describes up to four pictures, diagrams first.
 
 If a part fails twice, the rules fill that part. The check compares words, so it catches invented versions and facts, but **not**
 a sentence that uses the right words to say something wrong. That is why AI notes say what they are.
+
+### From lessons to a course
+
+```mermaid
+flowchart LR
+  notes["Structured notes<br/>of all lessons"] --> build["build_guide<br/>rules, in the core"]
+  others["Terms of<br/>other courses"] --> build
+  build --> guide["Guide"]
+  guide -. "AI edition, when asked" .-> model["Overview, themes,<br/>questions, relations"]
+  model -. checked .-> guide
+  guide --> markdown["Course guide.md"]
+  notes --> library["Library and search"]
+```
+
+[course.py](../packages/core/src/autonotes_core/course.py) compares names and copies entries, so it is part of the core and works
+with every engine. An engine with a `course` method may add to the guide afterwards. Its part is stored separately. That way a new
+lesson updates the guide without another run of the model. [The four core features](core-features.md) lists what each edition does.
 
 ## Database
 
@@ -98,9 +115,11 @@ erDiagram
   lessons ||--o| notes : "structured and as Markdown"
   lessons ||--o| course_memory : "summary and terms for later lessons"
   lessons ||--o{ exports : "where it went, and its hash"
+  courses ||--o| guides : "course guide, and the part written by AI"
+  courses ||--o{ guide_exports : "where it went, and its hash"
 ```
 
-The schema is in [storage.py](../packages/core/src/autonotes_core/storage.py). `search` is a full-text index over notes and transcripts.
+The schema is in [storage.py](../packages/core/src/autonotes_core/storage.py). `search` is a full-text index over notes, transcripts, code and text on screen.
 Lessons move through these states:
 
 ```mermaid

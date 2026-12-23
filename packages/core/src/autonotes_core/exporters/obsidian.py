@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import quote
@@ -52,8 +53,12 @@ class ObsidianExporter(FileExporter):
     def image(self, caption: str, file: Path, note: Path) -> str:
         return f"![[{file.relative_to(self.root()).as_posix()}|{caption}]]"
 
-    def lesson_link(self, text: str, name: str) -> str:
-        return f"[[{name}]]" if name else text
+    def lesson_link(self, text: str, name: str, target: Path | None, note: Path) -> str:
+        """With the path, because every course can have a lesson called Introduction."""
+        if target and target.is_relative_to(self.root()):
+            name = target.relative_to(self.root()).with_suffix("").as_posix()
+        shown = re.sub(r"\\(.)", r"\1", text).translate(str.maketrans("[]|", "()/"))
+        return f"[[{name}|{shown}]]" if name else text
 
     def end_line(self) -> str:
         return f"%% {END_MARK} Write below this line. AutoNotes never changes it. %%"

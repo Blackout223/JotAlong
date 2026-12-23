@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
 from autonotes_core.media import layout_text
@@ -170,6 +172,12 @@ _GAP = re.compile(r"\s*_(?=--?[a-z])|(?<=[\s_]-[a-z])_(?=\w)")
 _LANGS = {"python": "python", "python3": "python"}
 
 
+def is_prompt(line: str) -> bool:
+    """Does this line start with a shell prompt and hold something typed after it?"""
+    line = line.strip()
+    return _PROMPT.sub("", line) != line
+
+
 def screen_command(line: str) -> str:
     """The command in a line of screen text, or an empty string."""
     line = line.strip()
@@ -224,7 +232,7 @@ def find_commands(sentences: list[Sentence], frames: list[Frame], limit: int = 3
         for line in frame.lines:
             if line.conf >= 0.6 and (text := screen_command(line.text)):
                 commands.append(Code(text, "bash", frame.t, "screen"))
-    commands = _merge_typing(commands)
+    commands = _with_output(_merge_typing(commands), frames)
     seen = [_squash(c.code) for c in commands]
     for sentence in sentences:
         for command in spoken_commands(sentence):
@@ -233,6 +241,33 @@ def find_commands(sentences: list[Sentence], frames: list[Frame], limit: int = 3
                 seen.append(flat)
                 commands.append(command)
     return sorted(commands[:limit], key=lambda c: c.t or 0)
+
+
+MAX_OUTPUT = 15
+
+
+def _with_output(commands: list[Code], frames: list[Frame]) -> list[Code]:
+    """Add what the terminal printed below each command, up to the next prompt."""
+    printed: dict[str, list[str]] = {}
+    for frame in frames:
+        current: str | None = None
+        block: list[str] = []
+        for line in [*layout_text([x for x in frame.lines if x.conf >= 0.5]), None]:
+            if line is None or is_prompt(line):
+                if current and len(block) > len(printed.get(current, [])):
+                    printed[current] = block
+                current = _squash(screen_command(line)) if line else None
+                block = []
+            elif current:
+                block.append(line)
+    out = []
+    for command in commands:
+        lines = printed.get(_squash(command.code), [])
+        text = _dedent(lines[:MAX_OUTPUT]) if lines else ""
+        if len(lines) > MAX_OUTPUT:
+            text += f"\n... {len(lines) - MAX_OUTPUT} more lines in the screenshot"
+        out.append(replace(command, output=text))
+    return out
 
 
 def _squash(text: str) -> str:
@@ -249,7 +284,7 @@ def _merge_typing(commands: list[Code]) -> list[Code]:
             if old == flat or old.startswith(flat):
                 break
             if flat.startswith(old) and (command.t or 0) - (other.t or 0) < 90:
-                out[i] = Code(command.code, command.lang, other.t, command.origin)
+                out[i] = replace(command, t=other.t)
                 break
             # Same length and nearly equal: one OCR misreading, not two commands. Digits must agree.
             same_digits = re.findall(r"\d+", old) == re.findall(r"\d+", flat)
@@ -308,13 +343,73 @@ _PROOF = {
 }
 
 
+_FILES = {
+    "yaml": r"[\w.-]+\.ya?ml",
+    "json": r"[\w.-]+\.json",
+    "python": r"[\w.-]+\.py",
+    "javascript": r"[\w.-]+\.(?:jsx?|tsx?|mjs)",
+    "hcl": r"[\w.-]+\.(?:tf|hcl|tfvars)",
+    "sql": r"[\w.-]+\.sql",
+    "bash": r"[\w.-]+\.sh",
+    "dockerfile": r"(?:[\w-]+\.)?Dockerfile(?:\.\w+)?",
+}
+_SHEBANG = re.compile(r"^\s*#!\s*/\S*(?:bin/|env )(?:ba|z|k|da)?sh\b")
+
+
+def _file_name(lines: list[str], lang: str) -> str:
+    """The file name in a tab or title bar, or in a command such as "cat deployment.yaml"."""
+    name = _FILES.get(lang)
+    if not name:
+        return ""
+    for line in lines:
+        if match := re.fullmatch(rf"\W*(?:\S+ )?({name})\W*\w?", line.strip()):
+            return match[1]
+        if match := re.search(rf"\b(?:cat|vim?|nano|less|code) (?:\S*/)?({name})\b", line):
+            return match[1]
+    return ""
+
+
+def _parse_yaml(code: str) -> None:
+    import yaml  # comes with the ocr extra
+
+    try:
+        list(yaml.compose_all(code, Loader=yaml.SafeLoader))
+    except yaml.YAMLError as error:
+        raise ValueError(str(error)) from None
+
+
+_PARSERS = {"json": ("JSON", json.loads), "python": ("Python", ast.parse), "yaml": ("YAML", _parse_yaml)}
+
+
+def code_problem(code: str, lang: str) -> str:
+    """Parse the code. What does not parse was cut off by the edge of the screen, or misread."""
+    if lang not in _PARSERS:
+        return ""
+    label, parse = _PARSERS[lang]
+    try:
+        parse(code)
+    except ImportError:
+        return ""
+    except (ValueError, SyntaxError):
+        return f"This is not complete, valid {label}. The screen may show only part of it, or a character was misread."
+    return ""
+
+
+def _script(lines: list[str]) -> list[str]:
+    """A shell script, from its first line down. Its lines look like anything, so only "#!" gives it away."""
+    start = next((i for i, x in enumerate(lines) if _SHEBANG.match(x)), None)
+    return lines[start:] if start is not None and len(lines) - start >= 3 else []
+
+
 def find_snippets(frames: list[Frame], limit: int = 8) -> list[Code]:
     """Blocks of code or configuration on screen. The fullest view of a growing file wins."""
     out: list[Code] = []
     for frame in sorted(frames, key=lambda f: f.t):
         lines = [_strip_number(x) for x in layout_text([x for x in frame.lines if x.conf >= 0.5])]
         best: Code | None = None
-        for kind in _KINDS:
+        if script := _script(lines):
+            best = Code(_dedent(script), "bash", frame.t, "screen")
+        for kind in [] if best else _KINDS:
             block = _longest_run(lines, kind.line)
             text = "\n".join(block)
             if (
@@ -325,15 +420,18 @@ def find_snippets(frames: list[Frame], limit: int = 8) -> list[Code]:
                 best = Code(_dedent(block), kind.lang, frame.t, "screen")
         if not best:
             continue
+        best.name = _file_name(lines, best.lang)
         mine = {_squash(x) for x in best.code.split("\n")}
         for i, other in enumerate(out):
             theirs = {_squash(x) for x in other.code.split("\n")}
             if other.lang == best.lang and len(mine & theirs) >= 0.6 * min(len(mine), len(theirs)):
                 if len(mine) > len(theirs):
-                    out[i] = Code(best.code, best.lang, other.t, "screen")
+                    out[i] = replace(best, t=other.t, name=best.name or other.name)
                 break
         else:
             out.append(best)
+    for code in out[:limit]:
+        code.problem = code_problem(code.code, code.lang)
     return out[:limit]
 
 

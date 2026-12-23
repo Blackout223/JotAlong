@@ -141,7 +141,7 @@ def test_obsidian(ready):
     result = app.pipeline.export(lesson)
     text = Path(result.target).read_text("utf-8")
     assert "> [!question]- What is a role?" in text
-    assert "[[Lesson 01 - Introduction]]" in text
+    assert "[[Courses/AWS Solutions Architect/Lesson 01 - Introduction|Introduction]]" in text
     embed = re.search(r"!\[\[(.+?)\|", text)[1]
     assert (vault / embed).is_file()
     assert result.open_url.startswith("obsidian://open?vault=My%20Vault&file=Courses%2FAWS")

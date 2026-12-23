@@ -8,7 +8,7 @@ appears in the settings. No change to AutoNotes is needed.
 | `autonotes.exporters` | A notes app or format | `name`, `label`, `__init__(settings, home)`, `check()`, `export(bundle, force)` |
 | `autonotes.transcribers` | A speech engine | `name`, `__init__(settings)`, static `available()`, `transcribe(wav_path, language)` |
 | `autonotes.ocr` | A text reader | `name`, static `available()`, `read(image_path)` |
-| `autonotes.engines` | A way to write notes | `name`, `label`, `uses_ai`, `__init__(settings)`, `generate(data, progress)` |
+| `autonotes.engines` | A way to write notes | `name`, `label`, `uses_ai`, `__init__(settings)`, `generate(data, progress)`, optional `course(guide)` |
 | `autonotes.providers` | An AI service (AI edition) | `name`, `__init__(settings)`, `check()`, `ask(system, prompt, schema, image, model)` |
 
 `check()` and `available()` return `(True, "")` or `(False, "what the person should do")`.

@@ -24,6 +24,9 @@ takeaways, questions to test yourself, screenshots, and links back to the moment
 | A 4-minute lesson takes | Seconds | Minutes without a graphics card |
 | Extra download | None | 3 to 4 GB for the recommended model |
 
+Both versions also link your lessons to each other, keep a **guide for every course**, and collect all concepts, commands and files
+in a searchable library. See [the four core features](docs/core-features.md) for what rules can do and what needs AI.
+
 If the model is unavailable, the AI edition writes the model-free note instead.
 
 ## Install

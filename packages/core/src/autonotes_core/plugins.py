@@ -19,6 +19,8 @@ GROUPS = ("engines", "providers", "transcribers", "ocr", "exporters")
 
 
 class Engine(Protocol):
+    """An engine may also have `course(guide: Guide) -> None`, to add to a guide that the rules have built."""
+
     name: str
     label: str
     uses_ai: bool

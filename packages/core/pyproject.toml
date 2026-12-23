@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ocr = ["rapidocr>=3", "onnxruntime>=1.17"]
+ocr = ["rapidocr>=3", "onnxruntime>=1.17", "pyyaml>=6"]
 whisper = ["faster-whisper>=1.1"]
 vosk = ["vosk>=0.3.45"]
 

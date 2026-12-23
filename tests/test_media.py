@@ -48,6 +48,18 @@ def test_side_by_side_text_shares_a_line():
     assert layout_text(lines) == ["NAME                READY", "web-1"]
 
 
+@pytest.mark.parametrize(
+    ("read", "meant"),
+    [
+        ("$ kubectl get pods -1 app=web", "$ kubectl get pods -l app=web"),
+        ("$ git log -1 --format=%h", "$ git log -1 --format=%h"),
+        ("$ ls -1 docs", "$ ls -1 docs"),
+    ],
+)
+def test_label_option_read_as_a_one(read, meant):
+    assert layout_text([OcrLine(read, 0, 0, 400, 20)]) == [meant]
+
+
 @pytest.mark.parametrize("engine", [RapidOcr, TesseractOcr])
 def test_reading_the_screen(slides, engine):
     if not engine.available()[0]:

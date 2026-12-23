@@ -2,7 +2,7 @@
 
 Setting up takes four steps, and you do them once. After that, you start AutoNotes with one command and play your lesson.
 
-These steps have been run on Linux. The Windows and Mac steps have not been tried on a real computer yet.
+The app is tested automatically on Windows, Mac and Linux. The browser steps have only been tested on Linux, with Chromium.
 
 ## You need
 

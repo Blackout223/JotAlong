@@ -270,9 +270,10 @@ def test_course_guide_and_library(browser, live):
     assert get(live, f"courses/{course['id']}")["guide"]["edited"]
     page.click("text=Library")
     page.click("text=Commands (2)")
+    page.wait_for_selector("text=kubectl get pods")  # the tab before it has a filter too
     page.fill("main input[type=search]", "apply")
-    page.wait_for_selector("text=kubectl apply -f web.yaml")
     assert page.locator(".library section").count() == 1
+    assert page.locator(".library section:has-text('kubectl apply -f web.yaml')").count() == 1
 
 
 def test_listening_to_a_video_without_captions(browser, live, course):

@@ -214,7 +214,12 @@ def test_audio_becomes_text_with_video_times(client, monkeypatch):
             break
         time.sleep(0.05)
     assert transcript == [{"t": 102.0, "text": "a stable network address"}]
-    assert list(client.pipeline.store.lesson_dir(lesson).glob("*.wav")) == [], "sound is deleted once it is text"
+    folder = client.pipeline.store.lesson_dir(lesson)
+    for _ in range(50):  # the text is stored a moment before the sound is deleted
+        if not (left := list(folder.glob("*.wav"))):
+            break
+        time.sleep(0.05)
+    assert left == [], "sound is deleted once it is text"
 
 
 def test_work_interrupted_by_a_crash_is_finished(make_app):

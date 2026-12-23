@@ -1,6 +1,6 @@
 # AutoNotes
 
-Study notes that write themselves while you watch a course. Free, open source, and everything stays on your computer.
+**Turning videos into notes.** Study notes that write themselves while you watch a course. Free, open source, and everything stays on your computer.
 
 Play a lesson on Udemy, YouTube, KodeKloud, Coursera or almost any other site. AutoNotes follows along, and when the lesson ends
 there is a structured note in Obsidian, Logseq, Joplin or a plain folder: key concepts, commands and code, examples,
@@ -34,7 +34,7 @@ New to this? [How to run AutoNotes](RUNNING.md) explains every step.
 2. Get this project and start it:
 
    ```bash
-   git clone <address of this repository> autonotes
+   git clone https://github.com/Blackout223/Autonotes autonotes
    cd autonotes
    uv run --package autonotes-basic --extra ocr autonotes
    ```

@@ -65,7 +65,10 @@ def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_brow
         if probe.connect_ex(("127.0.0.1", port)) == 0:
             print(f"LessonCairn, or another program, already uses port {port}. Dashboard: {url}")
             return 1
-    print(f"LessonCairn ({edition}) is running. Dashboard:\n  {url}\nPress Ctrl+C to stop.", flush=True)
+    print(
+        f"LessonCairn ({edition[0].lower() + edition[1:]}) is running. Dashboard:\n  {url}\nPress Ctrl+C to stop.",
+        flush=True,
+    )
     if not no_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()
     uvicorn.run(

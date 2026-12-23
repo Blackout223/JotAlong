@@ -36,7 +36,7 @@ _PURPOSE = re.compile(
 
 class RulesEngine:
     name = "rules"
-    label = "Model-free"
+    label = "Without AI"
     uses_ai = False
 
     def __init__(self, settings: dict[str, Any]) -> None:

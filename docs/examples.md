@@ -7,7 +7,7 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 
 **Jump to:** [linked lessons](#1-lessons-that-know-about-each-other) · [screen](#2-what-was-on-the-screen) ·
 [commands and code](#3-commands-scripts-and-configuration) · [course guide](#4-a-guide-for-the-whole-course) ·
-[library and search](#5-find-anything-again) · [AI version](#what-the-ai-version-adds)
+[library and search](#5-find-anything-again) · [with AI](#what-ai-adds)
 
 **Open the full notes:**
 
@@ -18,7 +18,7 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 | Kubernetes | [Guide](../examples/model-free/Kubernetes%20for%20Developers/Course%20guide.md) | [Deployments and services](../examples/model-free/Kubernetes%20for%20Developers/Lesson%2002%20-%20Deployments%20and%20Services.md) |
 | AWS | | [Containers on EKS](../examples/model-free/AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md) |
 
-Sections 1 to 5 use the **model-free version**. The AI version does all of this too.
+Sections 1 to 5 were made **without AI**. With AI you get all of this too, plus [what AI adds](#what-ai-adds).
 
 ## 1. Lessons that know about each other
 
@@ -77,12 +77,12 @@ The **Library** collects every concept, command and file from all your courses, 
 
 ![Results for firewall from the cyber security and cloud security courses](images/search.png)
 
-## What the AI version adds
+## What AI adds
 
 This is the web application lesson of the cloud security course, written by a small AI model on an ordinary computer without a
 graphics card (`qwen3.5:4b`, and `qwen3.5:2b` for pictures).
 
-| | Model-free | AI |
+| | Without AI | With AI |
 | --- | --- | --- |
 | **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | The same, plus "It acts like a gatekeeper for your website" *(labelled as added by AI)* |
 | **A command** | The command, its output and time | The same, plus "This command lists all security groups that have a rule allowing traffic from any IP address" |

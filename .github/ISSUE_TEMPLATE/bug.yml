@@ -8,7 +8,7 @@ body:
   - type: input
     attributes: { label: Which site, description: "For example udemy.com. Please do not paste private links." }
   - type: dropdown
-    attributes: { label: Edition, options: [Model-free, AI] }
+    attributes: { label: Version, options: [Without AI, With AI] }
   - type: textarea
     attributes:
       label: Output of lessoncairn doctor

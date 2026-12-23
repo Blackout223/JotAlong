@@ -21,7 +21,7 @@ from playwright.sync_api import sync_playwright
 OUT = Path(__file__).parent.parent / "docs" / "images"
 # File name, page, heading to scroll to, height
 PICTURES = [
-    ("lesson-note", "#/lesson/1", "", 760),
+    ("lesson-note", "#/lesson/1", "", 810),
     ("lesson-commands", "#/lesson/2", "Commands", 700),
     ("lesson-links", "#/lesson/3", "How the ideas connect", 420),
     ("lesson-code", "#/lesson/3", "Code and configuration", 520),
@@ -37,7 +37,7 @@ def main(home: Path) -> None:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(create_app(home, "Model-free edition", port), port=port, log_level="error"))
+    server = uvicorn.Server(uvicorn.Config(create_app(home, "Without AI", port), port=port, log_level="error"))
     threading.Thread(target=server.run, daemon=True).start()
     while not server.started:
         time.sleep(0.05)

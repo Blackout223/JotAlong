@@ -11,4 +11,4 @@ body:
     attributes: { label: What the note says, and what it should say }
     validations: { required: true }
   - type: input
-    attributes: { label: Edition and model }
+    attributes: { label: "Without AI, or with which model" }

@@ -11,7 +11,7 @@ import pytest
 
 @pytest.mark.parametrize(
     ("module", "port", "name"),
-    [("lessoncairn_basic.cli", 47611, "Model-free edition"), ("lessoncairn_ai.cli", 47612, "AI edition")],
+    [("lessoncairn_basic.cli", 47611, "(without AI)"), ("lessoncairn_ai.cli", 47612, "(with AI)")],
 )
 def test_the_program_starts_and_shows_its_dashboard(tmp_path, module, port, name):
     code = f"from {module} import main; main()"

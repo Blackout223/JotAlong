@@ -9,7 +9,8 @@
 | Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
 | Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
 | Send notes to Joplin, Logseq, Notion or Anki | [Other apps](user-guide.md#other-apps) |
-| Use the AI version | [Set up the AI version](user-guide.md#set-up-the-ai-version) |
+| Choose between without AI and with AI | [Compare the two](../README.md#choose-without-ai-or-with-ai) |
+| Use it with AI | [Set up AI](user-guide.md#set-up-ai) |
 | Know if my computer is fast enough | [Hardware, speed and cost](hardware.md) |
 | Fix a problem | [When something is wrong](user-guide.md#when-something-is-wrong) |
 | Know what each version can and cannot do | [The four core features](core-features.md) |

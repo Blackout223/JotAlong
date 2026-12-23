@@ -4,7 +4,7 @@ New here? Start with [How to run LessonCairn](../RUNNING.md). To see what you wi
 
 **Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
 [course guides](#course-guides-and-the-library) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
-[AI version](#set-up-the-ai-version) · [import a file](#import-a-file) · [problems](#when-something-is-wrong)
+[with AI](#set-up-ai) · [import a file](#import-a-file) · [problems](#when-something-is-wrong)
 
 ## Start LessonCairn
 
@@ -12,8 +12,8 @@ LessonCairn must be running while you watch.
 
 | Version | Command, in the project folder |
 | --- | --- |
-| Model-free | `uv run --package lessoncairn-basic --extra ocr lessoncairn` |
-| AI | `uv run --package lessoncairn-ai --extra ocr lessoncairn-ai` |
+| Without AI | `uv run --package lessoncairn-basic --extra ocr lessoncairn` |
+| With AI | `uv run --package lessoncairn-ai --extra ocr lessoncairn-ai` |
 
 `--extra ocr` lets it read commands and code from the picture. Add `--extra whisper` for videos without captions.
 Both versions use the same lessons and settings, so you can switch at any time.
@@ -44,7 +44,7 @@ After the second lesson of a course, LessonCairn writes a **Course guide**. It j
 takeaways and questions, each with its lesson and time. Open it in the list on the left, or find `Course guide` next to your
 lesson notes. It is updated with every lesson. You can switch it off in the settings.
 
-In the AI version, choose **Write again** on the course page to add an overview, themes and questions across lessons.
+With AI, choose **Write again** on the course page to add an overview, themes and questions across lessons.
 
 **Library** lists every concept, command and file from all your courses. The search box also looks through what was said and what
 was on screen.
@@ -81,7 +81,7 @@ LessonCairn leaves the whole note alone from then on, until you choose to replac
 - **Notion:** import the Markdown folder there. Direct export is not built in.
 - **Anki:** press **Anki cards** on a lesson, then use **File > Import** in Anki.
 
-## Set up the AI version
+## Set up AI
 
 1. Install [Ollama](https://ollama.com/download).
 2. Download a model: `ollama pull qwen3.5:4b`. See [hardware](hardware.md) for which one fits your computer.

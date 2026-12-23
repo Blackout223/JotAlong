@@ -114,7 +114,7 @@ async function refreshSide() {
   const ids = new Map(known.map((c) => [c.name, c.id]));
   status = next;
   $("pause").textContent = status.paused ? "Resume note-taking" : "Pause note-taking";
-  $("edition").textContent = `${status.edition} ${status.version}`;
+  $("edition").textContent = `${status.edition} · version ${status.version}`;
   const courses = Map.groupBy(lessons, (l) => l.course || "Other lessons");
   const entry = (href, label, className = "") => {
     const link = h("a", { href, className }, label);
@@ -512,8 +512,8 @@ async function settingsPage() {
   },
   h("fieldset", {},
     h("legend", {}, "How notes are written"),
-    ai && field("Engine", choose("engine", status.engines.map((e) => [e.name, e.label])),
-      "Model-free uses rules only. AI uses the model below and falls back to the rules if it is unavailable."),
+    ai && field("Write notes", choose("engine", status.engines.map((e) => [e.name, e.label])),
+      "Without AI, fixed rules pick and sort what was said. With AI, the model below explains it. If the model is unavailable, the note is written without AI."),
     field("Template", choose("template", status.templates.map((t) => [t.name, t.name[0].toUpperCase() + t.name.slice(1)])),
       status.templates.map((t) => `${t.name}: ${t.description}`).join(" ")),
     field("Cover", choose("notes_scope", [["watched", "Only the parts I watched"], ["full", "The whole lesson when captions allow it"]])),

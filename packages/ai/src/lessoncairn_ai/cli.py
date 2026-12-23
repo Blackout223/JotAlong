@@ -8,4 +8,4 @@ from lessoncairn_core.cli import run
 
 
 def main() -> None:
-    sys.exit(run("lessoncairn-ai", "AI edition", {"engine": "ai"}, allow_ai=True))
+    sys.exit(run("lessoncairn-ai", "With AI", {"engine": "ai"}, allow_ai=True))

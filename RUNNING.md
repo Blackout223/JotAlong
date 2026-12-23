@@ -6,6 +6,17 @@ Setting up takes four steps, and you do them once. After that, you start LessonC
 
 The app is tested automatically on Windows, Mac and Linux. The browser steps have only been tested on Linux, with Chromium.
 
+## First, choose: without AI or with AI
+
+| | **Without AI** | **With AI** |
+| --- | --- | --- |
+| The note has | The instructor's own sentences, picked and sorted by fixed rules | Explanations in new words, written by an AI model on your computer |
+| A short lesson takes | Seconds | Minutes without a graphics card |
+| Extra to install | Nothing | Ollama and a model of about 3 GB, both free |
+
+**Not sure? Choose without AI.** You can switch later and keep your lessons. The [examples](docs/examples.md#what-ai-adds) show the
+difference.
+
 ## You need
 
 - Windows, Mac or Linux
@@ -39,11 +50,33 @@ Then **close that window and open a new one**, so it finds `uv`.
 Unzip LessonCairn somewhere you will keep it, such as your Documents folder. In the window, type `cd` and a space, drag the
 `lessoncairn` folder into the window, and press Enter. Use the folder that has `README.md` and `extension` inside it.
 
-Then run:
+Now follow **one** of these.
+
+#### Without AI
 
 ```bash
 uv run --package lessoncairn-basic --extra ocr lessoncairn
 ```
+
+#### With AI
+
+1. Install [Ollama](https://ollama.com/download) and open it.
+2. Download a model. This one needs more than 8 GB of memory. [Hardware](docs/hardware.md) lists smaller ones:
+
+   ```bash
+   ollama pull qwen3.5:4b
+   ```
+
+3. Start LessonCairn:
+
+   ```bash
+   uv run --package lessoncairn-ai --extra ocr lessoncairn-ai
+   ```
+
+4. When the dashboard opens, go to **Settings** and press **Save and test the model**. To have diagrams
+   described too, first enter the same model under **Model for describing screenshots**.
+
+#### Then, for both
 
 The first start downloads what it needs, so it takes longer. When it is ready, the dashboard opens in your browser. If it opens in
 another browser, copy the whole address from the window into Chrome, Edge or Brave.
@@ -75,7 +108,7 @@ The note appears in the dashboard and in `Documents/LessonCairn`. To send notes 
 
 ## Next time
 
-Open a window, go to the folder as in step 2, and run the same command. To stop LessonCairn, press `Ctrl+C`.
+Open a window, go to the folder as in step 2, and run the same command: `lessoncairn` is without AI, `lessoncairn-ai` is with AI. To stop LessonCairn, press `Ctrl+C`.
 
 ## If you used it as AutoNotes
 
@@ -89,36 +122,27 @@ Your lessons and settings carry over, and your notes stay in the folder they are
 
 ## Videos without captions
 
-Start LessonCairn with this command instead:
+Start LessonCairn with this command instead. **Without AI:**
 
 ```bash
 uv run --package lessoncairn-basic --extra ocr --extra whisper lessoncairn
 ```
 
+**With AI:**
+
+```bash
+uv run --package lessoncairn-ai --extra ocr --extra whisper lessoncairn-ai
+```
+
 Play the video, click the LessonCairn button and choose **Listen to this tab**. The first use downloads a speech model of about
 150 MB. This does not work on a Mac with an Intel processor.
 
-## The AI version
+## Switch between without AI and with AI
 
-It explains lessons in its own words. Without a graphics card, one lesson can take many minutes. See
-[hardware](docs/hardware.md) before you choose a model.
+Stop LessonCairn with `Ctrl+C`, then start the other one with its command from [step 2](#2-start-lessoncairn). Both use the same
+lessons and settings. The bottom left corner of the dashboard shows which one is running.
 
-1. Install [Ollama](https://ollama.com/download) and open it.
-2. Download a model:
-
-   ```bash
-   ollama pull qwen3.5:4b
-   ```
-
-3. If LessonCairn is running, stop it with `Ctrl+C`. Then start the AI version:
-
-   ```bash
-   uv run --package lessoncairn-ai --extra ocr lessoncairn-ai
-   ```
-
-4. In the dashboard, open **Settings** and press **Save and test the model**.
-
-Both versions share the same lessons and settings, so you can switch at any time.
+To write an old note again with the other version, open the lesson and press **Write again**.
 
 ## If something goes wrong
 

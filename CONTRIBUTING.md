@@ -7,8 +7,8 @@ You need [uv](https://docs.astral.sh/uv/), Node 22 and Chrome or Chromium. For t
 ```bash
 uv sync --all-packages --all-extras
 uv run playwright install chromium
-uv run lessoncairn start            # model-free edition
-uv run lessoncairn-ai start         # AI edition
+uv run lessoncairn start            # without AI
+uv run lessoncairn-ai start         # with AI
 ```
 
 Load the `extension` folder at `chrome://extensions` with **Developer mode** on. After changing it, press its reload button.

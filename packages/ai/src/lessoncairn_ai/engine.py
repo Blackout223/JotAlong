@@ -52,7 +52,7 @@ MAX_COURSE_TERMS = 40
 
 class AiEngine:
     name = "ai"
-    label = "AI"
+    label = "With AI"
     uses_ai = True
 
     def __init__(self, settings: dict[str, Any]) -> None:
@@ -125,7 +125,7 @@ class AiEngine:
         cards = [Question(ask(c), c.definition.text, c.definition.t, "ai") for c in note.concepts]
         note.flashcards = cards + note.questions
         if failed:
-            note.warnings.append(f"The model failed on {failed} of {total} steps. Those use the model-free rules.")
+            note.warnings.append(f"The model failed on {failed} of {total} steps. Those parts were written without AI.")
         if dropped:
             note.warnings.append(f"Statements by the model left out because the lesson did not back them: {dropped}.")
         note.memory = {
@@ -253,9 +253,7 @@ class AiEngine:
                 except (ValueError, KeyError, TypeError, AttributeError) as error:
                     log.warning("the course summary was unusable: %s", type(error).__name__)
                     reason = "Its answer could not be read."
-        guide.warnings.insert(
-            0, f"The AI model was not used, so this guide was built by the model-free rules. {reason}"
-        )
+        guide.warnings.insert(0, f"The AI model was not used, so this guide was written without AI. {reason}")
 
 
 _UNFINISHED = re.compile(r",|\b(?:while|and|but|because|which|that|or)$", re.I)  # more than one statement
@@ -465,5 +463,5 @@ def _course_so_far(data: LessonData) -> str:
 
 
 def _fall_back(rules: Note, reason: str) -> Note:
-    rules.warnings.insert(0, f"The AI model was not used, so this note was built by the model-free rules. {reason}")
+    rules.warnings.insert(0, f"The AI model was not used, so this note was written without AI. {reason}")
     return rules

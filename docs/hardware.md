@@ -1,12 +1,12 @@
 # Hardware, speed and cost
 
-You can use the model-free version on almost any computer. The AI version is comfortable with a graphics card, and slow but usable without one.
+Without AI, LessonCairn runs on almost any computer. With AI, it is comfortable with a graphics card, and slow but usable without one.
 
 ## What to use on your computer
 
 | Your computer | Suggested setup |
 |---|---|
-| Up to 8 GB of memory, no graphics card | The model-free version. If you want AI, `qwen3.5:2b`, with no model for describing screenshots |
+| Up to 8 GB of memory, no graphics card | Without AI. If you want AI, `qwen3.5:2b`, with no model for describing screenshots |
 | 16 GB of memory, no graphics card | `qwen3.5:4b`. Expect to come back to the note later |
 | 16 GB of memory and a graphics card with 6 to 8 GB, or a recent Apple computer | `qwen3.5:4b` |
 | Graphics card with 12 GB or more | `qwen3.5:9b`, or a larger model |
@@ -17,7 +17,7 @@ These are recommendations based on the size of each model. Only the two smaller 
 
 Everything below ran on one Linux virtual machine: 4 processor cores (Intel Xeon, 2.8 GHz), 15 GB of memory, no graphics card. The lessons were short test videos made for this project, so treat the numbers as a rough guide.
 
-### Model-free version
+### Without AI
 
 | What | Result |
 |---|---|
@@ -31,7 +31,7 @@ Everything below ran on one Linux virtual machine: 4 processor cores (Intel Xeon
 
 The browser extension takes a small picture of the video now and then to notice a new slide. Its processor use was not measured.
 
-### AI version, without a graphics card
+### With AI, and no graphics card
 
 | Model | Download | Lesson | Time |
 |---|---|---|---|
@@ -46,7 +46,7 @@ The 4B download tried here holds only the part that handles text. `ollama pull q
 
 **Diagrams.** The 2B model describes a simple diagram well, but is not reliable at its arrows. For one test diagram, it named the arrows correctly in some runs and not in others. LessonCairn leaves out arrows that cannot be right, so you may get only the description and the labels.
 
-**Quality.** The 4B model explained ideas in its own words and kept the parts of the note distinct. The 2B model tended to join sentences from the transcript, call instructions "examples", and repeat the overview in the questions. If 4B is too slow, the model-free version is often a better choice than 2B.
+**Quality.** The 4B model explained ideas in its own words and kept the parts of the note distinct. The 2B model tended to join sentences from the transcript, call instructions "examples", and repeat the overview in the questions. If 4B is too slow, the version without AI is often a better choice than 2B.
 
 ### Speech to text
 
@@ -60,7 +60,7 @@ This is needed only when a video has no captions. Whisper `base` is a 145 MB dow
 
 ## Cost
 
-| | Model-free | AI on your computer | AI from a paid provider |
+| | Without AI | AI on your computer | AI from a paid provider |
 |---|---|---|---|
 | Software | Free | Free | Free |
 | Account | None | None | Needed |

@@ -20,7 +20,7 @@ Both versions use the same lessons and settings, so you can switch at any time.
 
 ## Watch a lesson
 
-Just press play. The toolbar button shows a green dot while notes are being taken. Click it to:
+Play any video, for example on YouTube, Udemy or another learning platform. The toolbar button shows a green dot while notes are being taken. Click it to:
 
 - **mark** the moment as important (`Alt+Shift+M`)
 - take a **screenshot** (`Alt+Shift+S`)

@@ -21,14 +21,15 @@ from playwright.sync_api import sync_playwright
 OUT = Path(__file__).parent.parent / "docs" / "images"
 # File name, page, heading to scroll to, height
 PICTURES = [
-    ("lesson-note", "#/lesson/2", "", 760),
+    ("lesson-note", "#/lesson/1", "", 760),
     ("lesson-commands", "#/lesson/2", "Commands", 700),
-    ("lesson-links", "#/lesson/4", "How the ideas connect", 420),
-    ("diagram", "#/course/1", "Diagrams", 660),
+    ("lesson-links", "#/lesson/3", "How the ideas connect", 420),
+    ("lesson-code", "#/lesson/3", "Code and configuration", 520),
+    ("diagram", "#/course/2", "Diagrams", 660),
     ("course-guide", "#/course/1", "", 760),
     ("library-concepts", "#/library/concepts", "", 700),
     ("library-commands", "#/library/commands", "", 700),
-    ("search", "#/search/rollout", "", 560),
+    ("search", "#/search/firewall", "", 560),
 ]
 
 

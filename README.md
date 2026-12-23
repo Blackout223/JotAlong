@@ -1,9 +1,9 @@
 # LessonCairn
 
-**Study notes that write themselves while you watch a course.** Free, open source, and everything stays on your computer.
+**Study notes that write themselves while you watch a video.** Free, open source, and everything stays on your computer.
 
-Play a lesson on Udemy, YouTube, KodeKloud, Coursera or almost any other site. When it ends, a structured note is waiting in
-Obsidian, Logseq, Joplin or a plain folder.
+Play any video you want to learn from, for example on YouTube, Udemy or another learning platform. When it ends, a structured
+note is waiting in Obsidian, Logseq, Joplin or a plain folder.
 
 ![A lesson note with an overview and key concepts, each with a link to its moment in the video](docs/images/lesson-note.png)
 
@@ -35,7 +35,7 @@ The [setup guide](RUNNING.md) explains each step for Windows, Mac and Linux.
 
 3. In Chrome, Edge or Brave, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the
    `extension` folder.
-4. Reload the dashboard and press **Connect**. Then play a lesson.
+4. Reload the dashboard and press **Connect**. Then play a video, for example on YouTube or Udemy.
 
 ## Two versions
 

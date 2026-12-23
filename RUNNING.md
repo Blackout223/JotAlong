@@ -2,7 +2,7 @@
 
 See [examples](docs/examples.md) of the notes it writes.
 
-Setting up takes four steps, and you do them once. After that, you start LessonCairn with one command and play your lesson.
+Setting up takes four steps, and you do them once. After that, you start LessonCairn with one command and play a video.
 
 The app is tested automatically on Windows, Mac and Linux. The browser steps have only been tested on Linux, with Chromium.
 
@@ -65,7 +65,8 @@ Go back to the dashboard, reload the page and press **Connect**.
 
 ## Take notes
 
-1. Play a lesson and turn its captions on. Videos shorter than 45 seconds are ignored.
+1. Play any video, for example on YouTube, Udemy or another learning platform, and turn its
+   captions on. Videos shorter than 45 seconds are ignored.
 2. Check that the LessonCairn button in the toolbar has a green dot.
 3. Watch. The note is written when the video ends, or three minutes after you stop.
 

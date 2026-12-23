@@ -90,7 +90,7 @@ PICTURE = {
     "shows": "diagram",
     "description": "Users reach two web servers through a load balancer.",
     "arrows": [
-        {"from": "Users", "label": "", "to": "load balancer"},
+        {"from": "Users", "label": "→", "to": "load balancer"},
         {"from": "Load balancer", "label": "HTTP", "to": "Web server 1"},
         {"from": "Load balancer", "label": "", "to": "Mainframe"},
         {"from": "Users", "label": "Load balancer", "to": "Web server 2"},
@@ -196,3 +196,10 @@ def test_a_link_between_terms_needs_a_sentence_that_says_it():
         {"from": "Ingress", "relation": "directs traffic to", "to": "Service"},
     ]
     assert [(r.a, r.b, r.origin) for r in _read_relations(entries, _source())] == [("Ingress", "Service", "ai")]
+
+
+def test_a_link_that_is_not_one_statement_is_left_out():
+    from lessoncairn_ai.engine import _read_relations
+
+    entry = {"from": "Ingress", "relation": "sends web traffic, while", "to": "Service"}
+    assert _read_relations([entry], _source()) == []

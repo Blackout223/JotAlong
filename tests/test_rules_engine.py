@@ -189,6 +189,34 @@ def test_a_term_known_from_another_lesson_is_a_concept_here_too():
     from lessoncairn_basic.extract import find_concepts
     from lessoncairn_core.timeline import Sentence
 
-    lines = [Sentence("A Pod is the smallest unit that you can schedule on a cluster.", 5, 9)]
+    lines = [Sentence("A Pod is the smallest unit on a cluster.", 5, 9)]
     assert not find_concepts(lines, [])
     assert [c.term for c in find_concepts(lines, [], known=["Pods"])] == ["Pod"]
+
+
+def test_a_textbook_definition_counts_even_when_said_once():
+    from lessoncairn_basic.extract import find_concepts
+    from lessoncairn_core.timeline import Sentence
+
+    lines = [
+        "Phishing is an attack that tricks people into giving away passwords.",
+        "A threat is anything that could use a vulnerability to cause harm.",
+        "Least privilege is the rule that every program gets only the access it needs.",
+        "The building is a place that we visit later.",
+        "Lunch is a bit late today, sorry about that.",
+    ]
+    found = find_concepts([Sentence(text, n, n + 1) for n, text in enumerate(lines)], [])
+    assert [c.term for c in found] == ["Phishing", "Threat", "Least privilege"]
+
+
+def test_only_brackets_are_added_to_json():
+    import json
+
+    from lessoncairn_basic.extract import close_json
+
+    seen = '"Statement": [\n  {\n    "Action": "s3:GetObject",\n    "Resource": "a]{b"'
+    whole = close_json(seen)
+    assert json.loads(whole) == {"Statement": [{"Action": "s3:GetObject", "Resource": "a]{b"}]}
+    assert [x.strip() for x in seen.split("\n")] == [x.strip() for x in whole.split("\n")][1:5]
+    assert whole.split("\n")[-3:] == ["    }", "  ]", "}"]
+    assert close_json('{\n  "a": 1,') == "" and close_json('{"a": ]') == ""

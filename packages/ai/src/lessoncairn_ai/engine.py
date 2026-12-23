@@ -258,6 +258,9 @@ class AiEngine:
         )
 
 
+_UNFINISHED = re.compile(r",|\b(?:while|and|but|because|which|that|or)$", re.I)  # more than one statement
+
+
 def _question(entry: dict[str, Any]) -> tuple[str, str]:
     """A question and its answer. Small models swap the two, or answer with the question itself."""
     question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
@@ -282,7 +285,8 @@ def _read_picture(answer: dict[str, Any], visual: Visual, frame: Frame) -> None:
     links = []
     for entry in answer["arrows"]:
         a, b = label(str(entry["from"])), label(str(entry["to"]))
-        link = [a, str(entry["label"]).strip()[:40], b]
+        words = str(entry["label"]).strip()[:40]
+        link = [a, words if re.search(r"\w", words) else "", b]  # small models draw an arrow as its label
         if label(link[1]):
             continue  # it named a third box, so what it calls an arrow is not one
         if a and b and a != b and not any(a == x and b == y for x, _, y in links):
@@ -351,7 +355,7 @@ def _read_relations(entries: list[dict[str, Any]], source: Source) -> list[Relat
     for entry in entries:
         a, relation, b = (str(entry[k]).strip() for k in ("from", "relation", "to"))
         pair = frozenset((a, b))
-        if len(pair) < 2 or pair in seen or not relation or len(relation.split()) > 12:
+        if len(pair) < 2 or pair in seen or not relation or len(relation.split()) > 12 or _UNFINISHED.search(relation):
             continue
         wanted = set(content_stems(a)), set(content_stems(b))
         said = set(content_stems(relation))

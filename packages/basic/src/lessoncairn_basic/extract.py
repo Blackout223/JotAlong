@@ -23,7 +23,7 @@ _DEFINITIONS = [
     re.compile(rf"^{_TERM},? (?:which )?stands for (?P<body>.+)", re.I),
     re.compile(
         rf"^{_TERM} (?:is|are) (?:basically |simply |just |essentially |also )?"
-        r"(?P<body>(?:an?|the|one of|called|defined as|used (?:to|for)|responsible for|where|how|what) .+)",
+        r"(?P<body>(?:an?|the|one of|called|defined as|used (?:to|for)|responsible for|anything|where|how|what) .+)",
         re.I,
     ),
     re.compile(
@@ -40,6 +40,9 @@ _DEFINITIONS = [
         r"^(?:this|that|it)(?:'s| is) (?:called|known as|what we call) (?P<term>[\w -]{3,40}),? (?P<body>.+)", re.I
     ),
 ]
+# "Phishing is an attack that ..." explains a term even if the lesson says it once. "The door is ..." does not.
+_CLASSIC = re.compile(r"^(?:an?|the|any|anything)(?: [\w-]+){0,5}? (?:that|which|who|where|in which) ", re.I)
+_TERM_STARTS = frozenset({"least", "zero", "single"})  # least privilege, zero trust, single sign-on
 _BAD_TERM = frozenset(
     """it this that there these those here what which who he she they we you i one ones thing things everything
 something reason point idea goal problem question answer first second third next last way part name
@@ -71,7 +74,7 @@ def find_concepts(
             tokens = [w.lower() for w in words(term)]
             if not tokens or tokens[0] in _BAD_TERM or len(match["body"].split()) < 3:
                 break
-            if any(t in STOPWORDS for t in (tokens[0], tokens[-1])) and term not in find_tools(term):
+            if any(t in STOPWORDS - _TERM_STARTS for t in (tokens[0], tokens[-1])) and term not in find_tools(term):
                 break
             key = tuple(stem(w) for w in tokens)
             if key in important:
@@ -80,6 +83,8 @@ def find_concepts(
                 strength += 1
             elif key in explained:
                 strength += 0.5
+            elif _CLASSIC.match(match["body"]) and not text.lower().startswith("the "):
+                pass
             elif not (find_tools(term) or term[:1].isupper() and term[1:] != term[1:].lower()):
                 strength -= 1
             if _deictic(text):
@@ -404,6 +409,30 @@ def code_problem(code: str, lang: str) -> str:
     return ""
 
 
+def close_json(code: str) -> str:
+    """Add the brackets that are missing around JSON, or return nothing if that does not make it whole.
+
+    Text recognition often skips a line that holds a single bracket. Nothing else is added or changed.
+    """
+    lines = code.split("\n")
+    if code.lstrip()[:1] == '"':
+        lines = ["{", *("  " + x for x in lines)]
+    open_at: list[tuple[str, str]] = []
+    for line in lines:
+        margin = line[: len(line) - len(line.lstrip())]
+        for mark in re.sub(r'"(?:\\.|[^"\\])*"', "", line):
+            if mark in "{[":
+                open_at.append(("}" if mark == "{" else "]", margin))
+            elif mark in "}]" and (not open_at or open_at.pop()[0] != mark):
+                return ""
+    whole = "\n".join(lines + [margin + mark for mark, margin in reversed(open_at)])
+    try:
+        json.loads(whole)
+    except ValueError:
+        return ""
+    return whole
+
+
 def _script(lines: list[str]) -> list[str]:
     """A shell script, from its first line down. Its lines look like anything, so only "#!" gives it away."""
     start = next((i for i, x in enumerate(lines) if _SHEBANG.match(x)), None)
@@ -441,6 +470,12 @@ def find_snippets(frames: list[Frame], limit: int = 8) -> list[Code]:
             out.append(best)
     for code in out[:limit]:
         code.problem = code_problem(code.code, code.lang)
+        if code.problem and code.lang == "json" and (whole := close_json(code.code)):
+            code.code = whole
+            code.problem = (
+                "Brackets that could not be read from the screen were added. If the file goes on below, that part"
+                " is missing."
+            )
     return out[:limit]
 
 

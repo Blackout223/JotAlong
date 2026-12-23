@@ -44,6 +44,8 @@ This feature is done by rules in **both** versions. A model may explain a comman
 - A command typed over several screenshots, or a file that grows through a course, is kept once, in its fullest version.
 - Each entry says where it was seen. A command that was only heard says so, because its spelling is a guess.
 - JSON, Python and YAML are parsed. If that fails, the note says the code may be cut off or misread.
+- Brackets missing around JSON are added when that makes the file whole, because a line with a single bracket is easily missed. The
+  note says so. Nothing else in a file is ever added.
 - The course guide sorts commands by program, and the library shows all of them over all courses.
 
 **Limits.** Text is read from a picture, and `l`, `1`, `O` and `0` can be confused. A file that scrolls is kept as the parts that were

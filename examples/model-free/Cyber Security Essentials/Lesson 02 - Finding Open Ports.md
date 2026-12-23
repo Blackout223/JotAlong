@@ -29,11 +29,15 @@ In this lesson we're going to learn how to find open ports on our own lab server
 
 Main terms: port, Nmap, open ports, machine, services, Telnet.
 
+## Important takeaways
+
+- You should never scan a machine without written permission, because it can be against the law. ([00:20](https://course.example/cyber-security-essentials-2?t=20))
+
 ## Key concepts
 
-- **Port**: A port is a numbered door through which a program accepts network connections. ([00:07](https://course.example/cyber-security-essentials-2?t=7))
-- **Nmap**: Nmap is a tool that shows which ports of a machine are open and which services answer. ([00:13](https://course.example/cyber-security-essentials-2?t=13))
-- **Telnet**: Telnet is an old protocol that sends passwords without encryption, so replace it with SSH. ([00:45](https://course.example/cyber-security-essentials-2?t=45))
+- A **port** is a numbered door through which a program accepts network connections. ([00:07](https://course.example/cyber-security-essentials-2?t=7))
+- **Nmap** is a tool that shows which ports of a machine are open and which services answer. ([00:13](https://course.example/cyber-security-essentials-2?t=13))
+- **Telnet** is an old protocol that sends passwords without encryption, so replace it with SSH. ([00:45](https://course.example/cyber-security-essentials-2?t=45))
 
 ## Lesson notes
 
@@ -56,6 +60,8 @@ Main terms: port, Nmap, open ports, machine, services, Telnet.
 
 ### Commands
 
+> To see the services and their versions, we use nmap with the option sV. *(said at 00:26)*
+
 Read from the screen at [00:27](https://course.example/cyber-security-essentials-2?t=27):
 
 ```bash
@@ -70,8 +76,6 @@ PORT     STATE  SERVICE  VERSION
 23/tcp   open   telnet    Linux telnetd
 443/tcp  open   https    nginx 1.27
 ```
-
-*Said at 00:26:* To see the services and their versions, we use nmap with the option sV.
 
 Read from the screen at [00:41](https://course.example/cyber-security-essentials-2?t=41):
 
@@ -97,10 +101,6 @@ Output on screen:
 Status: active
 ```
 
-## Important takeaways
-
-- You should never scan a machine without written permission, because it can be against the law. ([00:20](https://course.example/cyber-security-essentials-2?t=20))
-
 ## Revision questions
 
 > **What is a port?**
@@ -122,16 +122,6 @@ Status: active
 > **Fill in the gap: You should never scan a _____ without written permission, because it can be against the law.**
 >
 > machine ([00:20](https://course.example/cyber-security-essentials-2?t=20))
-
-## Flashcards
-
-- What is a port? :: A port is a numbered door through which a program accepts network connections.
-- What is Nmap? :: Nmap is a tool that shows which ports of a machine are open and which services answer.
-- What is Telnet? :: Telnet is an old protocol that sends passwords without encryption, so replace it with SSH.
-
-## Video timestamps
-
-- [00:00](https://course.example/cyber-security-essentials-2?t=0) Open Ports
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

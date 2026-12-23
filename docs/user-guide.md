@@ -29,7 +29,7 @@ The note is written when the video ends, or three minutes after you stop watchin
 
 ### Videos without captions
 
-1. Start JotAlong with `--extra whisper`.
+1. Start JotAlong and type `y` when it asks about videos without captions.
 2. Play the video, click the JotAlong button and choose **Listen to this tab**.
 
 Browsers require that click for every tab. The first use downloads the speech model, about 150 MB for `base`.

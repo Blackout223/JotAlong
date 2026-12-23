@@ -27,11 +27,16 @@ In this lesson we're going to learn how to control access in the cloud with IAM.
 
 Main terms: IAM, AWS, policy.
 
+## Important takeaways
+
+- You should never use a star for both the action and the resource, because that allows everything. ([00:31](https://course.example/cloud-security-on-aws-1?t=31))
+- Always turn on multi-factor authentication for the root user. ([00:42](https://course.example/cloud-security-on-aws-1?t=42))
+
 ## Key concepts
 
-- **IAM**: IAM is the AWS service that decides who can do what in your account. ([00:06](https://course.example/cloud-security-on-aws-1?t=6))
-- **IAM policy**: An IAM policy is a JSON document that lists the actions that are allowed or denied. ([00:12](https://course.example/cloud-security-on-aws-1?t=12))
-- **Least privilege**: Least privilege is the rule that a policy allows only the actions that a job needs. ([00:18](https://course.example/cloud-security-on-aws-1?t=18))
+- **IAM** is the AWS service that decides who can do what in your account. ([00:06](https://course.example/cloud-security-on-aws-1?t=6))
+- An **IAM policy** is a JSON document that lists the actions that are allowed or denied. ([00:12](https://course.example/cloud-security-on-aws-1?t=12))
+- **Least privilege** is the rule that a policy allows only the actions that a job needs. ([00:18](https://course.example/cloud-security-on-aws-1?t=18))
 
 ## Lesson notes
 
@@ -54,6 +59,8 @@ Main terms: IAM, AWS, policy.
 
 ### Commands
 
+> To check which identity you are using, run aws sts get-caller-identity. *(said at 00:38)*
+
 Read from the screen at [00:39](https://course.example/cloud-security-on-aws-1?t=39):
 
 ```bash
@@ -65,8 +72,6 @@ Output on screen:
 ```text
 arn:aws:iam::123456789012:user/sam
 ```
-
-*Said at 00:38:* To check which identity you are using, run aws sts get-caller-identity.
 
 ### Code and configuration
 
@@ -91,11 +96,6 @@ arn:aws:iam::123456789012:user/sam
 
 - **Least privilege** is also explained in [Cyber Security Essentials: Threats and Protection](../Cyber%20Security%20Essentials/Lesson%2001%20-%20Threats%20and%20Protection.md)
 
-## Important takeaways
-
-- You should never use a star for both the action and the resource, because that allows everything. ([00:31](https://course.example/cloud-security-on-aws-1?t=31))
-- Always turn on multi-factor authentication for the root user. ([00:42](https://course.example/cloud-security-on-aws-1?t=42))
-
 ## Revision questions
 
 > **What is IAM?**
@@ -113,16 +113,6 @@ arn:aws:iam::123456789012:user/sam
 > **What does `aws sts get-caller-identity --query Arn --output text` do?**
 >
 > To check which identity you are using, run aws sts get-caller-identity. ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
-
-## Flashcards
-
-- What is IAM? :: IAM is the AWS service that decides who can do what in your account.
-- What is an IAM policy? :: An IAM policy is a JSON document that lists the actions that are allowed or denied.
-- What is least privilege? :: Least privilege is the rule that a policy allows only the actions that a job needs.
-
-## Video timestamps
-
-- [00:00](https://course.example/cloud-security-on-aws-1?t=0) Identity and Access
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

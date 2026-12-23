@@ -107,7 +107,7 @@ def test_watching_a_lesson_produces_a_note(browser, live, course):
     lesson = wait_for(lambda: next((x for x in get(live, "lessons") if x["state"] == "done"), None), 90, "the note")
     detail = get(live, f"lessons/{lesson['id']}")
     note = detail["note"]["markdown"]
-    assert "**Pod**: A Pod is the smallest unit" in note
+    assert "A **Pod** is the smallest unit" in note
     assert "kubectl rollout undo" in note
     assert "you watched" not in note, "the whole lesson was watched"
     assert "#jotalong-t=" in note

@@ -44,7 +44,7 @@ async function refresh() {
   $("listen-help").hidden = lesson.captions || here;
   if (!lesson.speech_ready) {
     $("listen-help").textContent =
-      "This video shows no captions. Turn them on in the player, or install speech recognition from the JotAlong settings.";
+      "This video shows no captions. Turn them on in the player, or start JotAlong again and answer y when it asks about videos without captions.";
   }
   $("listen").onclick = async () => {
     const answer = await send(here ? { type: "stop-listening" } : { type: "listen", tabId: tab.id });

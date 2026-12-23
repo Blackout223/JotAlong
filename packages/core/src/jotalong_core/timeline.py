@@ -121,6 +121,11 @@ def _ends_sentence(word: str) -> bool:
     return bare.endswith((".", "?", "!")) and not _ABBREV.search(bare)
 
 
+def is_punctuated(cues: list[Cue]) -> bool:
+    words = [w for c in cues for w in c.text.split()]
+    return sum(w.rstrip("\"')").endswith((".", "?", "!")) for w in words) > len(words) / 60
+
+
 def to_sentences(cues: list[Cue]) -> list[Sentence]:
     """Join cues into sentences. Captions without punctuation are split by `punctuate`."""
     words: list[tuple[str, float, float]] = []
@@ -130,8 +135,7 @@ def to_sentences(cues: list[Cue]) -> list[Sentence]:
         words += [(w, cue.start + i * step, cue.start + (i + 1) * step) for i, w in enumerate(parts)]
     if not words:
         return []
-    stops = sum(w[0].rstrip("\"')").endswith((".", "?", "!")) for w in words)
-    punctuated = stops / len(words) > 1 / 60
+    punctuated = is_punctuated(cues)
     if punctuated:
         ends = {i for i, w in enumerate(words) if _ends_sentence(w[0])}
     else:

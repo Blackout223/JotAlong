@@ -35,6 +35,14 @@ def stamp_link(lesson: Lesson, t: float) -> str:
     return f"[{stamp(t)}]({link.replace('{t}', str(int(t)))})" if link else stamp(t)
 
 
+def define(term: str, text: str) -> str:
+    """A definition with its term in bold, so the page can be scanned. The term is only repeated if it is missing."""
+    found = re.search(rf"(?<!\w){re.escape(term)}(?!\w)", text, re.I)
+    if found and len(text[: found.start()].split()) <= 3:
+        return f"{esc(text[: found.start()])}**{esc(found.group(0))}**{esc(text[found.end() :])}"
+    return f"**{esc(term)}**: {esc(text)}"
+
+
 def relation_line(relation: Relation) -> str:
     target, _, title = relation.b.partition("|")
     other = f"[{esc(title)}]({target})" if target.startswith("lesson:") else f"**{esc(relation.b)}**"
@@ -43,14 +51,15 @@ def relation_line(relation: Relation) -> str:
 
 
 def code_block(item: Code, source: str, output: bool = True) -> str:
-    parts = [source, fence(item.code, item.lang)]
+    parts = []
+    if item.said:
+        at = "" if item.said_at is None else f" *(said at {stamp(item.said_at)})*"
+        parts.append(f"> {esc(item.said)}{at}")
+    parts += [source, fence(item.code, item.lang)]
     if item.problem:
         parts.append(f"*Check this against the video:* {esc(item.problem)}")
     if item.output and output:
         parts += ["Output on screen:", fence(item.output, "text")]
-    if item.said:
-        at = "" if item.said_at is None else f" at {stamp(item.said_at)}"
-        parts.append(f"*Said{at}:* {esc(item.said)}")
     if item.explanation:
         parts.append(f"*What it does (added by AI):* {esc(item.explanation)}")
     return "\n\n".join(parts)
@@ -91,10 +100,10 @@ class Renderer:
     def time(self, t: float | None) -> str:
         return "" if t is None else stamp_link(self.lesson, t)
 
-    def item(self, item: Item) -> str:
+    def item(self, item: Item, term: str = "") -> str:
         label = {"screen": " *(on screen)*", "user": " *(you)*", "extra": " *(added by AI)*"}.get(item.origin, "")
         when = f" ({self.time(item.t)})" if item.t is not None else ""
-        return f"{esc(item.text)}{label}{when}"
+        return f"{define(term, item.text) if term else esc(item.text)}{label}{when}"
 
     def bullets(self, items: list[Item]) -> str:
         return "\n".join(f"- {self.item(i)}" for i in items)
@@ -124,7 +133,7 @@ class Renderer:
             if ai
             else "Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned."
         )
-        lines = [" · ".join(facts), "", f"> [!abstract] About this note\n> {how}"]
+        lines = [" · ".join(facts), "", f"> [!abstract]{'' if note.warnings else '-'} About this note\n> {how}"]
         lines += [f"> {esc(w)}" for w in note.warnings]
         return "\n".join(lines)
 
@@ -147,7 +156,7 @@ class Renderer:
     def _concepts(self) -> str:
         out = []
         for c in self.note.concepts:
-            out.append(f"- **{esc(c.term)}**: {self.item(c.definition)}")
+            out.append(f"- {self.item(c.definition, c.term)}")
             if c.simpler:
                 out.append(f"    - *In simpler words (added by AI):* {esc(c.simpler)}")
         return "\n".join(out)
@@ -201,6 +210,8 @@ class Renderer:
         return "\n".join(f"- {esc(c.question)} :: {esc(c.answer)}" for c in self.note.flashcards)
 
     def _timestamps(self) -> str:
+        if len(self.note.topics) < 2:
+            return ""
         return "\n".join(f"- {self.time(t.start)} {esc(t.title)}" for t in self.note.topics)
 
     def shot(self, frame: Frame) -> str:

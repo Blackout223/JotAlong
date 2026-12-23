@@ -48,7 +48,7 @@ screen:
 
 ![An Nmap scan and firewall commands with their output](images/lesson-commands.png)
 
-When the instructor explains a command, that sentence stands below it.
+When the instructor explains a command, that sentence stands above it.
 
 A file in an editor keeps its name and indentation. This is an access policy from the cloud security course:
 

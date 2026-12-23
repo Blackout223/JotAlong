@@ -89,3 +89,7 @@ head tail vim vi nano less useradd usermod passwd iptables ufw psql mysql mongo 
 rsync tmux screen conda poetry pytest ollama hydra john hashcat gobuster msfconsole docker-compose podman
 crictl etcdctl helmfile Get-ChildItem Get-Service Get-Process Set-Location New-Item Install-Module""".split()
 )
+
+# Written in capitals wherever they stand. Leaves out those that are also words, such as "os" and "id".
+ACRONYMS = """API APIs CPU GPU SDK CLI URL URLs CIDR ARN WAF SIEM EC2 VPN CI CD CSV PDF UI RAM SSD USB LAN MFA
+2FA SSO XSS CSRF RSA AES GDPR NLP ML AI LLM LLMs RGB CRUD ORM IDE"""

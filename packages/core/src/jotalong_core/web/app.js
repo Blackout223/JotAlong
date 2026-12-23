@@ -545,7 +545,7 @@ async function settingsPage() {
     field("Most screenshots in one note", text("max_screenshots", { type: "number", min: 0, max: 50 })),
     field("Reading text on screen", choose("ocr", plugins(status.ocr))),
     field("Speech to text for videos without captions", choose("speech", plugins(status.transcribers)),
-      status.speech_ready ? "Sound is turned into text on this computer and then deleted." : "Not installed. Captions work without it."),
+      status.speech_ready ? "Sound is turned into text on this computer and then deleted." : "Not installed. To add it, start JotAlong again and answer y when it asks about videos without captions."),
     field("Whisper model", choose("whisper_model", ["tiny", "base", "small", "medium", "large-v3-turbo"].map((m) => [m, m])),
       "Larger models make fewer mistakes and need more memory and time."),
     field("Language of your courses", text("language", { maxLength: 10 }), "A code such as en, es or de.")),

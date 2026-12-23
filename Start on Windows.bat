@@ -34,6 +34,20 @@ echo   2  With AI: explains in new words, needs Ollama and a model of about 3 GB
 set /p "choice=Type 1 or 2, or press Enter for %last%: "
 if not "%choice%"=="1" if not "%choice%"=="2" set "choice=%last%"
 >.last-choice echo %choice%
+
+set "listen=n"
+if exist .last-listen set /p listen=<.last-listen
+if /i not "%listen%"=="y" set "listen=n"
+set "last=%listen%"
+echo.
+echo Captions give the best notes. Should JotAlong also be able to listen to videos that have none?
+echo It turns the sound into text on this computer. The first time, it downloads about 250 MB more.
+set /p "listen=Type y or n, or press Enter for %last%: "
+if /i not "%listen%"=="y" if /i not "%listen%"=="n" set "listen=%last%"
+>.last-listen echo %listen%
+set "extras=--extra ocr"
+if /i "%listen%"=="y" set "extras=--extra ocr --extra whisper"
+
 if "%choice%"=="2" goto ai
 set "edition=jotalong-basic"
 set "program=jotalong"
@@ -71,7 +85,7 @@ echo.
 echo Starting. The first time takes a few minutes, because it downloads what it needs.
 echo Leave this window open while you watch. Closing it stops JotAlong.
 echo.
-uv run --package %edition% --extra ocr %program% %*
+uv run --package %edition% %extras% %program% %*
 if errorlevel 1 (
     echo JotAlong stopped with an error. The lines above say why.
     goto failed

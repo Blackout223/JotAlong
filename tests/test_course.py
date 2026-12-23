@@ -159,7 +159,7 @@ def test_guide_joins_the_course(two):
     app, first, second = two
     text = guide(app)
     assert "2 lessons with notes" in text and "Nothing in it was written by AI" in text
-    pod = next(x for x in text.splitlines() if x.startswith("- **Pod**"))
+    pod = next(x for x in text.splitlines() if x.startswith("- A **Pod**"))
     assert f"([1. Pods](lesson:{first}) at [00:06](https://learn.test/1?t=6))" in pod
     assert "- Builds on **Pod**" in text
     assert text.count("kubectl apply -f web.yaml") == 1

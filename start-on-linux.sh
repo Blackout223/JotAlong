@@ -39,14 +39,27 @@ read -r choice
 case "$choice" in 1 | 2) ;; *) choice=$last ;; esac
 echo "$choice" >.last-choice
 
-# The screen reader has no version for an Intel Mac or for macOS 14 and older.
-ocr="--extra ocr"
+# The screen reader and speech recognition have no version for an Intel Mac or for macOS 14 and older.
+extras="--extra ocr"
 if [ "$(uname -s)" = Darwin ]; then
     if [ "$(uname -m)" = x86_64 ] || [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 15 ]; then
-        ocr=""
+        extras=""
         command -v tesseract >/dev/null 2>&1 ||
             echo "To read text from the screen on this Mac, install Homebrew and run: brew install tesseract"
     fi
+fi
+
+if [ -n "$extras" ]; then
+    last=$(cat .last-listen 2>/dev/null)
+    [ "$last" = y ] || last=n
+    echo
+    echo "Captions give the best notes. Should JotAlong also be able to listen to videos that have none?"
+    echo "It turns the sound into text on this computer. The first time, it downloads about 250 MB more."
+    printf 'Type y or n, or press Enter for %s: ' "$last"
+    read -r listen
+    case "$listen" in [Yy]*) listen=y ;; [Nn]*) listen=n ;; *) listen=$last ;; esac
+    echo "$listen" >.last-listen
+    [ "$listen" = n ] || extras="$extras --extra whisper"
 fi
 
 edition=jotalong-basic
@@ -73,6 +86,6 @@ echo "Starting. The first time takes a few minutes, because it downloads what it
 echo "Leave this window open while you watch. Closing it stops JotAlong."
 echo
 # shellcheck disable=SC2086
-uv run --package "$edition" $ocr "$program" "$@"
+uv run --package "$edition" $extras "$program" "$@"
 code=$?
 [ "$code" -eq 0 ] || [ "$code" -eq 130 ] || finish "JotAlong stopped with an error. The lines above say why." "$code"

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from jotalong_core.course import term_links
 from jotalong_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
-from jotalong_core.timeline import Sentence, to_sentences
+from jotalong_core.timeline import Sentence, is_punctuated, to_sentences
 
 from .extract import (
     INTRO,
@@ -21,6 +22,7 @@ from .extract import (
     is_vague,
 )
 from .extract import _deictic as points_at_screen
+from .spoken import is_lower_case, name_things, reads_well, without_right
 from .text import central, clean_sentence, content_stems, find_tools, key_phrases
 from .topics import name_topic, split_topics
 from .visual import look_at
@@ -37,9 +39,15 @@ class RulesEngine:
 
     def __init__(self, settings: dict[str, Any]) -> None:
         self.settings = settings
+        self.stands: Callable[[str], bool] = lambda text: True
 
     def generate(self, data: LessonData, progress: Any = None) -> Note:
         sentences = to_sentences(data.cues)
+        rough = not is_punctuated(data.cues)
+        if rough:
+            sentences = without_right(sentences)
+        if is_lower_case(data.cues):
+            sentences = name_things(sentences)
         everything = " ".join(s.text for s in sentences) + "\n" + "\n".join(f.text for f in data.frames)
         keywords = key_phrases(sentences)
         ranks = central(sentences)
@@ -50,7 +58,9 @@ class RulesEngine:
         note.commands = find_commands(sentences, data.frames)
         note.snippets = find_snippets(data.frames)
         note.visuals = [look_at(f) for f in data.frames]
-        note.examples = distinct(find_examples(sentences))
+        self.stands = reads_well if rough else lambda text: True
+        note.concepts = [c for c in note.concepts if self.stands(c.definition.text)]
+        note.examples = [i for i in distinct(find_examples(sentences)) if self.stands(i.text)]
         used = {i.text for i in note.examples} | {c.definition.text for c in note.concepts}
         note.takeaways = self._takeaways(sentences, ranks, used)
         used |= {i.text for i in note.takeaways}
@@ -69,12 +79,15 @@ class RulesEngine:
 
     def _overview(self, sentences: list[Sentence], note: Note) -> list[Item]:
         early = [s for i, s in enumerate(sentences) if i < 5 or i < len(sentences) * 0.2]
+        early = [s for s in early if self.stands(clean_sentence(s.text))]
         picked = [s for s in early if INTRO.search(s.text) and len(s.text.split()) >= 7][:2]
         picked += [s for s in early if _PURPOSE.search(s.text) and s not in picked][:1]
         items = [Item(clean_sentence(s.text), s.start) for s in picked]
         covered = [t.title for t in note.topics]
         if len(covered) > 1:
-            items.append(Item(f"Topics, in order: {'; '.join(covered)}."))
+            items.append(
+                Item(f"Topics, in order: {'; '.join(covered[:10])}{' and more' if len(covered) > 10 else ''}.")
+            )
         elif note.keywords:
             items.append(Item(f"Main terms: {', '.join(note.keywords[:6])}."))
         return items
@@ -86,7 +99,7 @@ class RulesEngine:
             strength = advice_score(text)
             if not strength or not 6 <= len(text.split()) <= 45 or text in used or text.endswith("?"):
                 continue
-            if is_chatter(text) or points_at_screen(text) or is_vague(text):
+            if is_chatter(text) or points_at_screen(text) or is_vague(text) or not self.stands(text):
                 continue
             scored.append((strength + ranks[i], Item(text, sentence.start)))
         minutes = (sentences[-1].end - sentences[0].start) / 60 if sentences else 0
@@ -125,7 +138,7 @@ class RulesEngine:
             size = len(text.split())
             if not 7 <= size <= 45 or text in used or text.endswith("?") or is_chatter(text):
                 continue
-            if len(set(content_stems(text))) < 3 or INTRO.search(text):
+            if not self.stands(text) or len(set(content_stems(text))) < 3 or INTRO.search(text):
                 continue
             score = rank + 0.15 * min(advice_score(text), 2) + 0.1 * bool(find_tools(text))
             # Leaning on an earlier sentence or on the picture makes a line hard to follow on its own.
@@ -133,7 +146,7 @@ class RulesEngine:
             score -= 0.4 * points_at_screen(text) + 0.4 * is_vague(text)
             scored.append((score, Item(text, sentence.start)))
         minutes = (part[-1].end - part[0].start) / 60
-        limit = min(7, max(2, round(minutes * 1.8)))
+        limit = min(6, max(2, round(minutes * 1.5)))
         best = distinct([i for _, i in sorted(scored, key=lambda x: -x[0])], 0.6)[:limit]
         return sorted(best, key=lambda i: i.t or 0)
 

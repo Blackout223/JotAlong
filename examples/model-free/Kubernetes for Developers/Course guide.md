@@ -24,20 +24,20 @@ tags:
 
 ## Key concepts
 
-- **ClusterIP**: ClusterIP is the default type, and it is only reachable from inside the cluster. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:57](https://course.example/kubernetes-for-developers-2?t=177))
-- **Container**: A container is a package that holds an application together with everything it needs to run. ([1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md) at [00:05](https://course.example/kubernetes-for-developers-1?t=5))
-- **Deployment**: A Deployment is a controller that keeps the number of Pods you asked for running at all times. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [01:11](https://course.example/kubernetes-for-developers-2?t=71))
+- **ClusterIP** is the default type, and it is only reachable from inside the cluster. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:57](https://course.example/kubernetes-for-developers-2?t=177))
+- A **container** is a package that holds an application together with everything it needs to run. ([1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md) at [00:05](https://course.example/kubernetes-for-developers-1?t=5))
+- A **Deployment** is a controller that keeps the number of Pods you asked for running at all times. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [01:11](https://course.example/kubernetes-for-developers-2?t=71))
     - Also explained in [3. Ingress](Lesson%2003%20-%20Ingress.md) at [00:38](https://course.example/kubernetes-for-developers-3?t=38)
     - Builds on **Pod**
-- **Ingress**: An Ingress is a set of rules that sends web traffic to the right Service. ([3. Ingress](Lesson%2003%20-%20Ingress.md) at [00:06](https://course.example/kubernetes-for-developers-3?t=6))
+- An **Ingress** is a set of rules that sends web traffic to the right Service. ([3. Ingress](Lesson%2003%20-%20Ingress.md) at [00:06](https://course.example/kubernetes-for-developers-3?t=6))
     - Builds on **Service**
-- **LoadBalancer**: LoadBalancer asks your cloud provider for a real load balancer with a public address. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [03:09](https://course.example/kubernetes-for-developers-2?t=189))
-- **Pod**: A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md) at [00:11](https://course.example/kubernetes-for-developers-1?t=11))
+- **LoadBalancer** asks your cloud provider for a real load balancer with a public address. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [03:09](https://course.example/kubernetes-for-developers-2?t=189))
+- A **Pod** is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md) at [00:11](https://course.example/kubernetes-for-developers-1?t=11))
     - Also explained in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [00:26](https://course.example/kubernetes-for-developers-2?t=26)
     - Builds on **Container**
-- **Rolling update**: A rolling update means that old Pods are replaced a few at a time, so users never see an outage. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [01:29](https://course.example/kubernetes-for-developers-2?t=89))
+- A **rolling update** means that old Pods are replaced a few at a time, so users never see an outage. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [01:29](https://course.example/kubernetes-for-developers-2?t=89))
     - Builds on **Pod**
-- **Service**: A Service is a stable network address in front of a group of Pods. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:33](https://course.example/kubernetes-for-developers-2?t=153))
+- A **Service** is a stable network address in front of a group of Pods. ([2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:33](https://course.example/kubernetes-for-developers-2?t=153))
     - Also explained in [3. Ingress](Lesson%2003%20-%20Ingress.md) at [00:20](https://course.example/kubernetes-for-developers-3?t=20)
     - Builds on **Pod**
 
@@ -45,13 +45,15 @@ tags:
 
 ### kubectl
 
+> To see which Pods are running, we use kubectl get pods. *(said at 00:30)*
+
 Shown in [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md) at [00:31](https://course.example/kubernetes-for-developers-1?t=31)
 
 ```bash
 kubectl get pods
 ```
 
-*Said at 00:30:* To see which Pods are running, we use kubectl get pods.
+> I will jump into the terminal and run kubectl apply to create it. *(said at 02:05)*
 
 Shown in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:06](https://course.example/kubernetes-for-developers-2?t=126)
 
@@ -59,15 +61,13 @@ Shown in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Ser
 kubectl apply -f deployment.yaml
 ```
 
-*Said at 02:05:* I will jump into the terminal and run kubectl apply to create it.
+> kubectl get pods shows us the three Pods that are starting up. *(said at 02:11)*
 
 Shown in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:06](https://course.example/kubernetes-for-developers-2?t=126)
 
 ```bash
 kubectl get pods -l app=web
 ```
-
-*Said at 02:11:* kubectl get pods shows us the three Pods that are starting up.
 
 Shown in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:18](https://course.example/kubernetes-for-developers-2?t=138)
 

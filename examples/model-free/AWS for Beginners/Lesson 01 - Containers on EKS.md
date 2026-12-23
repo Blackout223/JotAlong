@@ -27,11 +27,15 @@ In this lesson we're going to learn how to run containers on AWS with EKS. ([00:
 
 Main terms: EKS, cluster, script.
 
+## Important takeaways
+
+- Always delete a test cluster when you are done, because you pay for every hour that it runs. ([00:29](https://course.example/aws-for-beginners-1?t=29))
+
 ## Key concepts
 
-- **EKS**: EKS is a managed service that runs the Kubernetes control plane for you. ([00:06](https://course.example/aws-for-beginners-1?t=6))
-- **Pod**: A Pod is the smallest unit that you can schedule on an EKS cluster. ([00:11](https://course.example/aws-for-beginners-1?t=11))
-- **Script**: The script connects kubectl to the cluster, applies the manifest and waits for the rollout. ([00:23](https://course.example/aws-for-beginners-1?t=23))
+- **EKS** is a managed service that runs the Kubernetes control plane for you. ([00:06](https://course.example/aws-for-beginners-1?t=6))
+- A **Pod** is the smallest unit that you can schedule on an EKS cluster. ([00:11](https://course.example/aws-for-beginners-1?t=11))
+- The **script** connects kubectl to the cluster, applies the manifest and waits for the rollout. ([00:23](https://course.example/aws-for-beginners-1?t=23))
 
 ## Lesson notes
 
@@ -55,21 +59,21 @@ Read from the screen at [00:18](https://course.example/aws-for-beginners-1?t=18)
 aws eks update-kubeconfig --name shop
 ```
 
+> The script connects kubectl to the cluster, applies the manifest and waits for the rollout. *(said at 00:23)*
+
 Read from the screen at [00:18](https://course.example/aws-for-beginners-1?t=18):
 
 ```bash
 kubectl apply -f deployment.yaml
 ```
 
-*Said at 00:23:* The script connects kubectl to the cluster, applies the manifest and waits for the rollout.
+> The script connects kubectl to the cluster, applies the manifest and waits for the rollout. *(said at 00:23)*
 
 Read from the screen at [00:18](https://course.example/aws-for-beginners-1?t=18):
 
 ```bash
 kubectl rollout status deployment/web
 ```
-
-*Said at 00:23:* The script connects kubectl to the cluster, applies the manifest and waits for the rollout.
 
 ### Code and configuration
 
@@ -86,10 +90,6 @@ kubectl rollout status deployment/web
 ## How the ideas connect
 
 - **Pod** is also explained in [Kubernetes for Developers: Containers and Pods](../Kubernetes%20for%20Developers/Lesson%2001%20-%20Containers%20and%20Pods.md)
-
-## Important takeaways
-
-- Always delete a test cluster when you are done, because you pay for every hour that it runs. ([00:29](https://course.example/aws-for-beginners-1?t=29))
 
 ## Revision questions
 
@@ -112,16 +112,6 @@ kubectl rollout status deployment/web
 > **Fill in the gap: Always delete a test _____ when you are done, because you pay for every hour that it runs.**
 >
 > cluster ([00:29](https://course.example/aws-for-beginners-1?t=29))
-
-## Flashcards
-
-- What is EKS? :: EKS is a managed service that runs the Kubernetes control plane for you.
-- What is a Pod? :: A Pod is the smallest unit that you can schedule on an EKS cluster.
-- What is the script? :: The script connects kubectl to the cluster, applies the manifest and waits for the rollout.
-
-## Video timestamps
-
-- [00:00](https://course.example/aws-for-beginners-1?t=0) Containers on AWS
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

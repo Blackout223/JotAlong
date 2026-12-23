@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .course import Guide, GuideCode, Place
 from .models import Item, Lesson, Relation
-from .render import about_visual, code_block, esc, relation_line, stamp_link
+from .render import about_visual, code_block, define, esc, relation_line, stamp_link
 
 
 class GuideRenderer:
@@ -93,7 +93,7 @@ class GuideRenderer:
         out = []
         for c in self.guide.concepts:
             label = " *(added by AI)*" if c.definition.origin == "extra" else ""
-            out.append(f"- **{esc(c.term)}**: {esc(c.definition.text)}{label} ({self.place(c.place)})")
+            out.append(f"- {define(c.term, c.definition.text)}{label} ({self.place(c.place)})")
             if c.simpler:
                 out.append(f"    - *In simpler words (added by AI):* {esc(c.simpler)}")
             if c.also:

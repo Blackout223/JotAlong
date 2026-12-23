@@ -90,7 +90,7 @@ def test_a_lesson_from_start_to_finish(client):
     client.post(f"/api/capture/{lesson}/finish")
     assert until(client, lesson, "done", "failed") == "done"
     note = client.get(f"/api/lessons/{lesson}").json()["note"]["markdown"]
-    assert "**Pod**: A Pod is the smallest unit" in note
+    assert "A **Pod** is the smallest unit" in note
     assert "**Marked important:** A Pod is the smallest unit you can deploy in Kubernetes. You should never" in note
     assert "**Your note:** Ask Sam \\<b>why\\</b>" in note
     assert "you watched 50%" in note

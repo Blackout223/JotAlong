@@ -43,10 +43,11 @@ Open the `jotalong` folder and start the file for your computer:
 
 The warnings appear because the files are not signed, which costs money. They are plain text, so you can read what they do.
 
-The window asks up to two questions:
+The window asks up to three questions:
 
 1. **Install uv?** Press Enter. `uv` is a free tool that downloads everything else.
 2. **Without AI or with AI?** Type `1` or `2`. Next time, Enter repeats your choice.
+3. **Listen to videos without captions?** Type `y` if you want that. It downloads about 250 MB more.
 
 **For AI,** first install [Ollama](https://ollama.com/download) and open it. The window then offers to download a model, which needs more
 than 8 GB of memory. [Hardware](docs/hardware.md) lists smaller ones. When the dashboard opens, go to **Settings** and press
@@ -94,20 +95,15 @@ Your lessons and settings carry over, and your notes stay in the folder they are
 
 ## Videos without captions
 
-This needs a [command](#start-it-with-a-command-instead) instead of the start file. **Without AI:**
+**Turn captions on when a video has them.** They give the best notes. Without them, JotAlong can listen instead:
 
-```bash
-uv run --package jotalong-basic --extra ocr --extra whisper jotalong
-```
+1. Start JotAlong and type `y` when it asks about videos without captions.
+2. Play the video, click the JotAlong button and choose **Listen to this tab**. The browser asks for that click in every tab.
 
-**With AI:**
+The sound is turned into text on your computer and then deleted. This does not work on a Mac with an Intel processor, or with a macOS older
+than 15. If you [start with a command](#start-it-with-a-command-instead), add `--extra whisper` after `--extra ocr`.
 
-```bash
-uv run --package jotalong-ai --extra ocr --extra whisper jotalong-ai
-```
-
-Play the video, click the JotAlong button and choose **Listen to this tab**. The first use downloads a speech model of about
-150 MB. This does not work on a Mac with an Intel processor.
+If a video has no captions and you do not listen, the note holds only what was on screen.
 
 ## Switch between without AI and with AI
 

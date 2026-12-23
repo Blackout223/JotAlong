@@ -33,6 +33,13 @@ def start(folder: Path, typed: str, file: str = "start-on-linux.sh") -> str:
     return done.stdout
 
 
+def test_listening_is_off_until_chosen_and_then_remembered(folder):
+    assert "whisper" not in start(folder, "1\n\n")
+    assert "--extra ocr --extra whisper jotalong doctor" in start(folder, "1\ny\n")
+    assert "--extra whisper" in start(folder, "\n\n")
+    assert "whisper" not in start(folder, "1\nn\n")
+
+
 def test_the_choice_is_remembered(folder):
     stand_in(folder, "ollama", "printf 'NAME ID\\nqwen3.5:4b abc\\n'")
     assert "RAN run --package jotalong-basic" in start(folder, "\n")
@@ -43,12 +50,12 @@ def test_the_choice_is_remembered(folder):
 
 @pytest.mark.skipif(bool(shutil.which("ollama", path="/usr/bin:/bin")), reason="Ollama is installed here")
 def test_ai_without_ollama_says_what_to_install(folder):
-    out = start(folder, "2\n\n")
+    out = start(folder, "2\n\n\n")
     assert "ollama.com/download" in out
     assert "RAN" not in out
 
 
 def test_a_model_is_downloaded_only_after_yes(folder):
     stand_in(folder, "ollama", 'echo "NAME ID"; [ "$1" = pull ] && echo "PULLED $2"; exit 0')
-    assert "PULLED" not in start(folder, "2\nn\n\n")
-    assert "PULLED qwen3.5:4b" in start(folder, "2\ny\n")
+    assert "PULLED" not in start(folder, "2\n\nn\n\n")
+    assert "PULLED qwen3.5:4b" in start(folder, "2\n\ny\n")

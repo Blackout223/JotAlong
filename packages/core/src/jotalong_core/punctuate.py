@@ -54,6 +54,17 @@ def _gap(words: list[str], i: int) -> float:
     return score + _PAIRS.get((after, then), 0.0)
 
 
+def gap_scores(words: list[str]) -> list[float]:
+    """For each gap between two words, how likely a sentence ends there. Above zero is likely."""
+    plain = [w.lower().strip("\"'.,") for w in words]
+    return [_gap(plain, i) for i in range(len(plain) - 1)]
+
+
+def never_ends(word: str) -> bool:
+    """Does this word always lead on to another one?"""
+    return word.lower().strip("\"'.,") in _CLINGS
+
+
 def _length(n: int) -> float:
     if n < 4:
         return -2.5

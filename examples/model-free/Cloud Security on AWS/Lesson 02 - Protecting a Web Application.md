@@ -29,10 +29,14 @@ In this lesson we're going to learn how to protect a web application in the clou
 
 Main terms: web application, open, server, WAF, database, requests.
 
+## Important takeaways
+
+- You should never open a database to the whole internet, because attackers scan for it all day. ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
+
 ## Key concepts
 
-- **WAF**: A WAF is a web application firewall that blocks harmful requests before they reach your servers. ([00:06](https://course.example/cloud-security-on-aws-2?t=6))
-- **Security group**: A security group is a virtual firewall that controls the traffic to and from a server. ([00:13](https://course.example/cloud-security-on-aws-2?t=13))
+- A **WAF** is a web application firewall that blocks harmful requests before they reach your servers. ([00:06](https://course.example/cloud-security-on-aws-2?t=6))
+- A **security group** is a virtual firewall that controls the traffic to and from a server. ([00:13](https://course.example/cloud-security-on-aws-2?t=13))
 
 ## Lesson notes
 
@@ -55,21 +59,17 @@ Main terms: web application, open, server, WAF, database, requests.
 
 ### Commands
 
+> To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. *(said at 00:35)*
+
 Read from the screen at [00:36](https://course.example/cloud-security-on-aws-2?t=36):
 
 ```bash
 aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0
 ```
 
-*Said at 00:35:* To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter.
-
 ## Practical examples
 
 - For example, a rule for port 22 that is open to everyone lets anybody try to log in with SSH. ([00:42](https://course.example/cloud-security-on-aws-2?t=42))
-
-## Important takeaways
-
-- You should never open a database to the whole internet, because attackers scan for it all day. ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
 
 ## Revision questions
 
@@ -88,15 +88,6 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 > **Fill in the gap: You should never open a _____ to the whole internet, because attackers scan for it all day.**
 >
 > database ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
-
-## Flashcards
-
-- What is a WAF? :: A WAF is a web application firewall that blocks harmful requests before they reach your servers.
-- What is a security group? :: A security group is a virtual firewall that controls the traffic to and from a server.
-
-## Video timestamps
-
-- [00:00](https://course.example/cloud-security-on-aws-2?t=0) WAF and Security group
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

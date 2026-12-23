@@ -45,7 +45,8 @@ removed from 60 videos that were not used to choose the rules, and compared with
 | Now | 58% | 50% | 0.53 |
 
 About half the ends are still missed. Most of those leave two sentences joined, which reads worse but loses nothing. The words were not
-changed. Real automatic captions also mishear words, which this does not measure.
+changed. A line that still looks badly cut, or holds two sentences run together, is left out of the notes. The transcript keeps it.
+Real automatic captions also mishear words, which this does not measure.
 
 ## What is not covered
 

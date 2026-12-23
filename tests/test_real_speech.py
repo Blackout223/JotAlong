@@ -5,8 +5,10 @@ The sentences are made up, in the manner of recorded tutorials.
 
 from jotalong_basic.engine import RulesEngine, ask
 from jotalong_basic.extract import find_commands, find_concepts, is_vague
+from jotalong_basic.spoken import reads_well, with_capitals
+from jotalong_basic.text import clean_sentence
 from jotalong_core.models import Cue, Frame, Lesson, LessonData, OcrLine
-from jotalong_core.render import code_block
+from jotalong_core.render import code_block, define
 from jotalong_core.timeline import Sentence, to_sentences
 
 
@@ -91,7 +93,7 @@ def test_a_command_comes_with_what_the_instructor_said_about_it():
     command = find_commands(said, [shell(8, "$ nmap --service 10.0.0.5")])[0]
     assert command.said == said[1].text
     assert command.said_at == said[1].start
-    assert f"*Said at 00:06:* {said[1].text}" in code_block(command, "From the screen")
+    assert f"> {said[1].text} *(said at 00:06)*" in code_block(command, "From the screen")
     unrelated = find_commands(said, [shell(8, "$ docker images")])[0]
     assert unrelated.said == ""
 
@@ -106,3 +108,39 @@ def test_questions_about_commands_have_an_answer():
     questions = RulesEngine({}).generate(data).questions
     assert next(q for q in questions if "nmap --service" in q.question).answer == said[0].text
     assert all(q.answer for q in questions)
+
+
+def test_lines_that_were_cut_badly_are_left_out():
+    for text in (
+        "Meant that the server did not need a key.",
+        "We can stop the attack with a firewall however.",
+        "You see the port here you have two choices for the rule.",
+        "The scan counts one two three four five six ports.",
+        "It is like a door like a very small door.",
+    ):
+        assert not reads_well(text), text
+    for text in (
+        "A firewall blocks traffic that no rule allows.",
+        "Never share a private key, because anyone who has it can sign in as you.",
+        "The first scan is slow and the second one uses the saved results.",
+    ):
+        assert reads_well(text), text
+
+
+def test_names_get_their_capitals_but_commands_do_not():
+    assert with_capitals("the api runs on kubernetes with python") == "the API runs on Kubernetes with Python"
+    assert with_capitals("then docker run starts it") == "then docker run starts it"
+    assert with_capitals("we pip install flask and open server.python") == "we pip install flask and open server.python"
+    assert with_capitals("keep the key in a vault") == "keep the key in a vault"
+
+
+def test_spoken_filler_is_removed_and_the_rest_stays():
+    assert clean_sentence("So we can go ahead and close the port, okay.") == "We can close the port."
+    assert clean_sentence("We have we have two rules.") == "We have two rules."
+    assert clean_sentence("The port is on the right.") == "The port is on the right."
+    assert clean_sentence("Run it 10 20 10 20 times.") == "Run it 10 20 10 20 times."
+
+
+def test_a_definition_shows_its_term_once():
+    assert define("Firewall", "A firewall is a filter for traffic.") == "A **firewall** is a filter for traffic."
+    assert define("TLS", "It protects data on its way.") == "**TLS**: It protects data on its way."

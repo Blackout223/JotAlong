@@ -48,9 +48,18 @@ _FILLER = re.compile(
 )
 
 
+# "..., okay." and "..., right?" at the end only ask for agreement. "On the right" does not.
+_TAIL = re.compile(
+    r"(?:,| (?=okay|ok|yeah|cool|alright))\s*(?:okay|ok|yeah|cool|alright|all right|right|you know)(?=[.?!]?$)", re.I
+)
+_DETOUR = re.compile(r"\b(?:just )?go(?:ing)? ahead and (?:just |actually )?|\bactually (?=\w)", re.I)
+_RESTART = re.compile(r"\b([a-z']+ [a-z']+)(?: \1\b)+", re.I)  # "we have we have"
+
+
 def clean_sentence(text: str) -> str:
     """Remove spoken filler. Never changes any other word."""
-    text = _LEAD.sub("", _FILLER.sub("", text)).strip(" ,")
+    text = _LEAD.sub("", _TAIL.sub("", _FILLER.sub("", text))).strip(" ,")
+    text = _RESTART.sub(r"\1", _DETOUR.sub("", text))
     text = re.sub(r"\b(\w+)( \1\b)+", lambda m: m.group(0) if m.group(1).isdigit() else m.group(1), text)
     text = re.sub(r"\s+([,.?!])", r"\1", re.sub(r"\s+", " ", text))
     first = text.split(" ", 1)[0]

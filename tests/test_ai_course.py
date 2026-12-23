@@ -56,7 +56,7 @@ def test_a_model_adds_themes_and_its_inventions_are_labelled(course):
     assert "### Keeping Pods alive" in text and "Covered in [1. Pods](lesson:1), [2. Deployments](lesson:2)." in text
     assert "Nowhere" not in text and "Penguins" not in text
     assert "Why not create Pods yourself?" in text and "**Deployment** keeps the wanted number of **Pod**" in text
-    assert "- **Pod**: A Pod is the smallest unit" in text, "the rules' part is still there"
+    assert "- A **Pod** is the smallest unit" in text, "the rules' part is still there"
     assert len(FakeProvider.prompts) == 1
 
 
@@ -83,7 +83,7 @@ def test_the_model_free_edition_shows_no_ai_text(course):
 def test_a_guide_without_a_working_model(course, problem):
     FakeProvider.answers = [problem]
     text = write(course)
-    assert "The AI model was not used" in text and "- **Pod**" in text and "Themes" not in text
+    assert "The AI model was not used" in text and "- A **Pod**" in text and "Themes" not in text
 
 
 PICTURE = {

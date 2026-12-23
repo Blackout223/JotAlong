@@ -26,10 +26,14 @@ In this lesson we're going to learn what containers and Pods are. ([00:00](https
 
 Main terms: Pods, containers.
 
+## Important takeaways
+
+- You should never create Pods directly in production, because nothing restarts them. ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
+
 ## Key concepts
 
-- **Container**: A container is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
-- **Pod**: A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
+- A **container** is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
+- A **Pod** is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
 
 ## Lesson notes
 
@@ -50,6 +54,8 @@ Main terms: Pods, containers.
 
 ### Commands
 
+> To see which Pods are running, we use kubectl get pods. *(said at 00:30)*
+
 Read from the screen at [00:31](https://course.example/kubernetes-for-developers-1?t=31):
 
 ```bash
@@ -63,15 +69,9 @@ NAME    READY   STATUS    AGE
 web-1   1/1     Running   8s
 ```
 
-*Said at 00:30:* To see which Pods are running, we use kubectl get pods.
-
 ## How the ideas connect
 
 - **Pod** is also explained in [AWS for Beginners: Containers on EKS](../AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md)
-
-## Important takeaways
-
-- You should never create Pods directly in production, because nothing restarts them. ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
 
 ## Revision questions
 
@@ -90,15 +90,6 @@ web-1   1/1     Running   8s
 > **Fill in the gap: You should never create _____ directly in production, because nothing restarts them.**
 >
 > Pods ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
-
-## Flashcards
-
-- What is a container? :: A container is a package that holds an application together with everything it needs to run.
-- What is a Pod? :: A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers.
-
-## Video timestamps
-
-- [00:00](https://course.example/kubernetes-for-developers-1?t=0) What is a Pod?
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

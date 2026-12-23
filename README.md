@@ -50,6 +50,12 @@ JotAlong comes in two versions. Both take notes by themselves, and all four feat
 
 The [setup guide](RUNNING.md) explains each step, and what to do if your computer warns about the start file.
 
+## Does the video need captions?
+
+Captions give the best notes, so turn them on when a video has them. When it has none, JotAlong can listen to the video and turn the
+sound into text on your computer. Type `y` when the start window asks about this, then
+[follow these two steps](RUNNING.md#videos-without-captions).
+
 ## Privacy
 
 - No account, no telemetry, and no server of ours.

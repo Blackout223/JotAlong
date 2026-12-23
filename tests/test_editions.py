@@ -13,7 +13,7 @@ def imports(folder: Path) -> dict[str, set[str]]:
     found = {}
     for path in folder.rglob("*.py"):
         names = set()
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text("utf-8"))):
             if isinstance(node, ast.Import):
                 names |= {a.name for a in node.names}
             elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
@@ -38,8 +38,8 @@ def test_only_one_file_opens_connections():
 
 
 def test_model_free_edition_depends_on_nothing_of_the_other():
-    basic = tomllib.loads((ROOT / "basic/pyproject.toml").read_text())["project"]
-    core = tomllib.loads((ROOT / "core/pyproject.toml").read_text())["project"]
+    basic = tomllib.loads((ROOT / "basic/pyproject.toml").read_text("utf-8"))["project"]
+    core = tomllib.loads((ROOT / "core/pyproject.toml").read_text("utf-8"))["project"]
     assert basic["dependencies"] == ["autonotes-core"]
     assert "engines" not in str(core["entry-points"]) and "providers" not in str(core["entry-points"])
 

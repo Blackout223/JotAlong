@@ -15,10 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv sync --all-packages
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pytest -m "not browser and not ollama"
+      - run: uv sync --all-packages --extra ocr --extra whisper
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync pytest -m "not browser and not ollama"
       - run: node --test "tests/extension/*.test.mjs"
   browser:
     runs-on: ubuntu-latest

@@ -12,8 +12,21 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).parent))
 from lesson_script import SCRIPT, SLIDES  # noqa: E402
 
-FONTS = Path("/usr/share/fonts/truetype/dejavu")
+FONTS = {  # Linux, Windows, Mac
+    "mono": ("DejaVuSansMono.ttf", "consola.ttf", "Menlo.ttc"),
+    "sans": ("DejaVuSans.ttf", "arial.ttf", "Arial.ttf"),
+    "bold": ("DejaVuSans-Bold.ttf", "arialbd.ttf", "Arial Bold.ttf"),
+}
 SIZE = (1280, 720)
+
+
+def font(style: str, size: int) -> ImageFont.FreeTypeFont:
+    for name in FONTS[style]:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    raise OSError(f"None of these fonts is installed: {FONTS[style]}")
 
 
 def draw(key: str, path: Path) -> None:
@@ -22,15 +35,15 @@ def draw(key: str, path: Path) -> None:
     image = Image.new("RGB", SIZE, "#1e1e2e" if dark else "white")
     pen = ImageDraw.Draw(image)
     if dark:
-        mono = ImageFont.truetype(str(FONTS / "DejaVuSansMono.ttf"), 24)
+        mono = font("mono", 24)
         if title:
             pen.text((40, 16), title, font=mono, fill="#9399b2")
         for i, line in enumerate(lines):
             pen.text((40, 64 + i * 36), line, font=mono, fill="#cdd6f4")
     else:
-        pen.text((80, 60), title, font=ImageFont.truetype(str(FONTS / "DejaVuSans-Bold.ttf"), 60), fill="#1a365d")
+        pen.text((80, 60), title, font=font("bold", 60), fill="#1a365d")
         for i, line in enumerate(lines):
-            pen.text((110, 220 + i * 80), line, font=ImageFont.truetype(str(FONTS / "DejaVuSans.ttf"), 34), fill="#222")
+            pen.text((110, 220 + i * 80), line, font=font("sans", 34), fill="#222")
     image.save(path)
 
 
@@ -58,7 +71,7 @@ def build(folder: Path) -> tuple[Path, Path]:
         shots[-1][1] += length
         sound += frames
         t += length
-    vtt.write_text("\n".join(cues))
+    vtt.write_text("\n".join(cues), "utf-8")
     with wave.open(str(folder / "all.wav"), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)

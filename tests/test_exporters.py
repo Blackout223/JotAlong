@@ -64,7 +64,7 @@ def test_markdown_folder_structure(ready):
         "Lesson 01 - Introduction.md",
         "Lesson 02 - IAM users roles.md",
     ]
-    text = Path(result.target).read_text()
+    text = Path(result.target).read_text("utf-8")
     image = re.search(r"!\[Screenshot at 00:12\]\((Attachments/[\w.-]+)\)", text)
     assert (course / image[1]).is_file()
     assert 'title: "IAM: users/roles?"' in text and "  - iam-role" in text
@@ -84,11 +84,13 @@ def test_exporting_again_never_makes_a_second_note(ready):
 def test_own_notes_and_properties_survive_a_rewrite(ready):
     app, lesson = ready
     path = Path(app.pipeline.export(lesson).target)
-    text = path.read_text().replace("platform: generic", "platform: generic\nstatus: reviewed\naliases:\n  - Access")
-    path.write_text(text + "Ask about SCPs.\n")
+    text = path.read_text("utf-8").replace(
+        "platform: generic", "platform: generic\nstatus: reviewed\naliases:\n  - Access"
+    )
+    path.write_text(text + "Ask about SCPs.\n", "utf-8")
     app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", "short-lived"))
     assert app.pipeline.export(lesson).status == "written"
-    after = path.read_text()
+    after = path.read_text("utf-8")
     assert "short-lived" in after and after.endswith("Ask about SCPs.\n")
     assert "status: reviewed\naliases:\n  - Access" in after
 
@@ -96,14 +98,14 @@ def test_own_notes_and_properties_survive_a_rewrite(ready):
 def test_edits_inside_the_note_are_never_overwritten(ready):
     app, lesson = ready
     path = Path(app.pipeline.export(lesson).target)
-    path.write_text(path.read_text().replace("A role grants", "I think a role grants"))
+    path.write_text(path.read_text("utf-8").replace("A role grants", "I think a role grants"), "utf-8")
     app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", "short-lived"))
     for _ in range(2):
         result = app.pipeline.export(lesson)
-        assert result.status == "kept" and "I think a role" in path.read_text()
+        assert result.status == "kept" and "I think a role" in path.read_text("utf-8")
     assert app.pipeline.export(lesson, force=True).status == "written"
-    assert "short-lived" in path.read_text()
-    assert "I think a role" in next((app.home / "backups").iterdir()).read_text()
+    assert "short-lived" in path.read_text("utf-8")
+    assert "I think a role" in next((app.home / "backups").iterdir()).read_text("utf-8")
 
 
 def test_renaming_and_moving(ready):
@@ -125,7 +127,7 @@ def test_a_file_of_someone_else_is_left_alone(ready):
     taken.parent.mkdir(parents=True)
     taken.write_text("mine")
     assert Path(app.pipeline.export(lesson).target).name == "Lesson 02 - IAM users roles (2).md"
-    assert taken.read_text() == "mine"
+    assert taken.read_text("utf-8") == "mine"
 
 
 def test_obsidian(ready):
@@ -137,7 +139,7 @@ def test_obsidian(ready):
     (vault / ".obsidian").mkdir(parents=True)
     app.pipeline.export(1)
     result = app.pipeline.export(lesson)
-    text = Path(result.target).read_text()
+    text = Path(result.target).read_text("utf-8")
     assert "> [!question]- What is a role?" in text
     assert "[[Lesson 01 - Introduction]]" in text
     embed = re.search(r"!\[\[(.+?)\|", text)[1]
@@ -153,7 +155,7 @@ def test_logseq(ready):
     app.config.update({"destination": "logseq", "logseq_graph": str(graph)})
     path = Path(app.pipeline.export(lesson).target)
     assert path.name == "Courses___AWS Solutions Architect___Lesson 02 - IAM users roles.md"
-    text = path.read_text()
+    text = path.read_text("utf-8")
     assert "\n- # IAM\n" in text and "\n\t- ## Key concepts\n\t\t- **Role**" in text
     assert "\n\t\t\t- ```bash\n\t\t\t  aws iam list-roles\n\t\t\t  \n\t\t\t  aws sts" in text
     assert "../assets/" in text

@@ -23,7 +23,7 @@ def client(tmp_path):
     (tmp_path / "settings.json").write_text(json.dumps({"notes_dir": str(tmp_path / "notes"), "speech": "off"}))
     app = create_app(tmp_path, "Test edition", 47600)
     with TestClient(app, base_url="http://127.0.0.1:47600") as c:
-        c.headers["Authorization"] = f"Bearer {(tmp_path / 'token').read_text()}"
+        c.headers["Authorization"] = f"Bearer {(tmp_path / 'token').read_text('utf-8')}"
         c.pipeline = app.state.pipeline
         yield c
 

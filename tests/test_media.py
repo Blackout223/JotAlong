@@ -65,3 +65,20 @@ def test_reading_the_screen(slides, engine):
         return  # finds the file, but misreads a character now and then, and indentation can be off by one
     code = find_snippets([Frame(1, 5, "", lines=engine().read(str(slides["yaml"])))])[0].code
     assert "      containers:\n        - name: nginx\n          image: nginx:1.27" in code
+
+
+def test_deep_indentation_survives_box_margins():
+    code = [
+        "spec:",
+        "  template:",
+        "    metadata:",
+        "      labels:",
+        "        app: web",
+        "          image: nginx",
+        "x: 1",
+    ]
+    lines = [
+        OcrLine(x.strip(), (len(x) - len(x.lstrip())) * 10, i * 30, len(x.strip()) * 10 + 9, 22)
+        for i, x in enumerate(code)
+    ]
+    assert layout_text(lines) == code

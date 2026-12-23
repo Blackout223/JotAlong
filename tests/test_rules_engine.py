@@ -163,7 +163,9 @@ def test_plain_words_are_not_tools():
         ("$ kubectl get pods -1 app=web", "kubectl get pods -l app=web"),
         ("$ git log -1 --format=%h", "git log -1 --format=%h"),
         ("$ ls -1 docs", "ls -1 docs"),
+        ("$ kubectl apply_-f_deployment.yaml", "kubectl apply -f deployment.yaml"),
+        ("$ kubectl apply -f my_app.yaml", "kubectl apply -f my_app.yaml"),
     ],
 )
-def test_label_option_read_as_a_one(read, meant):
+def test_options_misread_by_ocr(read, meant):
     assert screen_command(read) == meant

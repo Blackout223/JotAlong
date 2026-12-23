@@ -41,6 +41,23 @@ def is_blank(image: Image.Image) -> bool:
     return high - low < 8
 
 
+def text_metrics(lines: list[OcrLine]) -> tuple[float, float]:
+    """Width of one character, and of the margin around a line's box.
+
+    Dividing a box by its length counts the margin as text, and that error grows with indentation.
+    How much wider a longer line is does not depend on the margin.
+    """
+    sized = [(len(x.text), x.w) for x in lines if x.text.strip()]
+    if not sized:
+        return 1, 0
+    plain = statistics.median([w / n for n, w in sized if n >= 8] or [w / n for n, w in sized])
+    slopes = [(w2 - w1) / (n2 - n1) for n1, w1 in sized for n2, w2 in sized if n2 - n1 >= 4]
+    char = statistics.median(slopes) if len(slopes) >= 6 else plain
+    if not 0.8 * plain <= char <= 1.05 * plain:  # mixed text sizes, so the lines say nothing about each other
+        char = plain
+    return char or 1, statistics.median(w - n * char for n, w in sized)
+
+
 def layout_text(lines: list[OcrLine]) -> list[str]:
     """Text lines top to bottom, with indentation rebuilt from each line's horizontal position.
 
@@ -49,8 +66,7 @@ def layout_text(lines: list[OcrLine]) -> list[str]:
     lines = sorted((x for x in lines if x.text.strip()), key=lambda x: x.y + x.h / 2)
     if not lines:
         return []
-    widths = [x.w / len(x.text) for x in lines if len(x.text) >= 8] or [x.w / len(x.text) for x in lines]
-    char = statistics.median(widths) or 1
+    char, _ = text_metrics(lines)
     left = min(x.x for x in lines)
     rows: list[list[OcrLine]] = []
     for line in lines:

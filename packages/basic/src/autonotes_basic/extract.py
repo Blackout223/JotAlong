@@ -165,13 +165,15 @@ _PROMPT = re.compile(
 )
 # In some terminal fonts "-l app=web" is read as "-1 app=web". No tool takes -1 before a key=value pair.
 _ONE_FOR_L = re.compile(r"(?<=\s)-1(?=\s+[A-Za-z][\w./-]*=\S)")
+# An option's gap can be read as an underscore: "apply_-f_file.yaml".
+_GAP = re.compile(r"\s*_(?=--?[a-z])|(?<=[\s_]-[a-z])_(?=\w)")
 _LANGS = {"python": "python", "python3": "python"}
 
 
 def screen_command(line: str) -> str:
     """The command in a line of screen text, or an empty string."""
     line = line.strip()
-    line = _ONE_FOR_L.sub("-l", line)
+    line = _ONE_FOR_L.sub("-l", _GAP.sub(" ", line))
     bare = _PROMPT.sub("", line).strip()
     prompted = bare != line
     parts = bare.split()

@@ -48,6 +48,8 @@ screen:
 
 ![An Nmap scan and firewall commands with their output](images/lesson-commands.png)
 
+When the instructor explains a command, that sentence stands below it.
+
 A file in an editor keeps its name and indentation. This is an access policy from the cloud security course:
 
 ![An IAM policy in JSON, with a note that some brackets were added](images/lesson-code.png)
@@ -85,7 +87,7 @@ graphics card (`qwen3.5:4b`, and `qwen3.5:2b` for pictures).
 | | Without AI | With AI |
 | --- | --- | --- |
 | **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | The same, plus "It acts like a gatekeeper for your website" *(labelled as added by AI)* |
-| **A command** | The command, its output and time | The same, plus "This command lists all security groups that have a rule allowing traffic from any IP address" |
+| **A command** | The command, its output, time, and what the instructor said about it | The same, plus "This command lists all security groups that have a rule allowing traffic from any IP address" |
 | **A question** | "What is a WAF?" | "Why should a database not be exposed to the whole internet?" |
 | **A course guide** | Starts with the list of lessons | Starts with an overview of what the course teaches |
 

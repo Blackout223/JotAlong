@@ -48,6 +48,9 @@ def code_block(item: Code, source: str, output: bool = True) -> str:
         parts.append(f"*Check this against the video:* {esc(item.problem)}")
     if item.output and output:
         parts += ["Output on screen:", fence(item.output, "text")]
+    if item.said:
+        at = "" if item.said_at is None else f" at {stamp(item.said_at)}"
+        parts.append(f"*Said{at}:* {esc(item.said)}")
     if item.explanation:
         parts.append(f"*What it does (added by AI):* {esc(item.explanation)}")
     return "\n\n".join(parts)
@@ -236,6 +239,9 @@ def anki(note: Note, tag: str) -> str:
         (q.question, q.answer) for q in note.questions if q.answer
     ]
     cards += [(f"What does this do? {c.code}", c.explanation) for c in note.commands if c.explanation]
+    asked = {a for a, _ in cards}
+    said = [(f"What does `{c.code}` do?", c.said) for c in note.commands if c.said and not c.explanation]
+    cards += [card for card in said if card[0] not in asked]
     tag = re.sub(r"[^\w-]+", "-", tag).strip("-")
     head = f"#separator:tab\n#html:false\n#tags:JotAlong {tag}\n"
     return head + "".join(f"{a.translate(clean)}\t{b.translate(clean)}\n" for a, b in cards if b)

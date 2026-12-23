@@ -4,6 +4,8 @@
 | --- | --- | --- |
 | `test_timeline` | Rolling captions, replays, gaps, sentences, subtitle files | |
 | `test_rules_engine` | Notes of the model-free edition, commands, code | |
+| `test_real_speech` | Captions without punctuation, vague remarks, what was said about a command | |
+| `test_start_files` | The files to double-click. CI also runs each on its own system without uv | Linux or Mac |
 | `test_ai_engine` | Invented statements, broken answers, missing model, permission for external services | A fake model |
 | `test_course` | Links between lessons, course guides, library, kinds of screenshots, upgrading an old database | |
 | `test_ai_course` | What a model adds to guides and diagrams, and that inventions are dropped | A fake model |
@@ -28,6 +30,22 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 - a server that is away for a while
 - links back to a moment
 - recording the sound of a tab
+
+## Real speech
+
+Made-up lessons are tidier than people. So the notes without AI were also tried on transcripts of recorded technical tutorials, from the
+public dataset `jamescalam/youtube-transcriptions`. None of that text is in this project.
+
+Many automatic captions have no punctuation, so JotAlong has to find where each sentence ends. To measure that, the punctuation was
+removed from 60 videos that were not used to choose the rules, and compared with the original:
+
+| | Ends that were right | Ends that were found | Both (F1) |
+| --- | --- | --- | --- |
+| Before | 41% | 23% | 0.29 |
+| Now | 58% | 50% | 0.53 |
+
+About half the ends are still missed. Most of those leave two sentences joined, which reads worse but loses nothing. The words were not
+changed. Real automatic captions also mishear words, which this does not measure.
 
 ## What is not covered
 

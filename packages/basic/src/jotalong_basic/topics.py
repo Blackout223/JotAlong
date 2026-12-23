@@ -83,5 +83,9 @@ def name_topic(sentences: list[Sentence], frames: list[Frame], terms: list[str],
             fresh.append(phrase)
     fresh = fresh[:2]
     used.update(p.lower() for p in fresh)
-    title = " and ".join(p if any(c.isupper() for c in p) else p.lower() for p in fresh)
+    again = not fresh and phrases[:1]
+    names = [(find_tools(p) or [p])[0] if len(p.split()) < 3 else p for p in again or fresh]
+    title = " and ".join(p if any(c.isupper() for c in p) else p.lower() for p in names)
+    if again:
+        return f"More on {title}"
     return title[:1].upper() + title[1:] if title else "More on this lesson"

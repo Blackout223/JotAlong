@@ -6,8 +6,10 @@ import html
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from itertools import pairwise
 
 from .models import Cue
+from .punctuate import sentence_ends
 
 # Better sources first. A lower source only fills the gaps that a better one leaves.
 SOURCE_ORDER = ["import", "track", "dom", "speech"]
@@ -114,14 +116,13 @@ class Sentence:
     end: float
 
 
-_BREAK_BEFORE = {"so", "now", "okay", "ok", "alright", "next", "then", "but", "and", "because", "when", "if", "let's"}
-
-
-_PHRASE_STARTS = {"now let's", "next let's", "for example", "let's say", "to recap", "to summarize", "also make"}
+def _ends_sentence(word: str) -> bool:
+    bare = word.rstrip("\"')")
+    return bare.endswith((".", "?", "!")) and not _ABBREV.search(bare)
 
 
 def to_sentences(cues: list[Cue]) -> list[Sentence]:
-    """Join cues into sentences. Unpunctuated automatic captions are split on pauses and length."""
+    """Join cues into sentences. Captions without punctuation are split by `punctuate`."""
     words: list[tuple[str, float, float]] = []
     for cue in cues:
         parts = cue.text.split()
@@ -131,6 +132,11 @@ def to_sentences(cues: list[Cue]) -> list[Sentence]:
         return []
     stops = sum(w[0].rstrip("\"')").endswith((".", "?", "!")) for w in words)
     punctuated = stops / len(words) > 1 / 60
+    if punctuated:
+        ends = {i for i, w in enumerate(words) if _ends_sentence(w[0])}
+    else:
+        pauses = [max(0.0, after[1] - word[2]) for word, after in pairwise(words)] + [0.0]
+        ends = sentence_ends([w[0] for w in words], pauses)
 
     out: list[Sentence] = []
     current: list[tuple[str, float, float]] = []
@@ -140,24 +146,17 @@ def to_sentences(cues: list[Cue]) -> list[Sentence]:
             return
         text = " ".join(w[0] for w in current)
         text = text[0].upper() + text[1:] if text[0].islower() and "." not in current[0][0] else text
-        if not punctuated and text[-1] not in ".?!:":
-            text += "."
+        if not punctuated:
+            text = re.sub(r"\bi(?=$|\s|'(?:m|ll|ve|d)\b)", "I", text)
+            text += "" if text[-1] in ".?!:" else "."
         out.append(Sentence(text, current[0][1], current[-1][2]))
         current.clear()
 
     for i, (word, start, end) in enumerate(words):
-        gap = start - current[-1][2] if current else 0
-        if current and gap > (4 if punctuated else 0.9):
-            flush()
-        if not punctuated and len(current) >= 14 and word.lower() in _BREAK_BEFORE:
-            flush()
-        pair = f"{word} {words[i + 1][0]}".lower() if i + 1 < len(words) else ""
-        if not punctuated and len(current) >= 5 and pair in _PHRASE_STARTS:
+        if current and start - current[-1][2] > 4:
             flush()
         current.append((word, start, end))
-        bare = word.rstrip("\"')")
-        ended = bare.endswith((".", "?", "!")) and not _ABBREV.search(bare)
-        if (punctuated and ended) or len(current) >= (70 if punctuated else 28):
+        if i in ends or len(current) >= 70:
             flush()
     flush()
     return out

@@ -14,6 +14,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # As a new user would: no uv yet, and the first option.
+      - name: Start file on Linux and Mac
+        if: runner.os != 'Windows'
+        run: |
+          file=./start-on-linux.sh
+          [ "$RUNNER_OS" = macOS ] && file="./Start on Mac.command"
+          printf 'y\n1\n' | "$file" doctor | tee started.txt
+          grep "Notes folder" started.txt
+      - name: Start file on Windows
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          (echo y& echo 1)>answers.txt
+          call "Start on Windows.bat" doctor <answers.txt >started.txt
+          type started.txt
+          find "Notes folder" started.txt
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --all-packages --extra ocr --extra whisper
       - run: uv run --no-sync ruff check .

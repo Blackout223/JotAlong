@@ -8,15 +8,11 @@ New here? Start with [How to run JotAlong](../RUNNING.md). To see what you will 
 
 ## Start JotAlong
 
-JotAlong must be running while you watch.
+JotAlong must be running while you watch. Open the project folder and start the file for your computer: **Start on Windows.bat**,
+**Start on Mac.command** or `./start-on-linux.sh`. Type `1` for notes without AI or `2` for notes with AI. Both use the same lessons and
+settings, so you can switch at any time.
 
-| Version | Command, in the project folder |
-| --- | --- |
-| Without AI | `uv run --package jotalong-basic --extra ocr jotalong` |
-| With AI | `uv run --package jotalong-ai --extra ocr jotalong-ai` |
-
-`--extra ocr` lets it read commands and code from the picture. Add `--extra whisper` for videos without captions.
-Both versions use the same lessons and settings, so you can switch at any time.
+You can also [start it with a command](../RUNNING.md#start-it-with-a-command-instead).
 
 ## Watch a lesson
 
@@ -85,7 +81,7 @@ JotAlong leaves the whole note alone from then on, until you choose to replace i
 
 1. Install [Ollama](https://ollama.com/download).
 2. Download a model: `ollama pull qwen3.5:4b`. See [hardware](hardware.md) for which one fits your computer.
-3. Start `jotalong-ai`, open **Settings** and press **Save and test the model**.
+3. Start JotAlong and type `2`. Open **Settings** and press **Save and test the model**.
 
 To describe diagrams too, enter the same model under **Model for describing screenshots**. Without a graphics card this adds
 about a minute per picture.

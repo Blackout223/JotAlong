@@ -39,8 +39,8 @@ def content_stems(text: str) -> list[str]:
 
 
 _LEAD = re.compile(
-    r"^(?:(?:so|okay|ok|now|alright|all right|well|and|but|um+|uh+|yeah|yes|right|then|also|basically|actually"
-    r"|again|you know|i mean|you see|as you can see|like i said|as i said|of course|guys)\b[\s,]*)+",
+    r"^(?:(?:hi|hey|hello|so|okay|ok|now|alright|all right|well|and|but|um+|uh+|yeah|yes|right|then|also|basically"
+    r"|actually|again|you know|i mean|you see|as you can see|like i said|as i said|of course|guys)\b[\s,]*)+",
     re.I,
 )
 _FILLER = re.compile(

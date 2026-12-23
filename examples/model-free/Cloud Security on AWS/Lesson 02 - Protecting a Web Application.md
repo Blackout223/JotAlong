@@ -61,6 +61,8 @@ Read from the screen at [00:36](https://course.example/cloud-security-on-aws-2?t
 aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0
 ```
 
+*Said at 00:35:* To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter.
+
 ## Practical examples
 
 - For example, a rule for port 22 that is open to everyone lets anybody try to log in with SSH. ([00:42](https://course.example/cloud-security-on-aws-2?t=42))
@@ -81,7 +83,7 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 > **What does `aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0` do?**
 >
-> Rewatch this part to check your answer. ([00:36](https://course.example/cloud-security-on-aws-2?t=36))
+> To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
 
 > **Fill in the gap: You should never open a _____ to the whole internet, because attackers scan for it all day.**
 >

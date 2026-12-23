@@ -375,9 +375,10 @@ const LIBRARY = {
   },
   commands: {
     label: "Commands",
-    text: (x) => [x.code, x.explanation],
+    text: (x) => [x.code, x.said, x.explanation],
     node: (x) => [
       block(x.code),
+      x.said && h("p", {}, h("em", {}, "Said in the lesson: "), x.said),
       x.explanation && h("p", {}, h("em", {}, "Added by AI: "), x.explanation),
       h("p", {}, h("small", {}, x.origin === "said" ? "Heard, so check the spelling. " : "", ...x.shown.map(placeNode))),
     ],

@@ -49,17 +49,21 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 
 - For example, an email that looks like it comes from your bank can lead to a fake login page. ([00:22](https://course.example/cyber-security-essentials-1?t=22))
 
+## How the ideas connect
+
+- **Least privilege** is also explained in [Cloud Security on AWS: Identity and Least Privilege](../Cloud%20Security%20on%20AWS/Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md)
+
 ## Important takeaways
 
 - Always turn on multi-factor authentication, because a stolen password alone is then not enough. ([00:37](https://course.example/cyber-security-essentials-1?t=37))
 
 ## Revision questions
 
-> **What is a Vulnerability?**
+> **What is a vulnerability?**
 >
 > A vulnerability is a weakness in a system that an attacker can use. ([00:05](https://course.example/cyber-security-essentials-1?t=5))
 
-> **What is a Threat?**
+> **What is a threat?**
 >
 > A threat is anything that could use a vulnerability to cause harm. ([00:10](https://course.example/cyber-security-essentials-1?t=10))
 
@@ -81,8 +85,8 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 
 ## Flashcards
 
-- What is a Vulnerability? :: A vulnerability is a weakness in a system that an attacker can use.
-- What is a Threat? :: A threat is anything that could use a vulnerability to cause harm.
+- What is a vulnerability? :: A vulnerability is a weakness in a system that an attacker can use.
+- What is a threat? :: A threat is anything that could use a vulnerability to cause harm.
 - What is Phishing? :: Phishing is an attack that tricks people into giving away passwords or opening a harmful file.
 - What is multi-factor authentication? :: Multi-factor authentication is a login that asks for a second proof, such as a code from your phone.
 - What is least privilege? :: Least privilege is the rule that every person and program gets only the access it needs.

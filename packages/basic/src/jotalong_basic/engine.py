@@ -9,8 +9,8 @@ from jotalong_core.course import term_links
 from jotalong_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
 from jotalong_core.timeline import Sentence, to_sentences
 
-from .extract import _deictic as points_at_screen
 from .extract import (
+    INTRO,
     advice_score,
     distinct,
     find_commands,
@@ -18,17 +18,13 @@ from .extract import (
     find_examples,
     find_snippets,
     is_chatter,
+    is_vague,
 )
+from .extract import _deictic as points_at_screen
 from .text import central, clean_sentence, content_stems, find_tools, key_phrases
 from .topics import name_topic, split_topics
 from .visual import look_at
 
-_INTRO = re.compile(
-    r"\b(?:in this (?:video|lesson|lecture|section|module|tutorial|course)|(?:today|here),? we(?:'|’)?(?:re| are|ll| will)"
-    r"|we(?:'|’)?(?:re| are) going to (?:learn|talk|look|cover|discuss|see|build|explore|create)"
-    r"|we(?:'|’)?(?:ll| will) (?:learn|talk about|look at|cover|discuss|explore|build)|you(?:'|’)?(?:ll| will) (?:learn|be able))\b",
-    re.I,
-)
 _PURPOSE = re.compile(
     r"\b(?:by the end|the goal|the purpose|so that you|the reason (?:we|you)|why (?:do )?(?:we|you) need)\b", re.I
 )
@@ -73,7 +69,7 @@ class RulesEngine:
 
     def _overview(self, sentences: list[Sentence], note: Note) -> list[Item]:
         early = [s for i, s in enumerate(sentences) if i < 5 or i < len(sentences) * 0.2]
-        picked = [s for s in early if _INTRO.search(s.text) and len(s.text.split()) >= 7][:2]
+        picked = [s for s in early if INTRO.search(s.text) and len(s.text.split()) >= 7][:2]
         picked += [s for s in early if _PURPOSE.search(s.text) and s not in picked][:1]
         items = [Item(clean_sentence(s.text), s.start) for s in picked]
         covered = [t.title for t in note.topics]
@@ -90,7 +86,7 @@ class RulesEngine:
             strength = advice_score(text)
             if not strength or not 6 <= len(text.split()) <= 45 or text in used or text.endswith("?"):
                 continue
-            if is_chatter(text) or points_at_screen(text):
+            if is_chatter(text) or points_at_screen(text) or is_vague(text):
                 continue
             scored.append((strength + ranks[i], Item(text, sentence.start)))
         minutes = (sentences[-1].end - sentences[0].start) / 60 if sentences else 0
@@ -129,12 +125,12 @@ class RulesEngine:
             size = len(text.split())
             if not 7 <= size <= 45 or text in used or text.endswith("?") or is_chatter(text):
                 continue
-            if len(set(content_stems(text))) < 3 or _INTRO.search(text):
+            if len(set(content_stems(text))) < 3 or INTRO.search(text):
                 continue
             score = rank + 0.15 * min(advice_score(text), 2) + 0.1 * bool(find_tools(text))
             # Leaning on an earlier sentence or on the picture makes a line hard to follow on its own.
             score -= 0.25 * bool(re.match(r"(?:it|this|that|they|these|those|he|she)\b", text, re.I))
-            score -= 0.4 * points_at_screen(text)
+            score -= 0.4 * points_at_screen(text) + 0.4 * is_vague(text)
             scored.append((score, Item(text, sentence.start)))
         minutes = (part[-1].end - part[0].start) / 60
         limit = min(7, max(2, round(minutes * 1.8)))
@@ -143,8 +139,8 @@ class RulesEngine:
 
     def _questions(self, note: Note) -> list[Question]:
         out = [Question(ask(c), c.definition.text, c.definition.t) for c in note.concepts[:6]]
-        shown = [c for c in note.commands if c.origin == "screen" and "`" not in c.code]
-        out += [Question(f"What does `{c.code}` do?", "", c.t) for c in shown[:3]]
+        explained = list({c.said: c for c in reversed(note.commands) if c.said and "`" not in c.code}.values())[::-1]
+        out += [Question(f"What does `{c.code}` do?", c.said, c.said_at) for c in explained[:4]]
         out += [gap for item in note.takeaways if (gap := _cloze(item, note))][:4]
         return out
 
@@ -154,6 +150,8 @@ def ask(concept: Concept) -> str:
     text, term = concept.definition.text, concept.term
     if " stands for " in text:
         return f"What does {term} stand for?"
+    if re.search(rf"\b{re.escape(term.lower())}\b", text):
+        term = term.lower()  # "A tag is a name": only the list of concepts gives it a capital
     article = re.match(rf"(an?|the) {re.escape(term)}\b", text, re.I)
     if article:
         return f"What is {article.group(1).lower()} {_mid(term)}?"

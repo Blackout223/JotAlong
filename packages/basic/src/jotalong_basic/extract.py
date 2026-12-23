@@ -51,6 +51,29 @@ where how why then following purpose time day word lot kind file output line val
 )
 
 
+_ADVERB = re.compile(
+    r" (?:fundamentally|really|actually|basically|simply|just|also|essentially|always|usually|then|now)$", re.I
+)
+# "... the TF, which is the term frequency": a definition inside a longer sentence.
+_ASIDE = re.compile(
+    r"\b(?:called|the|an?|using|use|as|and) (?P<term>[A-Za-z][\w+#./-]*(?: [A-Za-z][\w+#./-]*){0,2}),? which "
+    r"(?P<body>(?:is (?:basically |simply |just |essentially )?(?:an?|the)|stands for|means) [^,]+)",
+    re.I,
+)
+# "..., and a merge is a process that ...": the same, after a joining word.
+_LATER = re.compile(
+    r"(?:,|\b(?:and|but|so|because|where)) (?=an? [\w-]+(?: [\w-]+)? is (?:basically |simply |just )?an? )", re.I
+)
+
+
+def _clauses(text: str) -> list[str]:
+    """The sentence, then any parts of it that could define a term by themselves."""
+    out = [text]
+    out += [f"{m['term']} {m['body']}".rstrip(".") + "." for m in _ASIDE.finditer(text)]
+    out += [text[m.end() :] for m in _LATER.finditer(text)]
+    return out
+
+
 def find_concepts(
     sentences: list[Sentence], keywords: list[str], limit: int = 12, known: Iterable[str] = ()
 ) -> list[Concept]:
@@ -63,36 +86,43 @@ def find_concepts(
     important_words = {w for k in important for w in k}
     found: list[tuple[float, Concept]] = []
     for position, sentence in enumerate(sentences):
-        text = clean_sentence(sentence.text)
-        if text.endswith("?") or len(text.split()) < 5:
-            continue
-        for strength, pattern in zip((3, 2, 1.2, 0.3, 2), _DEFINITIONS, strict=True):
-            match = pattern.match(text)
-            if not match:
+        whole = clean_sentence(sentence.text)
+        for text in [] if whole.endswith("?") else _clauses(whole):
+            if len(text.split()) < 5:
                 continue
-            term = re.sub(r"^(?:an?|the) ", "", match["term"], flags=re.I).strip(" ,")
-            tokens = [w.lower() for w in words(term)]
-            if not tokens or tokens[0] in _BAD_TERM or len(match["body"].split()) < 3:
+            for strength, pattern in zip((3, 2, 1.2, 0.3, 2), _DEFINITIONS, strict=True):
+                match = pattern.match(text)
+                if not match:
+                    continue
+                term = re.sub(r"^(?:an?|the) ", "", match["term"], flags=re.I)
+                term = _ADVERB.sub("", term.strip(" ,"))
+                tokens = [w.lower() for w in words(term)]
+                if not tokens or tokens[0] in _BAD_TERM or len(match["body"].split()) < 3:
+                    break
+                if any(t in STOPWORDS - _TERM_STARTS for t in (tokens[0], tokens[-1])) and term not in find_tools(term):
+                    break
+                key = tuple(stem(w) for w in tokens)
+                if key in important:
+                    strength += 2
+                elif important_words & set(key):
+                    strength += 1
+                elif key in explained:
+                    strength += 0.5
+                elif _CLASSIC.match(match["body"]) and not text.lower().startswith("the "):
+                    pass
+                elif not (find_tools(term) or term[:1].isupper() and term[1:] != term[1:].lower()):
+                    strength -= 1
+                if _deictic(text):
+                    strength -= 1.5
+                if strength >= 1.5:
+                    shown = term if any(c.isupper() for c in term[1:]) else term[:1].upper() + term[1:]
+                    found.append(
+                        (
+                            strength - position / len(sentences) * 0.5,
+                            Concept(shown, Item(clean_sentence(text), sentence.start)),
+                        )
+                    )
                 break
-            if any(t in STOPWORDS - _TERM_STARTS for t in (tokens[0], tokens[-1])) and term not in find_tools(term):
-                break
-            key = tuple(stem(w) for w in tokens)
-            if key in important:
-                strength += 2
-            elif important_words & set(key):
-                strength += 1
-            elif key in explained:
-                strength += 0.5
-            elif _CLASSIC.match(match["body"]) and not text.lower().startswith("the "):
-                pass
-            elif not (find_tools(term) or term[:1].isupper() and term[1:] != term[1:].lower()):
-                strength -= 1
-            if _deictic(text):
-                strength -= 1.5
-            if strength >= 1.5:
-                shown = term if any(c.isupper() for c in term[1:]) else term[:1].upper() + term[1:]
-                found.append((strength - position / len(sentences) * 0.5, Concept(shown, Item(text, sentence.start))))
-            break
     best: dict[tuple[str, ...], tuple[float, Concept]] = {}
     for score, concept in found:
         key = tuple(stem(w) for w in words(concept.term))
@@ -107,6 +137,12 @@ _DEICTIC = re.compile(
     r"|up here|down here|this guy|on the (?:left|right))\b",
     re.I,
 )
+INTRO = re.compile(
+    r"\b(?:in this (?:video|lesson|lecture|section|module|tutorial|course)|(?:today|here),? we(?:'|’)?(?:re| are|ll| will)"
+    r"|we(?:'|’)?(?:re| are) going to (?:learn|talk|look|cover|discuss|see|build|explore|create)"
+    r"|we(?:'|’)?(?:ll| will) (?:learn|talk about|look at|cover|discuss|explore|build)|you(?:'|’)?(?:ll| will) (?:learn|be able))\b",
+    re.I,
+)
 _CHATTER = re.compile(
     r"\b(?:subscribe|like button|comment section|welcome (?:back|to)|see you (?:in|next|there)|thanks? (?:you )?for"
     r"|my name is|hit the bell|leave a (?:comment|review)|in the (?:next|previous) (?:video|lesson|lecture|section)"
@@ -117,6 +153,23 @@ _CHATTER = re.compile(
 
 def _deictic(text: str) -> bool:
     return bool(_DEICTIC.search(text))
+
+
+# "Make sure you can do that", "I'm just going to call mine api": true at that moment, useless in notes.
+_VAGUE = re.compile(
+    r"\b(?:(?:do|did|doing|done|try|see|avoid|change|leave|run|call|put|use|like|with|about|of) (?:that|this|it)[.,]?$"
+    r"|(?:do|avoid|change|leave|fix|skip) (?:that|this|it)\b|this here|that here|in here|(?:is|are|was) here\b"
+    r"|I(?:'m| am) (?:just |now |actually |also )?(?:going|gonna|using|calling|doing|typing|not)|I(?:'ve| have) (?:already|got|just)"
+    r"|I (?:just|don't|didn't|think|guess|want|wanted|already)\b|(?:we|you) (?:can )?(?:just )?see\b|let me\b"
+    r"|(?:isn't|not) (?:too |particularly |that |really |very )*(?:important|necessary|relevant)|(?:let's|to) (?:just )?go ahead"
+    r"|(?:we|you) (?:can )?(?:just )?go ahead|would typically|whoops|oops|sign up)\b",
+    re.I,
+)
+
+
+def is_vague(text: str) -> bool:
+    """Does the line only make sense at the moment it is said?"""
+    return bool(_VAGUE.search(text)) or len(set(content_stems(text))) < 3
 
 
 def is_chatter(text: str) -> bool:
@@ -254,7 +307,41 @@ def find_commands(sentences: list[Sentence], frames: list[Frame], limit: int = 3
             if not any(flat in s or s in flat for s in seen):
                 seen.append(flat)
                 commands.append(command)
-    return sorted(commands[:limit], key=lambda c: c.t or 0)
+    commands = sorted(commands[:limit], key=lambda c: c.t or 0)
+    return [_with_words(c, sentences) for c in commands]
+
+
+_EXPLAINS = re.compile(
+    r"\b(?:shows?|lists?|creates?|tells?|gives?|lets?|starts?|stops?|runs?|removes?|deletes?|prints?|checks?|installs?|adds?"
+    r"|downloads?|uploads?|sends?|opens?|returns?|scans?|finds?|applies|apply|updates?|changes?|makes?|builds?|copies"
+    r"|connects?|means|will|so that|because|to (?:see|get|make|check|find|create|list))\b",
+    re.I,
+)
+
+
+def _with_words(command: Code, sentences: list[Sentence]) -> Code:
+    """Add the sentence in which the instructor explains the command, if one is close to it."""
+    if command.origin != "screen" or command.t is None:
+        return command
+    program, *rest = [w for w in re.findall(r"[A-Za-z][\w-]+", command.code) if w != "sudo"] or [""]
+    parts = {stem(w.lower()) for w in rest if len(w) > 2}
+    best, chosen = 0.0, None
+    for sentence in sentences:
+        away = sentence.start - command.t
+        text = clean_sentence(sentence.text)
+        if not -45 <= away <= 25 or not 6 <= len(text.split()) <= 40 or text.endswith("?") or is_chatter(text):
+            continue
+        if INTRO.search(text):
+            continue
+        said = {stem(w) for w in words(text)}
+        shared = len(parts & said)
+        named = stem(program.lower()) in said
+        if not _EXPLAINS.search(text) or not (shared >= 2 or named and (shared or not parts)):
+            continue
+        score = shared + named - abs(away) / 60 - 0.5 * is_vague(text)
+        if score > best:
+            best, chosen = score, Item(text, sentence.start)
+    return replace(command, said=chosen.text, said_at=chosen.t) if chosen else command
 
 
 MAX_OUTPUT = 15

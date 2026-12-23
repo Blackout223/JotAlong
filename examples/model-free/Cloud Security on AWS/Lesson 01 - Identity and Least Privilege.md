@@ -66,6 +66,8 @@ Output on screen:
 arn:aws:iam::123456789012:user/sam
 ```
 
+*Said at 00:38:* To check which identity you are using, run aws sts get-caller-identity.
+
 ### Code and configuration
 
 **read-reports.json** · Read from the screen at [00:26](https://course.example/cloud-security-on-aws-1?t=26):
@@ -110,7 +112,7 @@ arn:aws:iam::123456789012:user/sam
 
 > **What does `aws sts get-caller-identity --query Arn --output text` do?**
 >
-> Rewatch this part to check your answer. ([00:39](https://course.example/cloud-security-on-aws-1?t=39))
+> To check which identity you are using, run aws sts get-caller-identity. ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
 
 ## Flashcards
 

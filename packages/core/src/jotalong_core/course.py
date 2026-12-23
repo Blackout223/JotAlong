@@ -286,8 +286,17 @@ def build_library(notes: Iterable[tuple[Lesson, Note]]) -> dict[str, list[dict[s
         for c in note.commands:
             key = re.sub(r"\s+", " ", c.code)
             entry = commands.setdefault(
-                key, {"code": c.code, "program": program(c.code), "explanation": "", "origin": c.origin, "shown": []}
+                key,
+                {
+                    "code": c.code,
+                    "program": program(c.code),
+                    "said": "",
+                    "explanation": "",
+                    "origin": c.origin,
+                    "shown": [],
+                },
             )
+            entry["said"] = entry["said"] or c.said
             entry["explanation"] = entry["explanation"] or c.explanation
             entry["shown"].append(place(lesson, c.t))
         for c in note.snippets:

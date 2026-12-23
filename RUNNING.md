@@ -2,7 +2,7 @@
 
 See [examples](docs/examples.md) of the notes it writes.
 
-Setting up takes four steps, and you do them once. After that, you start JotAlong with one command and play a video.
+Setting up takes four steps, and you do them once. After that, you double-click one file and play a video.
 
 The app is tested automatically on Windows, Mac and Linux. The browser steps have only been tested on Linux, with Chromium.
 
@@ -27,62 +27,34 @@ You do not need to install Python. JotAlong does not run on a phone or tablet.
 
 ## Set up
 
-### 1. Install uv
+### 1. Unzip JotAlong
 
-`uv` is a free tool that downloads everything JotAlong needs.
-
-**Windows:** open **PowerShell** from the Start menu and run:
-
-```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-**Mac or Linux:** open **Terminal** and run:
-
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-Then **close that window and open a new one**, so it finds `uv`.
+Downloaded from GitHub, the folder is called `JotAlong-main`. This guide calls it the `jotalong` folder. Put it somewhere you will keep it, such as your Documents folder.
 
 ### 2. Start JotAlong
 
-Unzip JotAlong somewhere you will keep it, such as your Documents folder. In the window, type `cd` and a space, drag the
-`jotalong` folder into the window, and press Enter. Use the folder that has `README.md` and `extension` inside it.
+Open the `jotalong` folder and start the file for your computer:
 
-Now follow **one** of these.
+| Computer | What to do |
+| --- | --- |
+| **Windows** | Double-click **Start on Windows.bat**. If Windows warns you, choose **More info**, then **Run anyway** |
+| **Mac** | Double-click **Start on Mac.command**. If the Mac blocks it, open **System Settings**, then **Privacy & Security**, and press **Open Anyway** |
+| **Linux** | Open a terminal in the folder and run `./start-on-linux.sh` |
 
-#### Without AI
+The warnings appear because the files are not signed, which costs money. They are plain text, so you can read what they do.
 
-```bash
-uv run --package jotalong-basic --extra ocr jotalong
-```
+The window asks up to two questions:
 
-#### With AI
+1. **Install uv?** Press Enter. `uv` is a free tool that downloads everything else.
+2. **Without AI or with AI?** Type `1` or `2`. Next time, Enter repeats your choice.
 
-1. Install [Ollama](https://ollama.com/download) and open it.
-2. Download a model. This one needs more than 8 GB of memory. [Hardware](docs/hardware.md) lists smaller ones:
+**For AI,** first install [Ollama](https://ollama.com/download) and open it. The window then offers to download a model, which needs more
+than 8 GB of memory. [Hardware](docs/hardware.md) lists smaller ones. When the dashboard opens, go to **Settings** and press
+**Save and test the model**. To have diagrams described too, first enter the same model under **Model for describing
+screenshots**.
 
-   ```bash
-   ollama pull qwen3.5:4b
-   ```
-
-3. Start JotAlong:
-
-   ```bash
-   uv run --package jotalong-ai --extra ocr jotalong-ai
-   ```
-
-4. When the dashboard opens, go to **Settings** and press **Save and test the model**. To have diagrams
-   described too, first enter the same model under **Model for describing screenshots**.
-
-#### Then, for both
-
-The first start downloads what it needs, so it takes longer. When it is ready, the dashboard opens in your browser. If it opens in
-another browser, copy the whole address from the window into Chrome, Edge or Brave.
-
-**On a Mac with an Intel processor, or with a macOS older than 15,** leave out `--extra ocr`. To read commands from the screen there, install
-[Homebrew](https://brew.sh) and run `brew install tesseract`.
+The first start takes longer, because it downloads what it needs. When it is ready, the dashboard opens in your browser. If it
+opens in another browser, copy the whole address from the window into Chrome, Edge or Brave.
 
 Leave the window open while you watch. Closing it stops JotAlong.
 
@@ -108,7 +80,7 @@ The note appears in the dashboard and in `Documents/JotAlong`. To send notes to 
 
 ## Next time
 
-Open a window, go to the folder as in step 2, and run the same command: `jotalong` is without AI, `jotalong-ai` is with AI. To stop JotAlong, press `Ctrl+C`.
+Start the same file again. To stop JotAlong, close its window or press `Ctrl+C` in it.
 
 ## If you used it as AutoNotes or LessonCairn
 
@@ -122,7 +94,7 @@ Your lessons and settings carry over, and your notes stay in the folder they are
 
 ## Videos without captions
 
-Start JotAlong with this command instead. **Without AI:**
+This needs a [command](#start-it-with-a-command-instead) instead of the start file. **Without AI:**
 
 ```bash
 uv run --package jotalong-basic --extra ocr --extra whisper jotalong
@@ -139,17 +111,32 @@ Play the video, click the JotAlong button and choose **Listen to this tab**. The
 
 ## Switch between without AI and with AI
 
-Stop JotAlong with `Ctrl+C`, then start the other one with its command from [step 2](#2-start-jotalong). Both use the same
-lessons and settings. The bottom left corner of the dashboard shows which one is running.
+Stop JotAlong, start it again, and type the other number. Both use the same lessons and settings. The bottom left corner of the
+dashboard shows which one is running.
 
 To write an old note again with the other version, open the lesson and press **Write again**.
+
+## Start it with a command instead
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), open a terminal in the `jotalong` folder, and run one of these:
+
+```bash
+# Without AI
+uv run --package jotalong-basic --extra ocr jotalong
+
+# With AI, after: ollama pull qwen3.5:4b
+uv run --package jotalong-ai --extra ocr jotalong-ai
+```
+
+**On a Mac with an Intel processor, or with a macOS older than 15,** leave out `--extra ocr`. The start file does this by itself. To
+read commands from the screen there, install [Homebrew](https://brew.sh) and run `brew install tesseract`.
 
 ## If something goes wrong
 
 | What you see | What to do |
 | --- | --- |
-| `uv` is not recognised, or not found | Close the window, open a new one and try again |
-| An error that the package or workspace is not found | You are in the wrong folder. Repeat the `cd` part of step 2 |
+| The start window closes or shows an error | Start the file again. If the error stays, [report it](https://github.com/Blackout223/JotAlong/issues) with the last lines |
+| "The package or workspace is not found" after a command | The terminal is in the wrong folder. It must be in the `jotalong` folder |
 | A red ! on the JotAlong button | Start JotAlong, open the dashboard and press **Connect** |
 | "No captions" | Turn captions on in the player, or use **Listen to this tab** |
 | No screenshots | The site protects its picture. Notes from captions still work |
@@ -157,6 +144,6 @@ To write an old note again with the other version, open the lesson and press **W
 **In Brave,** if the button shows a red ! while JotAlong is running, or if no screenshots appear, click the lion icon on the
 course page, turn Shields off for that site and reload it. This has not been tested in Brave itself yet.
 
-To see what is installed and what is missing, run `uv run --package jotalong-basic --extra ocr jotalong doctor`.
+To see what is installed and what is missing, run `uv run --package jotalong-basic --extra ocr jotalong doctor` in the `jotalong` folder.
 
 The [user guide](docs/user-guide.md) covers everything else.

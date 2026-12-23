@@ -41,6 +41,8 @@ four for each lesson.
 This feature is done by rules in **both** versions. A model may explain a command, but it can never write or change one.
 
 - Commands with the output that followed them, code with its indentation and file name, and whole shell scripts.
+- Under a command stands what the instructor said about it, word for word, when they explained it within a minute. Revision questions about
+  commands use that sentence as the answer.
 - A command typed over several screenshots, or a file that grows through a course, is kept once, in its fullest version.
 - Each entry says where it was seen. A command that was only heard says so, because its spelling is a guess.
 - JSON, Python and YAML are parsed. If that fails, the note says the code may be cut off or misread.

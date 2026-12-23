@@ -51,17 +51,23 @@ Shown in [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md) 
 kubectl get pods
 ```
 
+*Said at 00:30:* To see which Pods are running, we use kubectl get pods.
+
 Shown in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:06](https://course.example/kubernetes-for-developers-2?t=126)
 
 ```bash
 kubectl apply -f deployment.yaml
 ```
 
+*Said at 02:05:* I will jump into the terminal and run kubectl apply to create it.
+
 Shown in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:06](https://course.example/kubernetes-for-developers-2?t=126)
 
 ```bash
 kubectl get pods -l app=web
 ```
+
+*Said at 02:11:* kubectl get pods shows us the three Pods that are starting up.
 
 Shown in [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md) at [02:18](https://course.example/kubernetes-for-developers-2?t=138)
 
@@ -134,13 +140,17 @@ spec:
 
 ### [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)
 
-> **What is a Container?**
+> **What is a container?**
 >
 > A container is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
 
 > **What is a Pod?**
 >
 > A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
+
+> **What does `kubectl get pods` do?**
+>
+> To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
 
 ### [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 
@@ -175,6 +185,10 @@ spec:
 - **kubectl**: [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md), [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Kubernetes**: [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md), [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Nginx**: [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
+
+## Links to your other courses
+
+- **Pod** is also explained in [AWS for Beginners: Containers on EKS](../AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md)
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

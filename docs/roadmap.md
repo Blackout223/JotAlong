@@ -9,13 +9,16 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Course guides, a library over all courses, and links between lessons, see [the four core features](core-features.md)
 - [x] [Examples](examples.md) of every feature
 - [x] Screenshots sorted into terminals, code, slides and diagrams, with diagrams redrawn with AI
+- [x] Files to double-click that install what is needed and start JotAlong
+- [x] Better notes from automatic captions without punctuation, [measured on recorded tutorials](development/testing.md#real-speech)
+- [x] Under each command, what the instructor said about it
 - [x] Command output, file names, shell scripts, and a warning when code does not parse
 
 ## Next: 0.2, easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its entry in `platforms.js`
 - [ ] Try the exporters against the real Joplin and Logseq apps
-- [ ] Installers for Windows and macOS, so no terminal is needed
+- [ ] Signed installers for Windows and macOS, so the computer does not warn about the start file
 - [ ] Extension in the Chrome Web Store
 - [ ] Download a local model from the settings page
 - [ ] Start with the computer

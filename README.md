@@ -33,7 +33,7 @@ JotAlong comes in two versions. Both take notes by themselves, and all four feat
 | **A short lesson takes** | Seconds | Minutes without a graphics card |
 | **You also need** | Nothing | [Ollama](https://ollama.com/download), which is free, and a model of about 3 GB |
 | **Mistakes** | It can miss things, but it does not make up sentences | It can be subtly wrong. What it adds is labelled |
-| **Start it with** | `jotalong` | `jotalong-ai` |
+| **Choose it with** | `1` in the start window | `2` in the start window |
 
 **Not sure? Start without AI.** You can switch at any time, and your lessons and settings stay.
 
@@ -41,33 +41,14 @@ JotAlong comes in two versions. Both take notes by themselves, and all four feat
 
 ## Start in four steps
 
-The [setup guide](RUNNING.md) explains each step for Windows, Mac and Linux.
+1. **Download** JotAlong with the green **Code** button above, then **Download ZIP**, and unzip it.
+2. **Start it.** Double-click **Start on Windows.bat** or **Start on Mac.command**. On Linux, run `./start-on-linux.sh`. It asks
+   whether you want notes without AI or with AI, and gets everything else.
+3. **Add the extension.** In Chrome, Edge or Brave, open `chrome://extensions`, turn on **Developer mode**, choose **Load
+   unpacked** and pick the `extension` folder.
+4. **Connect.** Reload the dashboard and press **Connect**. Then play a video, for example on YouTube or Udemy.
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), and download JotAlong:
-
-   ```bash
-   git clone https://github.com/Blackout223/JotAlong jotalong
-   cd jotalong
-   ```
-
-2. Start the version you chose.
-
-   **Without AI:**
-
-   ```bash
-   uv run --package jotalong-basic --extra ocr jotalong
-   ```
-
-   **With AI:** install [Ollama](https://ollama.com/download) first, then run:
-
-   ```bash
-   ollama pull qwen3.5:4b
-   uv run --package jotalong-ai --extra ocr jotalong-ai
-   ```
-
-3. In Chrome, Edge or Brave, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the
-   `extension` folder.
-4. Reload the dashboard and press **Connect**. Then play a video, for example on YouTube or Udemy.
+The [setup guide](RUNNING.md) explains each step, and what to do if your computer warns about the start file.
 
 ## Privacy
 
@@ -81,8 +62,7 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 ## Status
 
 This is version 0.1, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
-course
-pages. It has not been tried on every site with a real account. If something looks wrong, please [open an
+course pages. It has not been tried on every site with a real account. If something looks wrong, please [open an
 issue](../../issues).
 
 ## Help and licence

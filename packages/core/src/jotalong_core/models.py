@@ -104,6 +104,8 @@ class Code:
     explanation: str = ""  # always labelled as added by AI
     name: str = ""  # file name, when the screen showed one
     output: str = ""  # what the terminal printed after a command
+    said: str = ""  # what the instructor said about a command, word for word
+    said_at: float | None = None
     problem: str = ""  # why the text may be incomplete or misread
 
 

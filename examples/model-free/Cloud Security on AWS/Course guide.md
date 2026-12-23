@@ -40,11 +40,15 @@ Shown in [1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Le
 aws sts get-caller-identity --query Arn --output text
 ```
 
+*Said at 00:38:* To check which identity you are using, run aws sts get-caller-identity.
+
 Shown in [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:36](https://course.example/cloud-security-on-aws-2?t=36)
 
 ```bash
 aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0
 ```
+
+*Said at 00:35:* To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter.
 
 ## Scripts and configuration
 
@@ -100,6 +104,10 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 >
 > Least privilege is the rule that a policy allows only the actions that a job needs. ([00:18](https://course.example/cloud-security-on-aws-1?t=18))
 
+> **What does `aws sts get-caller-identity --query Arn --output text` do?**
+>
+> To check which identity you are using, run aws sts get-caller-identity. ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
+
 ### [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md)
 
 > **What is a WAF?**
@@ -109,6 +117,10 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 > **What is a security group?**
 >
 > A security group is a virtual firewall that controls the traffic to and from a server. ([00:13](https://course.example/cloud-security-on-aws-2?t=13))
+
+> **What does `aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0` do?**
+>
+> To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
 
 ## Tools and technologies
 

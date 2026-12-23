@@ -259,12 +259,16 @@ class AiEngine:
 _UNFINISHED = re.compile(r",|\b(?:while|and|but|because|which|that|or)$", re.I)  # more than one statement
 
 
+_ABOUT_THE_LESSON = re.compile(r"^what (?:does|is|will|did) (?:this|the) (?:lesson|video|course|lecture)\b", re.I)
+
+
 def _question(entry: dict[str, Any]) -> tuple[str, str]:
     """A question and its answer. Small models swap the two, or answer with the question itself."""
     question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
     if reply.endswith("?") and not question.endswith("?"):
         question, reply = reply, question
-    return ("", "") if reply.endswith("?") or term_key(question) == term_key(reply) else (question, reply)
+    useless = reply.endswith("?") or term_key(question) == term_key(reply) or _ABOUT_THE_LESSON.match(question)
+    return ("", "") if useless else (question, reply)
 
 
 def _read_picture(answer: dict[str, Any], visual: Visual, frame: Frame) -> None:

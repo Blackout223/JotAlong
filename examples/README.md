@@ -10,8 +10,8 @@ Notes that JotAlong wrote. For a tour with pictures, see [Examples](../docs/exam
 The lessons are made up, so the links to their videos lead nowhere. These are the files that the **Markdown folder** setting
 produces. For Obsidian, questions fold open and links work the way Obsidian expects.
 
-Making the AI notes showed two faults in the app, which are fixed: arrows labelled with "→", and a connection that stopped in the
-middle of a sentence. Those four lines were corrected by hand, instead of running the model again.
+The AI notes are as the model wrote them, except for one question: "What does this lesson explain?". The app now drops questions like
+that, and it was removed here by hand instead of running the model again.
 
 ## Make them again
 

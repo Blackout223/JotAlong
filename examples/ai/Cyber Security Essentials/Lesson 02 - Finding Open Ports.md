@@ -71,6 +71,8 @@ PORT     STATE  SERVICE  VERSION
 443/tcp  open   https    nginx 1.27
 ```
 
+*Said at 00:26:* To see the services and their versions, we use nmap with the option sV.
+
 Read from the screen at [00:41](https://course.example/cyber-security-essentials-2?t=41):
 
 ```bash
@@ -101,7 +103,7 @@ Status: active
 
 ## Revision questions
 
-> **What is a Port?**
+> **What is a port?**
 >
 > A port is a numbered door through which a program accepts network connections. ([00:07](https://course.example/cyber-security-essentials-2?t=7))
 
@@ -115,15 +117,7 @@ Status: active
 
 > **What does `nmap -sV 192.168.56.10` do?**
 >
-> Rewatch this part to check your answer. ([00:27](https://course.example/cyber-security-essentials-2?t=27))
-
-> **What does `sudo ufw deny 23/tcp` do?**
->
-> Rewatch this part to check your answer. ([00:41](https://course.example/cyber-security-essentials-2?t=41))
-
-> **What does `sudo ufw status` do?**
->
-> Rewatch this part to check your answer. ([00:41](https://course.example/cyber-security-essentials-2?t=41))
+> To see the services and their versions, we use nmap with the option sV. ([00:26](https://course.example/cyber-security-essentials-2?t=26))
 
 > **Fill in the gap: You should never scan a _____ without written permission, because it can be against the law.**
 >
@@ -131,7 +125,7 @@ Status: active
 
 ## Flashcards
 
-- What is a Port? :: A port is a numbered door through which a program accepts network connections.
+- What is a port? :: A port is a numbered door through which a program accepts network connections.
 - What is Nmap? :: Nmap is a tool that shows which ports of a machine are open and which services answer.
 - What is Telnet? :: Telnet is an old protocol that sends passwords without encryption, so replace it with SSH.
 

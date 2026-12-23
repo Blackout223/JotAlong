@@ -44,6 +44,8 @@ Shown in [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at
 nmap -sV 192.168.56.10
 ```
 
+*Said at 00:26:* To see the services and their versions, we use nmap with the option sV.
+
 ### ufw
 
 Shown in [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md) at [00:41](https://course.example/cyber-security-essentials-2?t=41)
@@ -72,11 +74,11 @@ sudo ufw status
 
 ### [1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md)
 
-> **What is a Vulnerability?**
+> **What is a vulnerability?**
 >
 > A vulnerability is a weakness in a system that an attacker can use. ([00:05](https://course.example/cyber-security-essentials-1?t=5))
 
-> **What is a Threat?**
+> **What is a threat?**
 >
 > A threat is anything that could use a vulnerability to cause harm. ([00:10](https://course.example/cyber-security-essentials-1?t=10))
 
@@ -90,7 +92,7 @@ sudo ufw status
 
 ### [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 
-> **What is a Port?**
+> **What is a port?**
 >
 > A port is a numbered door through which a program accepts network connections. ([00:07](https://course.example/cyber-security-essentials-2?t=7))
 
@@ -101,6 +103,10 @@ sudo ufw status
 > **What is Telnet?**
 >
 > Telnet is an old protocol that sends passwords without encryption, so replace it with SSH. ([00:45](https://course.example/cyber-security-essentials-2?t=45))
+
+> **What does `nmap -sV 192.168.56.10` do?**
+>
+> To see the services and their versions, we use nmap with the option sV. ([00:26](https://course.example/cyber-security-essentials-2?t=26))
 
 ## Tools and technologies
 

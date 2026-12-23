@@ -18,22 +18,22 @@ tags:
 
 ## Overview
 
-This course teaches how to control access in the cloud using IAM and policies that list allowed or denied actions. It also explains how to secure a web application by using a Web Application Firewall (WAF) and security groups to control traffic flow. These tools ensure that databases are never directly accessible from the internet and that only necessary actions are permitted.
+This course teaches how to control access in the cloud with IAM and how to secure a cloud web application by using a WAF and security groups. It covers the importance of restricting access to specific ports like SSH and ensuring databases are never directly accessible from the internet.
 
-The course begins by establishing foundational access controls with IAM and the principle of least privilege in Lesson 1. It then applies these security concepts to a specific scenario, explaining how WAFs and security groups work together to protect web applications and databases in Lesson 2. Together, these lessons show that securing an account is the first step, which must then be extended to protecting data and traffic flow within applications. *(added by AI)*
+Lesson 1 establishes the foundation of access control by introducing IAM and the principle of least privilege. Lesson 2 then applies these concepts to network security, explaining how WAFs and security groups work together to protect web applications and databases from unauthorized traffic. *(added by AI)*
 
 ## Lessons
 
 - [1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md): In this lesson we're going to learn how to control access in the cloud with IAM. ([00:00](https://course.example/cloud-security-on-aws-1?t=0))
-- [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md): This lesson explains how to secure a web application by using a Web Application Firewall (WAF) and security groups to control traffic flow, ensuring that databases are never directly accessible from the internet.
+- [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md): This lesson explains how to secure a cloud web application by using a Web Application Firewall (WAF) and security groups to control traffic flow, ensuring that databases are never directly accessible from the internet. It demonstrates how to use AWS commands to identify dangerous open rules and emphasizes the importance of restricting access to specific ports like SSH.
 
 ## Key concepts
 
 - **aws ec2 describe-security-groups**: To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:35](https://course.example/cloud-security-on-aws-2?t=35))
-    - *In simpler words (added by AI):* This command helps you spot security settings that allow anyone on the internet to connect to your server.
+    - *In simpler words (added by AI):* This tool helps you spot security settings that allow anyone on the internet to connect to your servers.
     - Builds on **security group**
 - **database exposure**: You should never open a database to the whole internet, because attackers scan for it all day. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:28](https://course.example/cloud-security-on-aws-2?t=28))
-    - *In simpler words (added by AI):* Leaving a database accessible to everyone makes it an easy target for hackers looking for free data.
+    - *In simpler words (added by AI):* Leaving a database accessible from everywhere makes it an easy target for hackers looking for data.
 - **IAM**: IAM is the AWS service that decides who can do what in your account. ([1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md) at [00:06](https://course.example/cloud-security-on-aws-1?t=6))
 - **IAM policy**: An IAM policy is a JSON document that lists the actions that are allowed or denied. ([1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md) at [00:12](https://course.example/cloud-security-on-aws-1?t=12))
     - Builds on **IAM**
@@ -41,7 +41,7 @@ The course begins by establishing foundational access controls with IAM and the 
 - **security group**: A security group is a virtual firewall that controls the traffic to and from a server. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:13](https://course.example/cloud-security-on-aws-2?t=13))
     - *In simpler words (added by AI):* It works like a digital bouncer, deciding which people (data packets) are allowed to enter or leave your server.
 - **traffic flow**: Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:19](https://course.example/cloud-security-on-aws-2?t=19))
-    - *In simpler words (added by AI):* Traffic flows in a specific order: users hit the firewall, the firewall lets safe traffic to the website, and the website alone talks to the database.
+    - *In simpler words (added by AI):* Traffic flows in a strict order: users hit the firewall, the firewall lets safe traffic to the website, and the website is the only one allowed to talk to the database.
     - Builds on **WAF**
 - **WAF**: A WAF is a web application firewall that blocks harmful requests before they reach your servers. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:06](https://course.example/cloud-security-on-aws-2?t=6))
     - *In simpler words (added by AI):* It acts like a gatekeeper for your website, stopping bad traffic before it hits your computer.
@@ -56,11 +56,15 @@ Shown in [1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Le
 aws sts get-caller-identity --query Arn --output text
 ```
 
+*Said at 00:38:* To check which identity you are using, run aws sts get-caller-identity.
+
 Shown in [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:36](https://course.example/cloud-security-on-aws-2?t=36)
 
 ```bash
 aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0
 ```
+
+*Said at 00:35:* To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter.
 
 *What it does (added by AI):* This command lists all security groups that have a rule allowing traffic from any IP address (0.0.0.0/0).
 
@@ -91,7 +95,7 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 *Text in this diagram:* Users, WAF, Web server, Database
 
-*Screenshot described by AI:* This diagram illustrates the flow of data in a web application security architecture. It shows that users send requests to a Web Application Firewall (WAF), which then forwards them to the web server. The web server subsequently sends the processed data to the database.
+*Screenshot described by AI:* The diagram illustrates the flow of traffic through a web application security stack. It shows that requests originating from 'Users' are first processed by a 'WAF' (Web Application Firewall). The WAF then forwards these requests to a 'Web server'. Finally, the Web server communicates with a 'Database' for data storage and retrieval.
 
 *Diagram redrawn by AI, so check it against the screenshot:*
 
@@ -101,9 +105,9 @@ flowchart LR
     n1["WAF"]
     n2["Web server"]
     n3["Database"]
-    n0 -->|"→"| n1
-    n1 -->|"→"| n2
-    n2 -->|"→"| n3
+    n0 --> n1
+    n1 --> n2
+    n2 --> n3
 ```
 
 ## Important takeaways
@@ -115,20 +119,21 @@ flowchart LR
 
 ### [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md)
 
-- WAF blocks harmful requests before they reach your servers, while security groups control traffic to and from a server to ensure databases are never directly accessible from the internet. ([00:06](https://course.example/cloud-security-on-aws-2?t=6))
-- Traffic flow ensures users first reach the WAF, which passes good requests to the web server, and only the web server can reach the database. ([00:19](https://course.example/cloud-security-on-aws-2?t=19))
+- WAF blocks harmful requests before they reach your servers. ([00:06](https://course.example/cloud-security-on-aws-2?t=6))
+- Security groups control the traffic to and from a server. ([00:13](https://course.example/cloud-security-on-aws-2?t=13))
+- You should never open a database to the whole internet because attackers scan for it all day. ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
 
 ## Revision questions
 
 ### Across the course, written by AI
 
-> **How do you identify security group rules that are open to everyone?**
+> **How do you identify dangerous open rules?**
 >
 > To find rules that are open to everyone, you use aws ec2 describe-security-groups with a filter. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md))
 
-> **Why should you never open a database to the whole internet?**
+> **What is a common mistake to avoid when writing an IAM policy?**
 >
-> You should never open a database to the whole internet because attackers scan for it all day. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md))
+> You should never use a star for both the action and the resource, because that allows everything. ([1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md))
 
 ### [1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md)
 
@@ -144,19 +149,23 @@ flowchart LR
 >
 > Least privilege is the rule that a policy allows only the actions that a job needs. ([00:18](https://course.example/cloud-security-on-aws-1?t=18))
 
+> **What does `aws sts get-caller-identity --query Arn --output text` do?**
+>
+> To check which identity you are using, run aws sts get-caller-identity. ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
+
 ### [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md)
 
-> **What does a WAF do?**
->
-> A WAF blocks harmful requests before they reach your servers. ([00:06](https://course.example/cloud-security-on-aws-2?t=6))
-
-> **How is traffic flow controlled in this setup?**
+> **How does traffic flow through the system?**
 >
 > Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database. ([00:19](https://course.example/cloud-security-on-aws-2?t=19))
 
-> **Why should a database not be exposed to the whole internet?**
+> **Why should you not expose a database to the whole internet?**
 >
-> You should never open a database to the whole internet because attackers scan for it all day. ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
+> You should never open a database to the whole internet, because attackers scan for it all day. ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
+
+> **Which AWS command is used to find rules that are open to everyone?**
+>
+> To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
 
 ## Tools and technologies
 

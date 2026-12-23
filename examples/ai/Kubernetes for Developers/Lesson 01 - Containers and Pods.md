@@ -63,13 +63,15 @@ NAME    READY   STATUS    AGE
 web-1   1/1     Running   8s
 ```
 
+*Said at 00:30:* To see which Pods are running, we use kubectl get pods.
+
 ## Important takeaways
 
 - You should never create Pods directly in production, because nothing restarts them. ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
 
 ## Revision questions
 
-> **What is a Container?**
+> **What is a container?**
 >
 > A container is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
 
@@ -79,7 +81,7 @@ web-1   1/1     Running   8s
 
 > **What does `kubectl get pods` do?**
 >
-> Rewatch this part to check your answer. ([00:31](https://course.example/kubernetes-for-developers-1?t=31))
+> To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
 
 > **Fill in the gap: You should never create _____ directly in production, because nothing restarts them.**
 >
@@ -87,7 +89,7 @@ web-1   1/1     Running   8s
 
 ## Flashcards
 
-- What is a Container? :: A container is a package that holds an application together with everything it needs to run.
+- What is a container? :: A container is a package that holds an application together with everything it needs to run.
 - What is a Pod? :: A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers.
 
 ## Video timestamps

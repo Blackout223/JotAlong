@@ -61,11 +61,15 @@ Read from the screen at [00:18](https://course.example/aws-for-beginners-1?t=18)
 kubectl apply -f deployment.yaml
 ```
 
+*Said at 00:23:* The script connects kubectl to the cluster, applies the manifest and waits for the rollout.
+
 Read from the screen at [00:18](https://course.example/aws-for-beginners-1?t=18):
 
 ```bash
 kubectl rollout status deployment/web
 ```
+
+*Said at 00:23:* The script connects kubectl to the cluster, applies the manifest and waits for the rollout.
 
 ### Code and configuration
 
@@ -97,21 +101,13 @@ kubectl rollout status deployment/web
 >
 > A Pod is the smallest unit that you can schedule on an EKS cluster. ([00:11](https://course.example/aws-for-beginners-1?t=11))
 
-> **What is the Script?**
+> **What is the script?**
 >
 > The script connects kubectl to the cluster, applies the manifest and waits for the rollout. ([00:23](https://course.example/aws-for-beginners-1?t=23))
 
-> **What does `aws eks update-kubeconfig --name shop` do?**
->
-> Rewatch this part to check your answer. ([00:18](https://course.example/aws-for-beginners-1?t=18))
-
 > **What does `kubectl apply -f deployment.yaml` do?**
 >
-> Rewatch this part to check your answer. ([00:18](https://course.example/aws-for-beginners-1?t=18))
-
-> **What does `kubectl rollout status deployment/web` do?**
->
-> Rewatch this part to check your answer. ([00:18](https://course.example/aws-for-beginners-1?t=18))
+> The script connects kubectl to the cluster, applies the manifest and waits for the rollout. ([00:23](https://course.example/aws-for-beginners-1?t=23))
 
 > **Fill in the gap: Always delete a test _____ when you are done, because you pay for every hour that it runs.**
 >
@@ -121,7 +117,7 @@ kubectl rollout status deployment/web
 
 - What is EKS? :: EKS is a managed service that runs the Kubernetes control plane for you.
 - What is a Pod? :: A Pod is the smallest unit that you can schedule on an EKS cluster.
-- What is the Script? :: The script connects kubectl to the cluster, applies the manifest and waits for the rollout.
+- What is the script? :: The script connects kubectl to the cluster, applies the manifest and waits for the rollout.
 
 ## Video timestamps
 

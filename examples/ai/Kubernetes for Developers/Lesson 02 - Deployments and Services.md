@@ -104,6 +104,8 @@ Output on screen:
 deployment.apps/web created
 ```
 
+*Said at 02:05:* I will jump into the terminal and run kubectl apply to create it.
+
 Read from the screen at [02:06](https://course.example/kubernetes-for-developers-2?t=126):
 
 ```bash
@@ -118,6 +120,8 @@ web-5d9c7b8f6d-2xkqp   1/1     Running   0          8s
 web-5d9c7b8f6d-9mzvt   1/1     Running   0          8s
 web-5d9c7b8f6d-tl4hn   1/1     Running   0          8s
 ```
+
+*Said at 02:11:* kubectl get pods shows us the three Pods that are starting up.
 
 Read from the screen at [02:18](https://course.example/kubernetes-for-developers-2?t=138):
 
@@ -225,15 +229,11 @@ spec:
 
 > **What does `kubectl apply -f deployment.yaml` do?**
 >
-> Rewatch this part to check your answer. ([02:06](https://course.example/kubernetes-for-developers-2?t=126))
+> I will jump into the terminal and run kubectl apply to create it. ([02:05](https://course.example/kubernetes-for-developers-2?t=125))
 
 > **What does `kubectl get pods -l app=web` do?**
 >
-> Rewatch this part to check your answer. ([02:06](https://course.example/kubernetes-for-developers-2?t=126))
-
-> **What does `kubectl set image deployment/web nginx=nginx:1.28` do?**
->
-> Rewatch this part to check your answer. ([02:18](https://course.example/kubernetes-for-developers-2?t=138))
+> kubectl get pods shows us the three Pods that are starting up. ([02:11](https://course.example/kubernetes-for-developers-2?t=131))
 
 > **Fill in the gap: You should never create _____ directly in production, because nothing will restart them if the node dies.**
 >

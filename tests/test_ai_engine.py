@@ -53,6 +53,7 @@ FINAL = {
     ],
     "questions": [
         {"question": "Why use a Deployment?", "answer": "It keeps the number of Pods you asked for running."},
+        {"question": "What does this lesson explain?", "answer": "A Deployment keeps the number of Pods running."},
         {"question": "Who invented it?", "answer": "Linus Torvalds during 1991."},
     ],
     "relations": [
@@ -113,6 +114,12 @@ def test_invented_statements_are_dropped_or_labelled(fake, data):
     assert [t.text for t in note.takeaways] == ["Never create Pods directly in production."]
     assert [q.question for q in note.questions] == ["Why use a Deployment?"]
     assert any("left out" in w for w in note.warnings)
+
+
+def test_questions_are_about_the_subject_not_the_lesson(fake, data):
+    questions = [q.question for q in generate(data).questions]
+    assert "Why use a Deployment?" in questions
+    assert "What does this lesson explain?" not in questions
 
 
 def test_model_cannot_change_a_command(fake, data):

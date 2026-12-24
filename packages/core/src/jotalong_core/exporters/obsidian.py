@@ -39,6 +39,7 @@ def find_vaults() -> list[str]:
 class ObsidianExporter(FileExporter):
     name = "obsidian"
     label = "Obsidian"
+    bare = True
 
     def root(self) -> Path:
         return Path(self.settings["obsidian_vault"]).expanduser()
@@ -72,8 +73,9 @@ class ObsidianExporter(FileExporter):
         shown = re.sub(r"\\(.)", r"\1", text).translate(str.maketrans("[]|", "()/"))
         return f"[[{name}|{shown}]]" if name else text
 
-    def end_line(self) -> str:
-        return f"%% {END_MARK} Write below this line. JotAlong never changes it. %%"
+    def end_line(self, note_id: str) -> str:
+        """Obsidian hides this when reading. The id finds the note again after you move or rename it."""
+        return f"%% {END_MARK} Write below this line. JotAlong never changes it. ({note_id}) %%"
 
     def open_url(self, path: Path) -> str:
         file = path.relative_to(self.root()).with_suffix("").as_posix()

@@ -75,8 +75,7 @@ From then on, every note goes into your vault by itself when it is written. Ther
 closed.
 
 **Notes you wrote before this** are still in the old folder. To send one, open the lesson and press **Save to notes app**. To send
-all of them, press **Use this length and timestamps for all my notes** in the settings. Notes that you edited in the dashboard are left
-out, so send those one by one.
+all of them, press **Use this length and timestamps for all my notes** in the settings. Notes that you edited are sent as they are.
 
 You get this:
 
@@ -107,7 +106,7 @@ an existing note. Link to the new note from yours instead, by typing `[[` and it
 
 - The course guide links to each lesson note, and terms link to the lesson that explained them.
 - Questions fold open, so you can test yourself.
-- Course and tags become properties.
+- The file holds only your note. Properties that you add yourself are kept.
 - No Obsidian plugin is needed.
 
 **Your edits are safe.** Write below the last line of a note, and JotAlong will never touch it. If you change the generated part,

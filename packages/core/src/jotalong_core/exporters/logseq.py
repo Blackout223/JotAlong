@@ -36,8 +36,8 @@ class LogseqExporter(FileExporter):
     def body(self, text: str) -> str:
         return outline(plain_callouts(text))
 
-    def end_line(self) -> str:
-        return f"- {super().end_line()}"
+    def end_line(self, note_id: str) -> str:
+        return f"- {super().end_line(note_id)}"
 
 
 def outline(text: str) -> str:

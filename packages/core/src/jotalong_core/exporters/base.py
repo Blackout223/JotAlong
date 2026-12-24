@@ -178,10 +178,39 @@ def plain_callouts(text: str) -> str:
     return _CALLOUT.sub(lambda m: f"> **{m.group(1)}**\n>" if m.group(1) else ">", text)
 
 
+_ABOUT = re.compile(r"^> \[!abstract\][-+]? About this (?:note|guide)\n(?:>.*(?:\n|$))*\n*", re.M)
+_OUR_ID = re.compile(rf"^(?:jotalong|{'|'.join(OLD_NAMES)})_id:", re.M)
+_OUR_TAGS = 6  # "jotalong" and up to five key terms, always at the start of the list
+
+
+def _tag_list(block: str) -> list[str]:
+    return [t.strip().strip("\"'") for t in re.findall(r"^\s+- (.+)$", block, re.M)]
+
+
+def _tags_to_remove(old: str, own_fields: dict[str, str], ours: list[str]) -> bool:
+    """Whether removing our tags could take one along that the person added, so that a backup is worth it."""
+    if not _OUR_ID.search(old):
+        return False
+    return any(t not in ours for t in _tag_list(own_fields.get("tags", ""))[:_OUR_TAGS])
+
+
+def _own_properties(old: str, own_fields: dict[str, str], fields: dict[str, Any]) -> dict[str, str]:
+    """The properties that the person added. Ours are left out, also those that an older version wrote."""
+    if not _OUR_ID.search(old):
+        return own_fields
+    kept = {k: v for k, v in own_fields.items() if k not in fields}
+    added = [t for t in _tag_list(own_fields.get("tags", ""))[_OUR_TAGS:] if t not in fields["tags"]]
+    if added:
+        kept["tags"] = yaml_block("tags", added)
+    # A value that was empty this time, such as a course that was removed, is still one of ours.
+    return {k: v for k, v in kept.items() if k not in ("title", "course", "lesson", "source", "platform", "created")}
+
+
 class FileExporter:
     """Writes one Markdown file per lesson under a root folder, next to its screenshots."""
 
     name = label = ""
+    bare = False  # only the note itself: no properties and no box about the note
 
     def __init__(self, settings: dict[str, Any], home: Path) -> None:
         self.settings, self.home = settings, home
@@ -209,7 +238,7 @@ class FileExporter:
     def body(self, text: str) -> str:
         return text
 
-    def end_line(self) -> str:
+    def end_line(self, note_id: str) -> str:
         return f"<!-- {END_MARK} Write below this line. JotAlong never changes it. -->"
 
     def open_url(self, path: Path) -> str:
@@ -225,31 +254,37 @@ class FileExporter:
         if not ok:
             raise ExportError(message)
         fields = frontmatter(bundle)
-        path = self._existing(bundle, fields["jotalong_id"])
+        note_id = fields["jotalong_id"]
+        path = self._existing(bundle, note_id)
         wanted = self.note_path(bundle)
         old = None
         if path is None:
             path = _free(wanted)
         else:
             old = path.read_text("utf-8")
-            if self._renamed(bundle, path, wanted):
+            if self._renamed(bundle, path, wanted) and _has_id(path, note_id):
                 path = path.rename(_free(_ready(wanted)))
-        body = self.body(self._links(bundle, path)).strip()
+        text = _ABOUT.sub("", self._links(bundle, path), count=1) if self.bare else self._links(bundle, path)
+        body = self.body(text).strip()
         if old is not None:
             own_fields, old_body, own_text = split_note(old)
             previous = (bundle.previous or {}).get("hash", "")
             if digest(old_body) != previous and digest(old_body) != digest(body) and not force:
                 message = f"You edited this note in {self.label}, so it was left as it is."
                 return Result("kept", str(path), previous, message, self.open_url(path))
-            if force:
+            lost = self.bare and _tags_to_remove(old, own_fields, fields["tags"])
+            if force or lost:
                 backup = _ready(self.home / "backups" / f"{datetime.now():%Y%m%d-%H%M%S}-{path.name}")
                 shutil.copy2(path, backup)
         else:
             own_fields, own_text = {}, "\n## My notes\n\n"
-        blocks = {k: yaml_block(k, v) for k, v in fields.items()}
-        blocks.update({k: v for k, v in own_fields.items() if k not in fields or k == "tags"})
-        head = "---\n" + "\n".join(blocks.values()) + "\n---\n"
-        content = f"{head}\n{body}\n\n{self.end_line()}\n{own_text}"
+        if self.bare:
+            blocks = _own_properties(old or "", own_fields, fields)
+        else:
+            blocks = {k: yaml_block(k, v) for k, v in fields.items()}
+            blocks.update({k: v for k, v in own_fields.items() if k not in fields or k == "tags"})
+        head = "---\n" + "\n".join(blocks.values()) + "\n---\n\n" if blocks else ""
+        content = f"{head}{body}\n\n{self.end_line(note_id)}\n{own_text}"
         status = "unchanged" if content == old else "written"
         if content != old:
             tmp = _ready(path).with_name(f".{path.name}.tmp")
@@ -276,7 +311,8 @@ class FileExporter:
             for path in root.rglob("*.md"):
                 if not any(p.startswith(".") for p in path.relative_to(root).parts) and _has_id(path, note_id):
                     return path
-        return None
+        # The line with the id was deleted. What the file holds decides whether it may be written to.
+        return last if bundle.previous and candidates[0] == last and last.is_file() else None
 
     def _links(self, bundle: Bundle, path: Path) -> str:
         def frame(match: re.Match[str]) -> str:
@@ -309,7 +345,7 @@ class FileExporter:
 def _has_id(path: Path, note_id: str) -> bool:
     try:
         with path.open(encoding="utf-8", errors="replace") as f:
-            return note_id in f.read(2000)
+            return note_id in f.read()
     except OSError:
         return False
 

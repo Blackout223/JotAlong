@@ -383,12 +383,22 @@ class Pipeline:
             stored = self.store.note(lesson.id)
             if stored["edited"]:
                 kept += 1
+                self._export_quietly(lambda n=lesson.id: self.export(n))
             elif lesson.state not in ("queued", "processing"):
                 self.restyle(lesson.id, self.config["note_length"], self.config["timestamps"])
                 done += 1
         for course in self.store.courses():
             self.course_changed(course["id"])
+            guide = self.store.guide(course["id"])
+            if guide and guide["edited"]:
+                self._export_quietly(lambda n=course["id"]: self.export_guide(n))
         return done, kept
+
+    def _export_quietly(self, work: Callable[[], Any]) -> None:
+        try:
+            work()
+        except (ExportError, OSError) as error:
+            log.warning("export failed: %s", type(error).__name__)
 
     # Course guides
 

@@ -150,7 +150,8 @@ stateDiagram-v2
 
 ## Exporting without losing edits
 
-Each exported file has an id in its properties and a line that ends the generated part. JotAlong remembers a hash of
+Each exported file has an id and a line that ends the generated part. The id is in the properties, or in that line for Obsidian,
+where notes have no properties of ours. If somebody deletes the line, the note is left alone. JotAlong remembers a hash of
 that part.
 
 - Text below the line, extra properties and your own tags are always kept.

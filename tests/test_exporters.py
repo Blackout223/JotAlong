@@ -147,6 +147,46 @@ def test_obsidian(ready):
     assert result.open_url.startswith("obsidian://open?vault=My%20Vault&file=Courses%2FAWS")
 
 
+def test_obsidian_notes_hold_only_the_note(ready, monkeypatch):
+    from jotalong_core.exporters.obsidian import ObsidianExporter
+
+    app, lesson = ready
+    vault = app.home / "Vault"
+    (vault / ".obsidian").mkdir(parents=True)
+    app.config.update({"destination": "obsidian", "obsidian_vault": str(vault)})
+    # A note as versions up to 0.2.0 wrote it, with a property, a tag and a line of the person's own.
+    monkeypatch.setattr(ObsidianExporter, "bare", False)
+    path = Path(app.pipeline.export(lesson).target)
+    old = path.read_text("utf-8")
+    assert old.startswith("---\njotalong_id") and "About this note" in old
+    old = old.replace("  - iam-role\n", "  - iam-role\n  - b\n  - c\n  - d\n  - e\n  - my-exam\nstatus: reviewed\n")
+    path.write_text(old + "Ask about SCPs.\n", "utf-8")
+
+    monkeypatch.undo()
+    assert app.pipeline.export(lesson).status == "written"
+    text = path.read_text("utf-8")
+    assert text.startswith("---\nstatus: reviewed\ntags:\n  - my-exam\n---\n\n# IAM") and "About this" not in text
+    assert text.endswith("Ask about SCPs.\n") and "## Key concepts" in text
+    assert app.pipeline.export(lesson).status == "unchanged"
+    assert len(list((app.home / "backups").iterdir())) == 1  # b to e could have been the person's own tags
+
+    # Without properties of the person's own there is no such block, and a moved note is still found.
+    path.write_text(text.split("---\n\n", 1)[1], "utf-8")
+    moved = vault / "Archive" / "roles.md"
+    moved.parent.mkdir()
+    path.rename(moved)
+    app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", "short-lived"))
+    assert app.pipeline.export(lesson).target == str(moved)
+    text = moved.read_text("utf-8")
+    assert text.startswith("# IAM") and "short-lived" in text and text.endswith("Ask about SCPs.\n")
+
+    # When the line with the id is gone, the note is left alone instead of written a second time.
+    moved.write_text(re.sub(r"%% jotalong:end.*\n", "", text), "utf-8")
+    app.store.save_note(lesson, "rules", {"memory": {}}, NOTE)
+    assert app.pipeline.export(lesson).status == "kept"
+    assert len(list(vault.rglob("*.md"))) == 1
+
+
 def test_an_existing_obsidian_folder_keeps_its_name_and_its_notes(ready):
     app, lesson = ready
     vault, folder = app.home / "Vault", "Study/#Security+ [2026]"

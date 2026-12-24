@@ -165,7 +165,7 @@ def test_guide_joins_the_course(two):
     assert text.count("kubectl apply -f web.yaml") == 1
     assert f"Shown in [1. Pods](lesson:{first}) at [00:02](https://learn.test/1?t=2). Also in [2. Dep" in text
     assert text.count("kind: Deployment") == 1 and "  replicas: 3" in text and "**web.yaml** · Shown in" in text
-    assert "*Text in this diagram:* Web server 1, Users" in text
+    assert "Text in this diagram" not in text
 
 
 def test_every_line_of_a_guide_comes_from_a_note(two):

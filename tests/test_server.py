@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import time
 import wave
 
@@ -276,6 +277,36 @@ def test_own_template(app):
     app.pipeline.drain()
     text = app.store.note(lesson)["markdown"]
     assert "## Exam points" in text and text.count("\n## ") == 1
+
+
+def test_a_note_can_be_shorter_and_without_times(client):
+    lesson = client.post("/api/capture/lesson", json=LESSON).json()["id"]
+    client.post(f"/api/capture/{lesson}/cues", json=cues())
+    client.post(f"/api/lessons/{lesson}/write")
+    until(client, lesson, "done")
+    path = f"/api/lessons/{lesson}"
+    note = client.get(path).json()["note"]
+    assert note["look"] == {"length": "short", "timestamps": True} and "00:0" in note["markdown"]
+
+    assert client.post(f"{path}/look", json={"length": "short", "timestamps": False}).status_code == 200
+    plain = client.get(path).json()["note"]["markdown"]
+    assert not re.search(r"\d\d:\d\d", plain.split("## ", 1)[1]) and "smallest unit" in plain
+    client.post(f"{path}/look", json={"length": "full", "timestamps": True})
+    full = client.get(path).json()["note"]["markdown"]
+    assert "00:0" in full and len(full) > len(plain)
+    assert client.post(f"{path}/look", json={"length": "huge", "timestamps": True}).status_code == 422
+
+    # For all notes at once, except those the person edited.
+    client.put("/api/settings", json={"timestamps": False})
+    assert client.post("/api/look").json() == {"changed": 1, "kept": 0}
+    assert client.get(path).json()["note"]["markdown"] == plain
+    client.put(f"{path}/note", json={"markdown": "# Mine"})
+    assert client.post("/api/look").json() == {"changed": 0, "kept": 1}
+    assert client.get(path).json()["note"]["markdown"] == "# Mine"
+
+    asked = client.get(f"{path}/questions").json()
+    assert asked["title"] == "Pods" and all(q["answer"] and q["lesson"] == lesson for q in asked["questions"])
+    assert asked["questions"]
 
 
 def test_watching_on_while_the_note_is_written_is_not_lost(app, monkeypatch):

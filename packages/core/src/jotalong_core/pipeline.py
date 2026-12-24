@@ -23,7 +23,7 @@ from .course import build_guide
 from .exporters.base import Bundle, ExportError, Result, fill_template, note_template
 from .guide import GuideRenderer
 from .media import changed, is_blank, open_image, signature
-from .models import Cue, Lesson
+from .models import Cue, Lesson, LessonData, Note
 from .render import Renderer
 from .storage import Store
 from .templates import BUILT_IN, load_templates
@@ -342,10 +342,7 @@ class Pipeline:
         if _edited_since(before, self.store.note(lesson_id)):
             self._settle(lesson_id, "done", "You edited this note while it was written again, so yours was kept.")
             return
-        templates = load_templates(self.store.home)
-        template = templates.get(settings["template"], BUILT_IN["study"])
-        markdown = Renderer(data, note, template, settings["max_screenshots"]).render()
-        self.store.save_note(lesson_id, note.engine, note.to_dict(), markdown)
+        self._save(data, note, settings["note_length"], settings["timestamps"])
         try:
             result = self.export(lesson_id)
             self._settle(lesson_id, "done", result.message)
@@ -357,6 +354,41 @@ class Pipeline:
             log.warning("export of lesson %s failed: %s", lesson_id, type(error).__name__)
             self._settle(lesson_id, "done", f"Not exported: unexpected {type(error).__name__}")
         self.course_changed(self.store.course_of(lesson_id))
+
+    def _save(self, data: LessonData, note: Note, length: str, times: bool) -> None:
+        settings = self.config.all()
+        template = load_templates(self.store.home).get(settings["template"], BUILT_IN["study"])
+        markdown = Renderer(data, note, template, settings["max_screenshots"], length != "full", times).render()
+        look = {"length": length, "timestamps": times}
+        self.store.save_note(data.lesson.id, note.engine, {**note.to_dict(), "look": look}, markdown)
+
+    def restyle(self, lesson_id: int, length: str, times: bool) -> str:
+        """Print a stored note again, shorter or longer or without times. Nothing is written anew, so it is instant."""
+        lesson, stored = self.store.lesson(lesson_id), self.store.note(lesson_id)
+        if not lesson or not stored:
+            raise NoteError("This lesson has no note yet.")
+        if lesson.state in ("queued", "processing"):
+            raise NoteError("This note is being written. Try again when it is ready.")
+        data = self.store.lesson_data(lesson_id, self.config["notes_scope"])
+        self._save(data, Note.from_dict(stored["data"]), length, times)
+        try:
+            return self.export(lesson_id).message
+        except (ExportError, OSError) as error:
+            return f"Not exported: {error}"
+
+    def restyle_all(self) -> tuple[int, int]:
+        """Give all notes the look from the settings. Returns how many changed, and how many were kept as edited."""
+        kept = done = 0
+        for lesson, _ in self.store.notes():
+            stored = self.store.note(lesson.id)
+            if stored["edited"]:
+                kept += 1
+            elif lesson.state not in ("queued", "processing"):
+                self.restyle(lesson.id, self.config["note_length"], self.config["timestamps"])
+                done += 1
+        for course in self.store.courses():
+            self.course_changed(course["id"])
+        return done, kept
 
     # Course guides
 
@@ -407,7 +439,7 @@ class Pipeline:
                 engine(settings).course(guide)
         elif old["ai"] and self.allow_ai:
             guide.restore_ai(old["ai"])
-        markdown = GuideRenderer(guide).render()
+        markdown = GuideRenderer(guide, self.config["timestamps"]).render()
         if _edited_since(old, self.store.guide(course_id)):
             return "You edited this guide while it was written again, so yours was kept."
         self.store.save_guide(course_id, guide.engine, guide.ai_part() if guide.engine != "rules" else None, markdown)

@@ -117,6 +117,10 @@ sudo ufw status
 - **HTTPS**: [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 - **Nginx**: [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 
+## Links to your other courses
+
+- **Least privilege** is also explained in [Cloud Security on AWS: Identity and Least Privilege](../Cloud%20Security%20on%20AWS/Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md)
+
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 
 ## My notes

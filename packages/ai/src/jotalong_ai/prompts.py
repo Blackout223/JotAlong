@@ -12,7 +12,8 @@ Rules:
 - Write notes, not a transcript and not a report. Put the idea in your own plain words, and do not copy whole
   sentences from the lines. State the fact itself: "Back up the disk before an upgrade", never "The instructor says that
   users can back up" or "A backup is described as".
-- One idea for each point, in at most 25 words. Start with the thing it is about, or with what to do.
+- One idea for each point, in at most 18 words. The reader wants to remember it, so leave out every
+  word that adds nothing. Start with the thing it is about, or with what to do.
 - Each point must make sense to a reader who has not seen the video. Say how or why when the lines say it.
 - What happened in a demonstration only matters for what it teaches. Leave out what the instructor clicked or saw.
 - Keep names, commands, options, numbers and file names exactly as they are written.
@@ -58,7 +59,7 @@ def vision_prompt(title: str, topic: str, seen: list[str]) -> str:
     if seen:
         out.append("Text in it:\n" + "\n".join(seen))
     out.append(
-        "Say what it shows. Then describe it: for a diagram, chart or architecture, explain in at most three sentences"
+        "Say what it shows. Then describe it: for a diagram, chart or architecture, explain in one or two sentences"
         " what the parts are and how they are connected. For a program or a terminal, say in one sentence what is being"
         " done. If it is a diagram, list every arrow once. An arrow goes from one box straight to the next box: give"
         " the text in the first box, the text in the second box, and the words written on the arrow line itself, which"
@@ -120,8 +121,9 @@ def part_prompt(
     out.append(
         "Write: a short title for this part, a summary of one or two sentences, the important points"
         " (four to seven facts or steps, never what the lesson is about), every term"
-        " that is defined or explained here or on the slides (with a one-sentence definition, and an everyday"
-        " explanation or comparison in simpler words), and the examples the instructor gives, each told in one or two"
+        " that is defined or explained here or on the slides (with a definition in one"
+        " sentence of at most 20 words, and an everyday explanation or"
+        " comparison in simpler words), and the examples the instructor gives, each told in one or two"
         " sentences that say what it shows."
     )
     return "\n\n".join(out)

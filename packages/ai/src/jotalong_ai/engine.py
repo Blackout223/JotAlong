@@ -317,13 +317,23 @@ def _plain(text: str) -> str:
 
 
 def _overlooked(rules: Note, start: float, end: float, points: list[Item]) -> list[Item]:
-    """The outline of each slide that the model's points do not cover, copied from the screen."""
-    shown = [p for t in rules.topics for p in t.points if p.origin == "screen" and start <= (p.t or 0) < end]
+    """The outline of each slide that the model's points do not cover, with what the instructor said about its lines."""
+    slides: dict[float | None, list[Item]] = {}
+    for topic in rules.topics:
+        last = None
+        for point in topic.points:
+            if point.origin == "screen":
+                last = slides.setdefault(point.t, [])
+            elif not point.level:
+                last = None
+            if last is not None:
+                last.append(point)
     out = []
-    for t in dict.fromkeys(p.t for p in shown):
-        slide = [p for p in shown if p.t == t]
-        covered = sum(any(similarity(p.text, x.text) > 0.5 for x in points) for p in slide)
-        out += slide if covered < 0.7 * len(slide) else []
+    for t, slide in slides.items():
+        shown = [p for p in slide if p.origin == "screen"]
+        covered = sum(any(similarity(p.text, x.text) > 0.5 for x in points) for p in shown)
+        if start <= (t or 0) < end and covered < 0.7 * len(shown):
+            out += slide
     return out
 
 

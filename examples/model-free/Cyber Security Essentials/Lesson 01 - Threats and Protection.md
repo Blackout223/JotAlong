@@ -21,12 +21,6 @@ tags:
 >
 > Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
-## Overview
-
-In this lesson we're going to learn the basic words of cyber security. ([00:00](https://course.example/cyber-security-essentials-1?t=0))
-
-Main terms: Multi-factor authentication, passwords, vulnerability.
-
 ## Important takeaways
 
 - Always turn on multi-factor authentication, because a stolen password alone is then not enough ([00:37](https://course.example/cyber-security-essentials-1?t=37))
@@ -36,8 +30,6 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 - A **vulnerability** is a weakness in a system that an attacker can use. ([00:05](https://course.example/cyber-security-essentials-1?t=5))
 - A **threat** is anything that could use a vulnerability to cause harm. ([00:10](https://course.example/cyber-security-essentials-1?t=10))
 - **Phishing** is an attack that tricks people into giving away passwords or opening a harmful file. ([00:15](https://course.example/cyber-security-essentials-1?t=15))
-- **Multi-factor authentication** is a login that asks for a second proof, such as a code from your phone. ([00:30](https://course.example/cyber-security-essentials-1?t=30))
-- **Least privilege** is the rule that every person and program gets only the access it needs. ([00:43](https://course.example/cyber-security-essentials-1?t=43))
 
 ## Lesson notes
 
@@ -45,14 +37,10 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 
 *[00:00](https://course.example/cyber-security-essentials-1?t=0) to 00:49*
 
-*On the slide at [00:31](https://course.example/cyber-security-essentials-1?t=31):*
-
-- Multi-factor authentication
-- Least privilege
+- **Multi-factor authentication** is a login that asks for a second proof, such as a code from your phone.
+- **Least privilege** is the rule that every person and program gets only the access it needs.
 
 ![Screenshot at 00:01](Attachments/Cyber-Security-Essentials-1-1.jpg)
-
-![Screenshot at 00:31](Attachments/Cyber-Security-Essentials-1-2.jpg)
 
 ## Practical examples
 
@@ -83,10 +71,6 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 > **What is least privilege?**
 >
 > Least privilege is the rule that every person and program gets only the access it needs. ([00:43](https://course.example/cyber-security-essentials-1?t=43))
-
-> **Fill in the gap: Always turn on _____, because a stolen password alone is then not enough**
->
-> Multi-factor authentication ([00:37](https://course.example/cyber-security-essentials-1?t=37))
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

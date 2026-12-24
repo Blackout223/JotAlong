@@ -117,8 +117,6 @@ spec:
 
 ![Diagram from the lesson](Attachments/Kubernetes-for-Developers-7-21.jpg)
 
-*Text in this diagram:* Pod 1, Users, Ingress, Service: web, Pod 2
-
 ## Important takeaways
 
 ### [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)

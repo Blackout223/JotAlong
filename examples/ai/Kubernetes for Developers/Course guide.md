@@ -117,8 +117,6 @@ spec:
 
 ![Diagram from the lesson](Attachments/Kubernetes-for-Developers-7-21.jpg)
 
-*Text in this diagram:* Pod 1, Users, Ingress, Service: web, Pod 2
-
 ## Important takeaways
 
 ### [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)
@@ -185,6 +183,10 @@ spec:
 - **kubectl**: [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md), [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Kubernetes**: [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md), [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Nginx**: [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
+
+## Links to your other courses
+
+- **Pod** is also explained in [AWS for Beginners: Containers on EKS](../AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md)
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

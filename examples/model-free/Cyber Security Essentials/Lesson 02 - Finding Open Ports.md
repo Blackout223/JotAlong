@@ -23,12 +23,6 @@ tags:
 >
 > Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
-## Overview
-
-In this lesson we're going to learn how to find open ports on our own lab server with Nmap. ([00:00](https://course.example/cyber-security-essentials-2?t=0))
-
-Main terms: port, Nmap, open ports, machine, services, Telnet.
-
 ## Important takeaways
 
 - Never scan a machine without written permission, because it can be against the law ([00:20](https://course.example/cyber-security-essentials-2?t=20))
@@ -45,21 +39,11 @@ Main terms: port, Nmap, open ports, machine, services, Telnet.
 
 *[00:00](https://course.example/cyber-security-essentials-2?t=0) to 00:51*
 
-*On the slide at [00:01](https://course.example/cyber-security-essentials-2?t=1):*
-
 - Every service listens on a port
 - Scan only what you may scan
-
-*More detail:*
-
-- To see the services and their versions, we use nmap with the option sV ([00:26](https://course.example/cyber-security-essentials-2?t=26))
 - An old version can have a known vulnerability, and an open port that nobody needs is a vulnerability too ([00:32](https://course.example/cyber-security-essentials-2?t=32))
 
 ![Screenshot at 00:01](Attachments/Cyber-Security-Essentials-2-3.jpg)
-
-![Screenshot at 00:27](Attachments/Cyber-Security-Essentials-2-4.jpg)
-
-![Screenshot at 00:41](Attachments/Cyber-Security-Essentials-2-5.jpg)
 
 ## Technical notes
 

@@ -25,11 +25,7 @@ tags:
 
 ## Overview
 
-In this lesson we're going to learn about Deployments and Services in Kubernetes. ([00:08](https://course.example/kubernetes-for-developers-2?t=8))
-
 By the end you will be able to roll out a new version of an application without any downtime. ([00:14](https://course.example/kubernetes-for-developers-2?t=14))
-
-Topics, in order: Deployments and Services; Deployments; Kubectl and image; Services.
 
 ## Important takeaways
 
@@ -37,24 +33,19 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 - The most important setting here is maxUnavailable, which limits how many Pods can be down during the update ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
 - Labels are how everything in Kubernetes finds everything else ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
 - To summarize, use Deployments to manage Pods and use Services to reach them ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
-- Always set resource requests and limits on your containers, because the scheduler depends on them ([03:29](https://course.example/kubernetes-for-developers-2?t=209))
 
 ## Key concepts
 
 - A **Pod** is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:26](https://course.example/kubernetes-for-developers-2?t=26))
 - A **Deployment** is a controller that keeps the number of Pods you asked for running at all times. ([01:11](https://course.example/kubernetes-for-developers-2?t=71))
-- A **rolling update** means that old Pods are replaced a few at a time, so users never see an outage. ([01:29](https://course.example/kubernetes-for-developers-2?t=89))
 - A **Service** is a stable network address in front of a group of Pods. ([02:33](https://course.example/kubernetes-for-developers-2?t=153))
 - **ClusterIP** is the default type, and it is only reachable from inside the cluster. ([02:57](https://course.example/kubernetes-for-developers-2?t=177))
-- **LoadBalancer** asks your cloud provider for a real load balancer with a public address. ([03:09](https://course.example/kubernetes-for-developers-2?t=189))
 
 ## Lesson notes
 
 ### Deployments and Services
 
 *[00:00](https://course.example/kubernetes-for-developers-2?t=0) to 01:07*
-
-*On the slide at [00:22](https://course.example/kubernetes-for-developers-2?t=22):*
 
 - What is a Pod?
     - Smallest deployable unit
@@ -66,21 +57,14 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-6-13.jpg)
 
-![Screenshot at 00:22](Attachments/Kubernetes-for-Developers-6-14.jpg)
-
 ### Deployments
 
 *[01:07](https://course.example/kubernetes-for-developers-2?t=67) to 01:44*
 
-*On the slide at [01:08](https://course.example/kubernetes-for-developers-2?t=68):*
-
 - Keep N Pods running
 - Deployment > ReplicaSet > Pod
-- Rolling updates
+- A **rolling update** means that old Pods are replaced a few at a time, so users never see an outage.
 - maxUnavailable
-
-*More detail:*
-
 - When you change the image of a Deployment, Kubernetes performs a rolling update ([01:24](https://course.example/kubernetes-for-developers-2?t=84))
 
 ![Screenshot at 01:08](Attachments/Kubernetes-for-Developers-6-15.jpg)
@@ -89,41 +73,26 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 *[01:45](https://course.example/kubernetes-for-developers-2?t=105) to 02:29*
 
-- kubectl get pods shows us the three Pods that are starting up ([02:11](https://course.example/kubernetes-for-developers-2?t=131))
 - To release a new version we use kubectl set image, and then we watch the rollout status ([02:17](https://course.example/kubernetes-for-developers-2?t=137))
 
 ![Screenshot at 01:46](Attachments/Kubernetes-for-Developers-6-16.jpg)
-
-![Screenshot at 02:06](Attachments/Kubernetes-for-Developers-6-17.jpg)
-
-![Screenshot at 02:18](Attachments/Kubernetes-for-Developers-6-18.jpg)
 
 ### Services
 
 *[02:30](https://course.example/kubernetes-for-developers-2?t=150) to 03:40*
 
-*On the slide at [02:31](https://course.example/kubernetes-for-developers-2?t=151):*
-
 - Stable address for Pods
 - ClusterlP (default)
 - NodePort
     - NodePort opens a port on every node, which is handy for testing but not recommended for production ([03:02](https://course.example/kubernetes-for-developers-2?t=182))
-- LoadBalancer
-
-*On the slide at [03:24](https://course.example/kubernetes-for-developers-2?t=204):*
-
+- **LoadBalancer** asks your cloud provider for a real load balancer with a public address.
 - Recap
     - Deployments manage Pods
     - Services expose Pods
     - Set requests and limits
-
-*More detail:*
-
 - The Service uses a label selector to find the Pods, and it load balances the traffic between them ([02:45](https://course.example/kubernetes-for-developers-2?t=165))
 
 ![Screenshot at 02:31](Attachments/Kubernetes-for-Developers-6-19.jpg)
-
-![Screenshot at 03:24](Attachments/Kubernetes-for-Developers-6-20.jpg)
 
 ## Technical notes
 
@@ -224,7 +193,6 @@ spec:
 
 ## Practical examples
 
-- Imagine you run an online shop and the checkout Pod crashes at midnight. If you created that Pod by hand, the checkout stays down until somebody wakes up and starts it again. ([00:53](https://course.example/kubernetes-for-developers-2?t=53))
 - In the real world, a web shop would expose the frontend with a LoadBalancer and keep the database on ClusterIP ([03:15](https://course.example/kubernetes-for-developers-2?t=195))
 
 ## How the ideas connect
@@ -253,41 +221,6 @@ spec:
 > **What is ClusterIP?**
 >
 > ClusterIP is the default type, and it is only reachable from inside the cluster. ([02:57](https://course.example/kubernetes-for-developers-2?t=177))
-
-> **What is LoadBalancer?**
->
-> LoadBalancer asks your cloud provider for a real load balancer with a public address. ([03:09](https://course.example/kubernetes-for-developers-2?t=189))
-
-> **What does `kubectl apply -f deployment.yaml` do?**
->
-> I will jump into the terminal and run kubectl apply to create it. ([02:05](https://course.example/kubernetes-for-developers-2?t=125))
-
-> **What does `kubectl get pods -l app=web` do?**
->
-> kubectl get pods shows us the three Pods that are starting up. ([02:11](https://course.example/kubernetes-for-developers-2?t=131))
-
-> **Fill in the gap: Never create _____ directly in production, because nothing will restart them if the node dies**
->
-> Pods ([00:47](https://course.example/kubernetes-for-developers-2?t=47))
-
-> **Fill in the gap: The most important setting here is _____, which limits how many Pods can be down during the update**
->
-> maxUnavailable ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
-
-> **Fill in the gap: _____ are how everything in Kubernetes finds everything else**
->
-> labels ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
-
-> **Fill in the gap: To summarize, use Deployments to manage Pods and use _____ to reach them**
->
-> Services ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
-
-## Video timestamps
-
-- [00:00](https://course.example/kubernetes-for-developers-2?t=0) Deployments and Services
-- [01:07](https://course.example/kubernetes-for-developers-2?t=67) Deployments
-- [01:45](https://course.example/kubernetes-for-developers-2?t=105) Kubectl and image
-- [02:30](https://course.example/kubernetes-for-developers-2?t=150) Services
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

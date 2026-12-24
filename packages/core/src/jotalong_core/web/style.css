@@ -60,6 +60,11 @@ li { margin-bottom: 6px; }
 mark { background: light-dark(#f7e3a8, #5c4a14); color: inherit; }
 
 .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 26px; }
+.look { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 22px; font-size: 14px; color: var(--soft); }
+.look select { width: auto; padding: 4px 8px; }
+.look .check { margin-left: 12px; }
+.quiz h2 { margin-bottom: 14px; }
+.quiz .bar { margin-bottom: 0; align-items: center; }
 .tabs { display: flex; gap: 22px; margin: 22px 0; border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; background: none; border-radius: 0; padding: 8px 0; color: var(--soft); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs a { padding: 8px 0; color: var(--soft); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }

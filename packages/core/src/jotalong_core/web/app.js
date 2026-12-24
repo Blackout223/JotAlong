@@ -286,6 +286,7 @@ async function lessonPage(id, tab = "note") {
 
   const bar = h("div", { className: "bar" },
     write,
+    note?.questions > 0 && button("Test yourself", () => (location.hash = `#/test/lesson/${id}`)),
     note && button("Edit", () => editor(`lessons/${id}/note`, note.markdown, body, () => lessonPage(id))),
     note && button("Save to notes app", () => send(`lessons/${id}`)),
     note && button("Anki cards", async () => {
@@ -324,8 +325,9 @@ async function lessonPage(id, tab = "note") {
   message();
   view.replaceChildren(
     ...(note ? [] : [h("h1", {}, lesson.title)]),
-    line,
-    bar, tabBar, body,
+    line, bar, tabBar,
+    ...(tab === "note" && note && !busy ? [lookBar(id, note, reload)] : []),
+    body,
   );
   // While a video plays, its transcript grows all the time. That is only news on the tab that shows it.
   const news = (d) => JSON.stringify([
@@ -334,6 +336,82 @@ async function lessonPage(id, tab = "note") {
     tab === "transcript" && d.transcript, tab === "screenshots" && d.frames,
   ]);
   follow(`lessons/${id}`, data, news, message, reload);
+}
+
+/** Change how a note looks. It is printed again from what is stored, so this does not start the AI model. */
+function lookBar(id, note, reload) {
+  const length = h("select", { id: "look-length" },
+    ...[["short", "Short"], ["full", "Full"]].map(([value, label]) =>
+      h("option", { value, selected: value === note.look.length }, label)));
+  const times = h("input", { id: "look-times", type: "checkbox", checked: note.look.timestamps });
+  const change = async () => {
+    if (note.edited && !confirm("You edited this note. Changing how it looks replaces your changes. Continue?")) return reload();
+    try {
+      const { message } = await api("POST", `lessons/${id}/look`, { length: length.value, timestamps: times.checked });
+      if (message) toast(message);
+    } catch (error) {
+      toast(error.message);
+    }
+    await reload();
+  };
+  length.onchange = times.onchange = change;
+  return h("div", { className: "look" },
+    h("label", { for: "look-length" }, "Length"), length,
+    h("span", { className: "check" }, times, h("label", { for: "look-times" }, "Timestamps")));
+}
+
+/** Questions one at a time. Those you did not know come back until you do. */
+async function testPage(kind, id) {
+  const mine = ++opened;
+  const { title, questions } = await api("GET", `${kind}s/${id}/questions`);
+  if (mine !== opened) return;
+  const back = `#/${kind}/${id}`;
+  let queue = questions.map((q) => ({ ...q, order: Math.random() })).sort((a, b) => a.order - b.order);
+  let known = 0;
+  const first = new Set();
+  const card = h("section", { className: "now quiz" });
+  card.setAttribute("aria-live", "polite");
+  const count = h("p", { className: "meta" });
+  const ask = () => {
+    count.textContent = `${known} of ${questions.length} known`;
+    if (!queue.length) {
+      const again = first.size;
+      card.replaceChildren(
+        h("h2", {}, questions.length ? "You know them all" : "No questions yet"),
+        h("p", {}, questions.length
+          ? again ? `${again} of ${questions.length} needed another try.` : "Every answer was right the first time."
+          : "Questions come with a note. Write the note first."),
+        h("div", { className: "bar" },
+          questions.length > 0 && button("Start again", () => testPage(kind, id), "primary"),
+          h("a", { href: back }, "Back to the notes")));
+      return;
+    }
+    const [q, ...rest] = queue;
+    const answer = h("p", { hidden: true }, q.answer, h("br"), h("small", {}, h("a", { href: `#/lesson/${q.lesson}` }, q.title)));
+    const rate = h("div", { className: "bar", hidden: true },
+      button("I knew it", () => {
+        known += 1;
+        queue = rest;
+        ask();
+      }, "primary"),
+      button("Ask me again", () => {
+        first.add(q);
+        queue = [...rest, q];
+        ask();
+      }));
+    const show = h("div", { className: "bar" }, button("Show the answer", () => {
+      answer.hidden = rate.hidden = false;
+      show.hidden = true;
+      rate.querySelector("button").focus();
+    }, "primary"));
+    card.replaceChildren(h("h2", {}, q.question), answer, show, rate);
+    show.querySelector("button").focus();
+  };
+  view.replaceChildren(
+    h("h1", {}, "Test yourself"),
+    h("p", { className: "lead" }, h("a", { href: back }, title), ". Say the answer to yourself first, then look."),
+    count, card);
+  ask();
 }
 
 /** Export a lesson or a course guide to the notes app. */
@@ -424,6 +502,7 @@ async function coursePage(id) {
         await api("POST", `courses/${id}/guide`);
         await coursePage(id);
       }, written ? "" : "primary"),
+      course.notes > 0 && button("Test yourself", () => (location.hash = `#/test/course/${id}`)),
       written && button("Edit", () => editor(`courses/${id}/guide`, guide.markdown, body, () => coursePage(id))),
       written && button("Save to notes app", () => send(`courses/${id}`))),
     body,
@@ -602,6 +681,15 @@ async function settingsPage() {
       "Without AI, fixed rules pick and sort what was said. With AI, the model below explains it. If the model is unavailable, the note is written without AI."),
     field("Template", choose("template", status.templates.map((t) => [t.name, t.name[0].toUpperCase() + t.name.slice(1)])),
       status.templates.map((t) => `${t.name}: ${t.description}`).join(" ")),
+    field("Length", choose("note_length", [["short", "Short: every fact once, for learning"], ["full", "Full: everything, for looking things up"]]),
+      "You can switch a single note on its page. The full version is always kept."),
+    check("timestamps", "Show timestamps",
+      "Times in the video that you can click. Without them, notes are cleaner."),
+    h("div", {}, button("Use this length and timestamps for all my notes", async () => {
+      await save();
+      const { changed, kept } = await api("POST", "look");
+      toast(`${changed} note${changed === 1 ? "" : "s"} changed.${kept ? ` ${kept} that you edited ${kept === 1 ? "was" : "were"} left alone.` : ""}`);
+    })),
     field("Cover", choose("notes_scope", [["watched", "Only the parts I watched"], ["full", "The whole lesson when captions allow it"]])),
     check("auto_generate", "Write the note when a lesson ends"),
     check("course_guides", "Keep a guide for every course with two or more notes",
@@ -676,12 +764,13 @@ let latest = 0;
 async function route() {
   const mine = ++latest;
   opened++;
-  const [, page = "", arg = ""] = location.hash.split("/");
+  const [, page = "", arg = "", number = ""] = location.hash.split("/");
   try {
     const lessons = await refreshSide();
     if (mine !== latest) return;
     if (page === "lesson") await lessonPage(Number(arg));
     else if (page === "course") await coursePage(Number(arg));
+    else if (page === "test") await testPage(arg === "course" ? "course" : "lesson", Number(number));
     else if (page === "library") await libraryPage(LIBRARY[arg] ? arg : "concepts");
     else if (page === "search") await search(decodeURIComponent(arg));
     else if (page === "settings") await settingsPage();

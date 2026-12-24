@@ -87,6 +87,7 @@ class Item:
     t: float | None = None
     origin: Origin = "said"
     level: int = 0  # how deep a point sits below the one before it
+    term: str = ""  # what the point defines, printed in bold
 
 
 @dataclass

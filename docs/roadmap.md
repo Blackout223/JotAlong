@@ -14,7 +14,14 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Under each command, what the instructor said about it
 - [x] Command output, file names, shell scripts, and a warning when code does not parse
 
-## Next: 0.2, easy to install
+## Done in 0.2, easier to remember
+
+- [x] Notes built from the slides instead of the captions
+- [x] A short form that tells every fact once, and a full form, switched without writing the note again
+- [x] A switch for timestamps
+- [x] A page to test yourself on a lesson or a course
+
+## Next: 0.3, easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its entry in `platforms.js`
 - [ ] Try the exporters against the real Joplin and Logseq apps

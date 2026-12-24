@@ -33,6 +33,8 @@ DEFAULTS: dict[str, Any] = {
     "path_template": "Courses/{course}/{lesson} - {title}",
     "attachments_template": "Courses/{course}/Attachments",
     "template": "study",
+    "note_length": "short",  # short | full
+    "timestamps": True,
     "provider": "ollama",
     "provider_url": "http://127.0.0.1:11434",
     "provider_key": "",
@@ -96,6 +98,8 @@ class Config:
         for key, value in changes.items():
             if key not in DEFAULTS:
                 raise ValueError(f"unknown setting: {key}")
+            if key == "note_length" and value not in ("short", "full"):
+                raise ValueError("note_length must be short or full")
             if type(value) is not type(DEFAULTS[key]):
                 raise ValueError(f"{key} must be {type(DEFAULTS[key]).__name__}")
         with self._lock:

@@ -23,12 +23,6 @@ tags:
 >
 > Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
-## Overview
-
-In this lesson we're going to learn how traffic from the internet reaches our Pods. ([00:00](https://course.example/kubernetes-for-developers-3?t=0))
-
-Main terms: Service, Ingress, Pods, Deployment, traffic.
-
 ## Important takeaways
 
 - An Ingress does nothing until an Ingress controller is installed ([00:26](https://course.example/kubernetes-for-developers-3?t=26))
@@ -48,8 +42,6 @@ Main terms: Service, Ingress, Pods, Deployment, traffic.
 - Users first reach the Ingress, the Ingress picks a Service, and the Service forwards the request to one of the Pods ([00:12](https://course.example/kubernetes-for-developers-3?t=12))
 
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-7-21.jpg)
-
-*Text in this diagram:* Pod 1, Users, Ingress, Service: web, Pod 2
 
 ## Practical examples
 

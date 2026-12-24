@@ -23,12 +23,6 @@ tags:
 >
 > Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
-## Overview
-
-In this lesson we're going to learn how to protect a web application in the cloud. ([00:00](https://course.example/cloud-security-on-aws-2?t=0))
-
-Main terms: web application, open, server, WAF, database, requests.
-
 ## Important takeaways
 
 - Never open a database to the whole internet, because attackers scan for it all day ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
@@ -45,11 +39,8 @@ Main terms: web application, open, server, WAF, database, requests.
 *[00:00](https://course.example/cloud-security-on-aws-2?t=0) to 00:50*
 
 - Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database ([00:19](https://course.example/cloud-security-on-aws-2?t=19))
-- To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
 
 ![Screenshot at 00:01](Attachments/Cloud-Security-on-AWS-4-9.jpg)
-
-*Text in this diagram:* Users, WAF, Web server, Database
 
 ![Screenshot at 00:36](Attachments/Cloud-Security-on-AWS-4-10.jpg)
 

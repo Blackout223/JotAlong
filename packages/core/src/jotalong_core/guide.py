@@ -8,8 +8,8 @@ from .render import about_visual, code_block, define, esc, relation_line, stamp_
 
 
 class GuideRenderer:
-    def __init__(self, guide: Guide) -> None:
-        self.guide = guide
+    def __init__(self, guide: Guide, times: bool = True) -> None:
+        self.guide, self.times = guide, times
         self.lessons = {x.id: x for x in guide.lessons}
 
     def render(self) -> str:
@@ -43,12 +43,12 @@ class GuideRenderer:
         return f"[{self.name(self.lessons[lesson_id])}](lesson:{lesson_id})"
 
     def place(self, place: Place) -> str:
-        when = f" at {stamp_link(self.lessons[place.lesson], place.t)}" if place.t is not None else ""
+        when = f" at {stamp_link(self.lessons[place.lesson], place.t)}" if place.t is not None and self.times else ""
         return f"{self.link(place.lesson)}{when}"
 
     def item(self, item: Item, lesson_id: int) -> str:
         label = {"screen": " *(on screen)*", "user": " *(you)*", "extra": " *(added by AI)*"}.get(item.origin, "")
-        when = f" ({stamp_link(self.lessons[lesson_id], item.t)})" if item.t is not None else ""
+        when = f" ({stamp_link(self.lessons[lesson_id], item.t)})" if item.t is not None and self.times else ""
         return f"{esc(item.text)}{label}{when}"
 
     # Sections
@@ -108,7 +108,7 @@ class GuideRenderer:
         source = f"{name}{how} {self.place(entry.place)}"
         if entry.also:
             source += f". Also in {', '.join(self.place(p) for p in entry.also)}"
-        return code_block(entry.code, source, output=False)
+        return code_block(entry.code, source, output=False, times=self.times)
 
     def _commands(self) -> str:
         return "\n\n".join(
@@ -136,7 +136,7 @@ class GuideRenderer:
         groups = {
             n: [
                 f"> [!question]- {esc(q.question)}\n> {esc(q.answer)}"
-                + (f" ({stamp_link(self.lessons[n], q.t)})" if q.t is not None else "")
+                + (f" ({stamp_link(self.lessons[n], q.t)})" if q.t is not None and self.times else "")
                 for q in items
             ]
             for n, items in self.guide.questions.items()

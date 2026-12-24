@@ -3,6 +3,7 @@
 New here? Start with [How to run JotAlong](../RUNNING.md). To see what you will get, look at the [examples](examples.md).
 
 **Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
+[shorter notes](#make-notes-shorter-or-hide-the-timestamps) · [test yourself](#test-yourself) ·
 [course guides](#course-guides-and-the-library) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
 [with AI](#set-up-ai) · [import a file](#import-a-file) · [problems](#when-something-is-wrong)
 
@@ -33,6 +34,25 @@ The note is written when the video ends, or three minutes after you stop watchin
 2. Play the video, click the JotAlong button and choose **Listen to this tab**.
 
 Browsers require that click for every tab. The first use downloads the speech model, about 150 MB for `base`.
+
+## Make notes shorter, or hide the timestamps
+
+Above every note are two switches:
+
+- **Length.** *Short* tells every fact once, in few words, with the key terms in bold. *Full* keeps everything.
+- **Timestamps.** Turn them off for a cleaner note.
+
+They change the note at once, also in your notes app, and nothing is lost: you can switch back at any time. No AI model is needed for it.
+
+To choose for every new note, open **Settings**. **Use this length and timestamps for all my notes** changes the ones you already
+have. A note that you edited is left alone.
+
+## Test yourself
+
+Press **Test yourself** on a lesson or a course. You see one question at a time, and look at the answer when you have said yours.
+Questions you did not know come back until you do.
+
+![One question of a course, with a button to show the answer](images/test-yourself.png)
 
 ## Course guides and the library
 

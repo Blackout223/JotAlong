@@ -33,10 +33,10 @@ Within a course, the note says which earlier lesson a term comes from. This is f
 
 ## 2. What was on the screen
 
-A cloud security lesson shows how a web application is protected. JotAlong keeps the diagram and reads its labels, so a search
-for "WAF" finds it:
+A cloud security lesson shows how a web application is protected. JotAlong keeps the diagram, and a search
+for "WAF" finds it by the words in the picture:
 
-![A diagram of users, a WAF, a web server and a database, with its labels as text](images/diagram.png)
+![A diagram of users, a WAF, a web server and a database](images/diagram.png)
 
 It also tells other pictures apart. A terminal becomes commands, an editor becomes a code block, and a slide gives
 its topic a name and its points.
@@ -86,9 +86,9 @@ graphics card (`qwen3.5:4b`, and `qwen3.5:2b` for pictures).
 
 | | Without AI | With AI |
 | --- | --- | --- |
-| **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | "A WAF blocks harmful requests before they reach servers", plus "Acts like a gatekeeper filtering bad traffic early" *(labelled as added by AI)* |
-| **A point** | What the instructor said, shortened: "Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database" | The idea in new words: "Use a WAF and security groups to restrict database access to the web server only" |
-| **A question** | "What is a WAF?" | "Who is allowed to access the database in this architecture?" |
+| **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | "A WAF blocks harmful requests before they reach your servers." The full form adds an everyday explanation, labelled as added by AI |
+| **A point** | What the instructor said, shortened: "Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database" | The idea in new words: "Good requests pass through WAF to the web server, which alone touches the database" |
+| **A question** | "What is a WAF?" | "What happens to good requests?" |
 | **A course guide** | Starts with the list of lessons | Starts with an overview of what the course teaches |
 
 It can also say what a command does, and redraw a diagram as text that you can edit. A model this small manages that in some runs

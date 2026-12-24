@@ -25,6 +25,7 @@ PICTURES = [
     ("lesson-commands", "#/lesson/2", "Commands", 700),
     ("lesson-links", "#/lesson/3", "How the ideas connect", 420),
     ("lesson-code", "#/lesson/3", "Code and configuration", 520),
+    ("test-yourself", "#/test/course/1", "", 420),
     ("diagram", "#/course/2", "Diagrams", 660),
     ("course-guide", "#/course/1", "", 760),
     ("library-concepts", "#/library/concepts", "", 700),

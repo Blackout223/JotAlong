@@ -18,6 +18,7 @@ computer.**
 | **Reads the screen.** It recognises terminals, code, slides and diagrams, and makes their text searchable | [See it](docs/examples.md#2-what-was-on-the-screen) |
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Writes a guide for every course.** Glossary, command reference, takeaways and revision questions in one place | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |
+| **Helps you remember.** Short notes that tell every fact once, and a page to test yourself | [How it works](docs/user-guide.md#make-notes-shorter-or-hide-the-timestamps) |
 
 You can edit everything it writes. JotAlong never replaces your changes without asking.
 
@@ -76,7 +77,7 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 
 ## Status
 
-This is version 0.1, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
+This is version 0.2, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
 course pages. It has not been tried on every site with a real account. If something looks wrong, please [open an
 issue](../../issues).
 

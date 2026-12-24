@@ -20,12 +20,6 @@ tags:
 >
 > Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
-## Overview
-
-In this lesson we're going to learn what containers and Pods are. ([00:00](https://course.example/kubernetes-for-developers-1?t=0))
-
-Main terms: Pods, containers.
-
 ## Important takeaways
 
 - Never create Pods directly in production, because nothing restarts them ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
@@ -41,21 +35,13 @@ Main terms: Pods, containers.
 
 *[00:00](https://course.example/kubernetes-for-developers-1?t=0) to 00:35*
 
-*On the slide at [00:01](https://course.example/kubernetes-for-developers-1?t=1):*
-
 - Smallest deployable unit
 - One or more containers
 - Shared network
     - Containers in the same Pod share a network, so they can reach each other on localhost ([00:19](https://course.example/kubernetes-for-developers-1?t=19))
 - Ephemeral
 
-*More detail:*
-
-- To see which Pods are running, we use kubectl get pods ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
-
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-5-11.jpg)
-
-![Screenshot at 00:31](Attachments/Kubernetes-for-Developers-5-12.jpg)
 
 ## Technical notes
 

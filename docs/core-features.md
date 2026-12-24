@@ -28,7 +28,7 @@ lesson for its course summary. The more lessons, the less of each it sees.
 | --- | --- | --- |
 | Kind of picture | Terminal, code, diagram, slide or picture, judged from where the text sits | |
 | Terminal and code | Read as text, see feature 3 | One sentence on what each command does |
-| Diagram | The screenshot and every label in it, searchable | What it shows, and its arrows redrawn as an editable Mermaid chart |
+| Diagram | The screenshot. A search finds the words in it | What it shows, and its arrows redrawn as an editable Mermaid chart |
 | Slide | Its title names the topic, and its points lead that part of the note, with their indentation | |
 
 **Limits.** Rules read the labels of a diagram but cannot see its arrows. The version with AI can, and it makes mistakes. An arrow is kept

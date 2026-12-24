@@ -22,7 +22,7 @@ from .course import build_library
 from .exporters.base import ExportError
 from .exporters.obsidian import find_vaults
 from .models import Cue, Note, Question
-from .pipeline import Pipeline
+from .pipeline import NoteError, Pipeline
 from .render import anki
 from .storage import Store
 from .timeline import clean_text
@@ -69,6 +69,11 @@ class RenameIn(BaseModel):
     title: str = Field(min_length=1, max_length=400)
     course: str = Field("", max_length=300)
     number: int | None = Field(None, ge=0, le=9999)
+
+
+class LookIn(BaseModel):
+    length: Literal["short", "full"]
+    timestamps: bool
 
 
 def create_app(
@@ -261,7 +266,13 @@ def create_app(
         last = data.watched[-1][1] if data.watched else 0
         return {
             "lesson": {**vars(lesson), **row},
-            "note": {k: note[k] for k in ("markdown", "engine", "edited", "updated")} if note else None,
+            "note": {
+                **{k: note[k] for k in ("markdown", "engine", "edited", "updated")},
+                "look": note["data"].get("look") or {"length": "full", "timestamps": True},
+                "questions": sum(bool(q["answer"]) for q in note["data"].get("questions", [])),
+            }
+            if note
+            else None,
             "transcript": [{"t": c.start, "text": c.text} for c in data.cues],
             "frames": [{"id": f.id, "t": f.t, "text": f.text} for f in data.frames],
             "marks": [vars(m) for m in data.marks],
@@ -300,6 +311,38 @@ def create_app(
         need(lesson_id)
         pipeline.request_note(lesson_id)
         return {"ok": True}
+
+    @app.post("/api/lessons/{lesson_id}/look")
+    def look(lesson_id: int, body: LookIn) -> dict[str, str]:
+        need(lesson_id)
+        try:
+            return {"message": pipeline.restyle(lesson_id, body.length, body.timestamps)}
+        except NoteError as error:
+            raise HTTPException(409, str(error)) from None
+
+    @app.post("/api/look")
+    def look_of_all() -> dict[str, int]:
+        """Give the notes that exist the length and timestamps chosen in the settings."""
+        changed, kept = pipeline.restyle_all()
+        return {"changed": changed, "kept": kept}
+
+    @app.get("/api/{kind}/{number}/questions")
+    def questions(kind: Literal["lessons", "courses"], number: int) -> dict[str, Any]:
+        """The questions of a lesson or a whole course that have an answer."""
+        if kind == "lessons":
+            lesson, note = need(number), store.note(number)
+            found, title = [(lesson, Note.from_dict(note["data"]))] if note else [], lesson.title
+        else:
+            title, found = need_course(number)["name"], store.notes(number)
+        return {
+            "title": title,
+            "questions": [
+                {"question": q.question, "answer": q.answer, "lesson": lesson.id, "title": lesson.title}
+                for lesson, note in found
+                for q in note.questions
+                if q.answer
+            ],
+        }
 
     @app.post("/api/lessons/{lesson_id}/export")
     def export(lesson_id: int, destination: str = "", force: bool = False) -> dict[str, Any]:

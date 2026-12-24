@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from .condense import condense
 from .models import Code, Frame, Item, Lesson, LessonData, Note, Relation, Visual
 from .templates import Template
 from .timeline import merge_ranges, stamp, to_sentences
@@ -57,10 +58,10 @@ def relation_line(relation: Relation) -> str:
     return f"- **{esc(relation.a)}** {esc(relation.relation)} {other}{label}"
 
 
-def code_block(item: Code, source: str, output: bool = True) -> str:
+def code_block(item: Code, source: str, output: bool = True, times: bool = True) -> str:
     parts = []
     if item.said:
-        at = "" if item.said_at is None else f" *(said at {stamp(item.said_at)})*"
+        at = "" if item.said_at is None or not times else f" *(said at {stamp(item.said_at)})*"
         parts.append(f"> {esc(item.said)}{at}")
     parts += [source, fence(item.code, item.lang)]
     if item.problem:
@@ -74,8 +75,6 @@ def code_block(item: Code, source: str, output: bool = True) -> str:
 
 def about_visual(visual: Visual) -> list[str]:
     out = []
-    if visual.kind == "diagram" and visual.labels:
-        out.append(f"*Text in this diagram:* {', '.join(esc(x) for x in visual.labels)}")
     if visual.description:
         out.append(f"*Screenshot described by AI:* {esc(visual.description)}")
     if visual.links:
@@ -99,21 +98,47 @@ def mermaid(links: list[list[str]]) -> str:
 
 
 class Renderer:
-    def __init__(self, data: LessonData, note: Note, template: Template, max_screenshots: int = 8) -> None:
-        self.data, self.note, self.template = data, note, template
+    def __init__(
+        self,
+        data: LessonData,
+        note: Note,
+        template: Template,
+        max_screenshots: int = 8,
+        short: bool = False,
+        times: bool = True,
+    ) -> None:
+        self.data, self.template, self.short, self.times = data, template, short, times
+        self.note = condense(note) if short else note
         self.lesson = data.lesson
         self.shots = choose_frames(data.frames, note, max_screenshots)
+        # Screenshots that the short form leaves out of a topic do not come back at the end, unless you took them.
+        self.left_out = {i for t in note.topics for i in t.frame_ids} - {
+            i for t in self.note.topics for i in t.frame_ids
+        }
+        self.left_out -= {f.id for f in data.frames if f.reason == "manual"}
 
     def time(self, t: float | None) -> str:
-        return "" if t is None else stamp_link(self.lesson, t)
+        return "" if t is None or not self.times else stamp_link(self.lesson, t)
+
+    def at(self, t: float | None) -> str:
+        """A time in brackets, or nothing when the note has no times."""
+        return f" ({when})" if (when := self.time(t)) else ""
 
     def item(self, item: Item, term: str = "") -> str:
         label = {"screen": " *(on screen)*", "user": " *(you)*", "extra": " *(added by AI)*"}.get(item.origin, "")
-        when = f" ({self.time(item.t)})" if item.t is not None else ""
-        return f"{define(term, item.text) if term else esc(item.text)}{label}{when}"
+        term = term or item.term
+        return f"{define(term, item.text) if term else esc(item.text)}{label}{self.at(item.t)}"
+
+    def point(self, item: Item) -> str:
+        """In the short form, a line from a slide has no label and no time."""
+        if item.origin != "screen":
+            return self.item(item)
+        return define(item.term, item.text) if item.term else esc(item.text)
 
     def bullets(self, items: list[Item]) -> str:
         """A list. Points read from one slide are introduced once, not labelled one by one."""
+        if self.short:
+            return "\n".join(f"{'    ' * i.level}- {self.point(i)}" for i in items)
         out: list[str] = []
         blocks: list[list[Item]] = []
         for item in items:
@@ -128,7 +153,7 @@ class Renderer:
                 blocks.append([item])
         for block in blocks:
             slide = block[0].origin == "screen" and len(block) > 1
-            lines = [f"*On the slide at {self.time(block[0].t)}:*\n"] if slide else []
+            lines = [f"*On the slide{f' at {self.time(block[0].t)}' if self.times else ''}:*\n"] if slide else []
             if not slide and out:
                 lines = ["*More detail:*\n"]
             lines += [
@@ -161,9 +186,10 @@ class Renderer:
             " rewritten. Anything the lesson did not say is labelled as added by AI."
             if ai
             else "Built by rules, without AI. Points come from the slides and from what the instructor said,"
-            " shortened by fixed rules. Open a time to hear the full sentence."
+            " shortened by fixed rules." + (" Open a time to hear the full sentence." if self.times else "")
         )
-        lines = [" · ".join(facts), "", f"> [!abstract]{'' if note.warnings else '-'} About this note\n> {how}"]
+        serious = [w for w in note.warnings if not (self.short and w.startswith("Statements by the model left out"))]
+        lines = [" · ".join(facts), "", f"> [!abstract]{'' if serious else '-'} About this note\n> {how}"]
         lines += [f"> {esc(w)}" for w in note.warnings]
         return "\n".join(lines)
 
@@ -175,12 +201,12 @@ class Renderer:
         sentences = to_sentences(self.data.cues)
         for mark in self.data.marks:
             if mark.kind == "note":
-                out.append(f"- {self.time(mark.t)} **Your note:** {esc(mark.text)}")
+                out.append(f"- {self.time(mark.t)} **Your note:** {esc(mark.text)}".replace("-  ", "- "))
             else:
                 # People press the key just after hearing something worth keeping.
                 near = [s.text for s in sentences if s.end > mark.t - 15 and s.start < mark.t + 1][-2:]
                 said = f" {esc(' '.join(near))}" if near else ""
-                out.append(f"- {self.time(mark.t)} **Marked important:**{said}")
+                out.append(f"- {self.time(mark.t)} **Marked important:**{said}".replace("-  ", "- "))
         return "\n".join(out)
 
     def _concepts(self) -> str:
@@ -195,7 +221,9 @@ class Renderer:
         out = []
         by_id = {f.id: f for f in self.shots}
         for topic in self.note.topics:
-            parts = [f"### {esc(topic.title)}\n\n*{self.time(topic.start)} to {stamp(topic.end)}*"]
+            parts = [f"### {esc(topic.title)}"]
+            if self.times:
+                parts[0] += f"\n\n*{self.time(topic.start)} to {stamp(topic.end)}*"
             if topic.summary:
                 parts.append(self.item(topic.summary))
             if topic.points:
@@ -207,7 +235,8 @@ class Renderer:
 
     def code(self, item: Code) -> str:
         name = f"**{esc(item.name)}** · " if item.name else ""
-        return code_block(item, f"{name}{SOURCES.get(item.origin, 'From the lesson')} at {self.time(item.t)}:")
+        when = f" at {self.time(item.t)}" if self.times else ""
+        return code_block(item, f"{name}{SOURCES.get(item.origin, 'From the lesson')}{when}:", times=self.times)
 
     def _technical(self) -> str:
         note, out = self.note, []
@@ -231,30 +260,29 @@ class Renderer:
     def _questions(self) -> str:
         out = []
         for q in self.note.questions:
-            when = f" ({self.time(q.t)})" if q.t is not None else ""
             answer = esc(q.answer) if q.answer else "Rewatch this part to check your answer."
-            out.append(f"> [!question]- {esc(q.question)}\n> {answer}{when}")
+            out.append(f"> [!question]- {esc(q.question)}\n> {answer}{self.at(q.t)}")
         return "\n\n".join(out)
 
     def _flashcards(self) -> str:
         return "\n".join(f"- {esc(c.question)} :: {esc(c.answer)}" for c in self.note.flashcards)
 
     def _timestamps(self) -> str:
-        if len(self.note.topics) < 2:
+        if len(self.note.topics) < 2 or not self.times or self.short:
             return ""
         return "\n".join(f"- {self.time(t.start)} {esc(t.title)}" for t in self.note.topics)
 
     def shot(self, frame: Frame) -> str:
-        text = f"![Screenshot at {stamp(frame.t)}](frame:{frame.id})"
+        text = f"![Screenshot{f' at {stamp(frame.t)}' if self.times else ''}](frame:{frame.id})"
         visual = next((v for v in self.note.visuals if v.frame_id == frame.id), None)
         return "\n\n".join([text, *about_visual(visual)]) if visual else text
 
     def _screenshots(self) -> str:
         used = {i for t in self.note.topics for i in t.frame_ids} if "topics" in self.template.sections else set()
-        return "\n\n".join(self.shot(f) for f in self.shots if f.id not in used)
+        return "\n\n".join(self.shot(f) for f in self.shots if f.id not in used | self.left_out)
 
     def _transcript(self) -> str:
-        return "\n\n".join(f"{self.time(s.start)} {esc(s.text)}" for s in to_sentences(self.data.cues))
+        return "\n\n".join(f"{self.time(s.start)} {esc(s.text)}".strip() for s in to_sentences(self.data.cues))
 
 
 def choose_frames(frames: list[Frame], note: Note, limit: int) -> list[Frame]:

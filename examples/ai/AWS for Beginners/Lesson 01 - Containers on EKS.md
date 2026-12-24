@@ -21,12 +21,6 @@ tags:
 >
 > Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
-## Overview
-
-In this lesson we're going to learn how to run containers on AWS with EKS. ([00:00](https://course.example/aws-for-beginners-1?t=0))
-
-Main terms: EKS, cluster, script.
-
 ## Important takeaways
 
 - Always delete a test cluster when you are done, because you pay for every hour that it runs ([00:29](https://course.example/aws-for-beginners-1?t=29))
@@ -43,14 +37,10 @@ Main terms: EKS, cluster, script.
 
 *[00:00](https://course.example/aws-for-beginners-1?t=0) to 00:36*
 
-*On the slide at [00:01](https://course.example/aws-for-beginners-1?t=1):*
-
 - EKS runs Kubernetes for you
 - Pods run on worker nodes
 
 ![Screenshot at 00:01](Attachments/AWS-for-Beginners-8-22.jpg)
-
-![Screenshot at 00:18](Attachments/AWS-for-Beginners-8-23.jpg)
 
 ## Technical notes
 

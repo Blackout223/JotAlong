@@ -75,8 +75,6 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 ![Diagram from the lesson](Attachments/Cloud-Security-on-AWS-4-9.jpg)
 
-*Text in this diagram:* Users, WAF, Web server, Database
-
 ## Important takeaways
 
 ### [1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md)

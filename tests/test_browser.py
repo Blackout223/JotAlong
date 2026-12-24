@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.request
 from pathlib import Path
@@ -340,11 +341,25 @@ def test_course_guide_and_library(browser, live):
     page.click("text=Course guide")
     page.wait_for_selector("h1:has-text('Kubernetes: course guide')")
     assert page.locator("main a:has-text('1. Pods')").first.get_attribute("href").startswith("#/lesson/")
+    page.click("text=Test yourself")
+    page.click("text=Show the answer")
+    page.click("text=Ask me again")
+    while page.locator("text=You know them all").count() == 0:
+        page.click("text=Show the answer")
+        page.click("text=I knew it")
+    page.wait_for_selector("text=needed another try")
+    page.click("text=Back to the notes")
     page.get_by_role("button", name="Edit", exact=True).click()
     page.fill("textarea", "# My own guide")
     page.click("text=Save changes")
     page.wait_for_selector("h1:has-text('My own guide')")
     assert get(live, f"courses/{course['id']}")["guide"]["edited"]
+    page.click("nav a:has-text('1. Pods')")
+    page.wait_for_selector(".note h2")
+    assert ":0" in page.inner_text(".note")
+    page.uncheck("#look-times")
+    wait_for(lambda: not re.search(r"\b\d\d:\d\d", page.inner_text(".note")), what="the note without times")
+    assert not page.is_checked("#look-times")
     page.click("text=Library")
     page.click("text=Commands (2)")
     page.wait_for_selector("text=kubectl get pods")  # the tab before it has a filter too

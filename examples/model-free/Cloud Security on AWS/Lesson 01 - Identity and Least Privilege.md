@@ -21,12 +21,6 @@ tags:
 >
 > Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
-## Overview
-
-In this lesson we're going to learn how to control access in the cloud with IAM. ([00:00](https://course.example/cloud-security-on-aws-1?t=0))
-
-Main terms: IAM, AWS, policy.
-
 ## Important takeaways
 
 - Never use a star for both the action and the resource, because that allows everything ([00:31](https://course.example/cloud-security-on-aws-1?t=31))
@@ -36,7 +30,6 @@ Main terms: IAM, AWS, policy.
 
 - **IAM** is the AWS service that decides who can do what in your account. ([00:06](https://course.example/cloud-security-on-aws-1?t=6))
 - An **IAM policy** is a JSON document that lists the actions that are allowed or denied. ([00:12](https://course.example/cloud-security-on-aws-1?t=12))
-- **Least privilege** is the rule that a policy allows only the actions that a job needs. ([00:18](https://course.example/cloud-security-on-aws-1?t=18))
 
 ## Lesson notes
 
@@ -44,22 +37,12 @@ Main terms: IAM, AWS, policy.
 
 *[00:00](https://course.example/cloud-security-on-aws-1?t=0) to 00:46*
 
-*On the slide at [00:01](https://course.example/cloud-security-on-aws-1?t=1):*
-
 - Who can do what
 - Policies are JSON
-- Least privilege
-
-*More detail:*
-
+- **Least privilege** is the rule that a policy allows only the actions that a job needs.
 - This policy lets a program read the files of one bucket and nothing else ([00:25](https://course.example/cloud-security-on-aws-1?t=25))
-- To check which identity you are using, run aws sts get-caller-identity ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
 
 ![Screenshot at 00:01](Attachments/Cloud-Security-on-AWS-3-6.jpg)
-
-![Screenshot at 00:26](Attachments/Cloud-Security-on-AWS-3-7.jpg)
-
-![Screenshot at 00:39](Attachments/Cloud-Security-on-AWS-3-8.jpg)
 
 ## Technical notes
 

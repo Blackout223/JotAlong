@@ -92,6 +92,12 @@ are English, so other languages get topics, commands and key terms, but few defi
 If a part fails twice, the rules fill that part. The check compares words, so it catches invented versions and facts, but **not**
 a sentence that uses the right words to say something wrong. That is why AI notes say what they are.
 
+### Short and full
+
+The full note is stored as data. `condense.py` makes the short form from it when the note is printed: a term gets its meaning at the
+slide point that names it, points over 20 words and lines that repeat a fact are left out, and each topic keeps one automatic
+screenshot, plus its diagrams. Because nothing is thrown away, `POST /api/lessons/{id}/look` can switch a note without its engine.
+
 ### From lessons to a course
 
 ```mermaid

@@ -16,7 +16,11 @@
     return (video.duration || 0) >= MIN_SECONDS && box.width >= 200 && box.height >= 110;
   };
 
+  /** An advert plays in the lesson's own player, so its length and captions must not be taken for the lesson's. */
+  const isAd = () => Boolean(JotAlong.platformFor(location.href)?.isAd?.(document));
+
   const playingVideo = () =>
+    !isAd() &&
     [...document.querySelectorAll("video")]
       .filter((v) => !v.paused && isLesson(v))
       .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
@@ -91,7 +95,7 @@
   document.addEventListener(
     "ended",
     async (event) => {
-      if (session && event.target === session.video && !session.platform?.isAd?.(document)) {
+      if (session && event.target === session.video && !isAd()) {
         finishedKey = session.info.key;
         await end();
         if (finishedKey) {

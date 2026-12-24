@@ -40,6 +40,7 @@ globalThis.JotAlong = JotAlong;
           this.cues.push(...cues.map((cue) => ({ ...cue, source })));
           this.cues.splice(0, this.cues.length - MAX_WAITING);
         },
+        () => Boolean(platform?.isAd?.(document)),
       );
       this.frames = new JotAlong.Frames(video);
       this.onSeek = () => {

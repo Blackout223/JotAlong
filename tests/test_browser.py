@@ -220,6 +220,40 @@ def test_captions_drawn_by_the_player(browser, live, course):
     assert abs(lines[1]["t"] - 8) < 1.5
 
 
+def test_an_advert_before_a_youtube_video_leaves_no_trace(browser, live, course):
+    """The page is ours, built with the names that YouTube uses. The advert plays in the same player."""
+    port, pages = course
+    pages["/watch"] = (
+        "text/html",
+        b"""<!doctype html><title>Phishing - YouTube</title>
+        <ytd-watch-metadata><h1>Phishing</h1><ytd-channel-name><a>Some Teacher</a></ytd-channel-name></ytd-watch-metadata>
+        <div class="html5-video-player ad-showing"><video src="/lesson.webm" width="960" height="540"></video>
+        <span class="ytp-caption-segment"></span></div><script>
+        const v = document.querySelector("video"), player = v.parentElement;
+        const said = ["Phishing is an attack by message", "Vishing uses the phone", "Smishing uses text messages"];
+        v.ontimeupdate = () => {
+          if (player.matches(".ad-showing") && v.currentTime > 16) {
+            player.classList.remove("ad-showing");
+            v.currentTime = 0;
+          }
+          const ad = player.matches(".ad-showing");
+          document.querySelector("span").textContent = ad ? "Buy our shoes" : said[Math.floor(v.currentTime / 8) % 3];
+        };
+        </script>""",
+    )
+    context, _ = browser("--host-resolver-rules=MAP *.test 127.0.0.1, MAP www.youtube-nocookie.com 127.0.0.1")
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://www.youtube-nocookie.com:{port}/watch?v=abc")
+    play(page, 2)
+    time.sleep(4)
+    assert get(live, "lessons") == [], "nothing is recorded during the advert"
+    said = wait_for(lambda: get(live, "lessons") and (x := get(live, "lessons/1")["transcript"]) and len(x) >= 2 and x)
+    assert "shoes" not in str(said)
+    assert said[0]["text"] == "Phishing is an attack by message"
+    assert get(live, "lessons")[0]["course"] == "Some Teacher"
+
+
 def test_server_restart_loses_nothing(browser, live, course):
     context, worker = browser()
     pair(context, live)

@@ -20,8 +20,8 @@ globalThis.JotAlong = JotAlong;
 
   class Captions {
     /** @param {(source: "track" | "dom", cues: {start: number, end: number, text: string}[]) => void} emit */
-    constructor(video, selector, language, emit) {
-      Object.assign(this, { video, selector, language, emit });
+    constructor(video, selector, language, emit, isAd = () => false) {
+      Object.assign(this, { video, selector, language, emit, isAd });
       this.sent = new Set();
       this.track = null;
       this.line = null;
@@ -56,6 +56,10 @@ globalThis.JotAlong = JotAlong;
 
     readPage() {
       if (this.track?.cues?.length || this.video.paused || this.video.seeking) return;
+      if (this.isAd()) {
+        this.line = null;
+        return;
+      }
       const parts = [...document.querySelectorAll(this.selector)].map((e) => e.textContent.trim()).filter(Boolean);
       const text = parts.join(" ").replace(/\s+/g, " ");
       const now = this.video.currentTime;

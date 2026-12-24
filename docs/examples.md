@@ -87,7 +87,7 @@ graphics card (`qwen3.5:4b`, and `qwen3.5:2b` for pictures).
 | | Without AI | With AI |
 | --- | --- | --- |
 | **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | "A WAF blocks harmful requests before they reach servers", plus "Acts like a gatekeeper filtering bad traffic early" *(labelled as added by AI)* |
-| **A point** | The instructor's sentence, shortened: "Only the web server can reach the database" | The idea in new words: "Use a WAF and security groups to restrict database access to the web server only" |
+| **A point** | What the instructor said, shortened: "Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database" | The idea in new words: "Use a WAF and security groups to restrict database access to the web server only" |
 | **A question** | "What is a WAF?" | "Who is allowed to access the database in this architecture?" |
 | **A course guide** | Starts with the list of lessons | Starts with an overview of what the course teaches |
 

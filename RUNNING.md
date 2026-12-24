@@ -77,7 +77,8 @@ Go back to the dashboard, reload the page and press **Connect**.
 3. Watch. The note is written when the video ends, or three minutes after you stop.
 
 The note appears in the dashboard and in `Documents/JotAlong`. To send notes to Obsidian, open **Settings**, set **Notes app** to
-**Obsidian**, enter the folder of your vault and press **Save and test this destination**.
+**Obsidian**, enter the folder of your vault and press **Save and test this destination**. To use a folder you already have, see
+[Use Obsidian](docs/user-guide.md#use-obsidian).
 
 ## Next time
 

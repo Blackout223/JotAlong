@@ -72,6 +72,12 @@ Courses/
 Change **Folder for screenshots** to match, for example `Study/Security+/Attachments`. A folder without `{course}` in it receives the notes
 of every course. On YouTube, the course is the name of the playlist, or of the channel when you open a video by itself.
 
+**To use a folder you already have,** type its path inside the vault, exactly as Obsidian shows it, at the start of **Name of each note**.
+The folder alone is enough: `Study/Security+` means the same as `Study/Security+/{title}`.
+
+**Notes you already have are never changed.** If one has the same name, the new note gets `(2)` after its name. JotAlong cannot add to
+an existing note. Link to the new note from yours instead, by typing `[[` and its name.
+
 - The course guide links to each lesson note, and terms link to the lesson that explained them.
 - Questions fold open, so you can test yourself.
 - Course and tags become properties.

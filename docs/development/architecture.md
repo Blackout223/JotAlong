@@ -150,9 +150,11 @@ stateDiagram-v2
 
 ## Exporting without losing edits
 
-Each exported file has an id and a line that ends the generated part. The id is in the properties, or in that line for Obsidian,
-where notes have no properties of ours. If somebody deletes the line, the note is left alone. JotAlong remembers a hash of
-that part.
+Each exported file has an id in its properties and a line that ends the generated part. JotAlong remembers a hash of that part.
+
+Notes in Obsidian have neither, because people do not want to see them. The hash alone tells where the generated part ends: it is the
+start of the file that has this hash. A note that was moved is found by the same comparison, and stays where the person put it. If it
+was also edited, it is not found, and a new file is written. The same happens when JotAlong's own data was deleted.
 
 - Text below the line, extra properties and your own tags are always kept.
 - If the hash no longer matches, you edited the note. It is left alone, and the dashboard offers to replace it, with a backup.

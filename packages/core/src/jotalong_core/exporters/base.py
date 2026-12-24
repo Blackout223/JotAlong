@@ -15,6 +15,8 @@ from typing import Any, Protocol
 from ..models import Frame, Lesson
 
 END_MARK = "jotalong:end"
+MY_NOTES = "## My notes"
+MOVED = "moved"  # added to the hash that we remember of a note that the person moved
 OLD_NAMES = {"lessoncairn": "LessonCairn", "autonotes": "AutoNotes"}  # in notes from before the app was renamed
 
 
@@ -144,12 +146,43 @@ def yaml_scalar(value: Any) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
 
 
-def split_note(content: str) -> tuple[dict[str, str], str, str]:
-    """Split a file into frontmatter blocks, our text, and whatever the person wrote below the end mark."""
-    content = content.replace("\r\n", "\n")
+def _new_names(content: str) -> str:
     for name in OLD_NAMES:
         if END_MARK not in content:
             content = content.replace(f"{name}:end", END_MARK, 1)
+    return content
+
+
+def _generated(text: str, known: str) -> int:
+    """How long the start of `text` is that has this digest, or 0. It ends where the person's own text begins."""
+    size, running, started = 0, hashlib.sha256(), False
+    blank = 0  # empty lines count only when something follows them, as in digest()
+    for line in text.splitlines(keepends=True):
+        size += len(line)
+        if not line.strip():
+            blank += 1
+            continue
+        running.update(((("\n" * (blank + 1)) + line.rstrip()) if started else line.strip()).encode())
+        started, blank = True, 0
+        if running.hexdigest() == known:
+            return size
+    return 0
+
+
+def _split_bare(content: str, *known: str) -> tuple[dict[str, str], str, str]:
+    """Like split_note, for a file without a mark. `known` are the digests of what may have been written last."""
+    blocks, text, _ = split_note(content)
+    for hashed in known:
+        if hashed and (end := _generated(text, hashed)):
+            return blocks, text[:end], text[end:]
+    # It was changed. Should the person choose to replace it, what stands under "My notes" is theirs.
+    body, heading, own = text.rpartition(f"\n{MY_NOTES}\n")
+    return (blocks, body, f"{MY_NOTES}\n{own}") if heading else (blocks, text, "")
+
+
+def split_note(content: str) -> tuple[dict[str, str], str, str]:
+    """Split a file into frontmatter blocks, our text, and whatever the person wrote below the end mark."""
+    content = _new_names(content.replace("\r\n", "\n"))
     blocks: dict[str, str] = {}
     match = re.match(r"---\n(.*?)\n---\n", content, re.S)
     if match:
@@ -210,7 +243,7 @@ class FileExporter:
     """Writes one Markdown file per lesson under a root folder, next to its screenshots."""
 
     name = label = ""
-    bare = False  # only the note itself: no properties and no box about the note
+    bare = False  # only the note itself: no properties, no box about the note and no line that ends it
 
     def __init__(self, settings: dict[str, Any], home: Path) -> None:
         self.settings, self.home = settings, home
@@ -257,40 +290,49 @@ class FileExporter:
         note_id = fields["jotalong_id"]
         path = self._existing(bundle, note_id)
         wanted = self.note_path(bundle)
+        previous, _, note = (bundle.previous or {}).get("hash", "").partition(":")
+        # Once the person has moved a note it stays where it is, also the next time.
+        moved = path not in (None, wanted) and (note == MOVED or str(path) != (bundle.previous or {}).get("target"))
+        suffix = f":{MOVED}" if moved and bundle.previous else ""
         old = None
         if path is None:
             path = _free(wanted)
         else:
             old = path.read_text("utf-8")
-            if self._renamed(bundle, path, wanted) and _has_id(path, note_id):
+            if not moved and self._renamed(bundle, path, wanted) and (_has_id(path, note_id) or _written(old, bundle)):
                 path = path.rename(_free(_ready(wanted)))
         text = _ABOUT.sub("", self._links(bundle, path), count=1) if self.bare else self._links(bundle, path)
         body = self.body(text).strip()
         if old is not None:
-            own_fields, old_body, own_text = split_note(old)
-            previous = (bundle.previous or {}).get("hash", "")
+            own_fields, old_body, own_text = (
+                split_note(old) if END_MARK in _new_names(old) else _split_bare(old, previous, digest(body))
+            )
             if digest(old_body) != previous and digest(old_body) != digest(body) and not force:
                 message = f"You edited this note in {self.label}, so it was left as it is."
-                return Result("kept", str(path), previous, message, self.open_url(path))
+                return Result("kept", str(path), previous + suffix, message, self.open_url(path))
             lost = self.bare and _tags_to_remove(old, own_fields, fields["tags"])
             if force or lost:
                 backup = _ready(self.home / "backups" / f"{datetime.now():%Y%m%d-%H%M%S}-{path.name}")
                 shutil.copy2(path, backup)
         else:
-            own_fields, own_text = {}, "\n## My notes\n\n"
+            own_fields, own_text = {}, f"\n{MY_NOTES}\n\n"
         if self.bare:
             blocks = _own_properties(old or "", own_fields, fields)
         else:
             blocks = {k: yaml_block(k, v) for k, v in fields.items()}
             blocks.update({k: v for k, v in own_fields.items() if k not in fields or k == "tags"})
         head = "---\n" + "\n".join(blocks.values()) + "\n---\n\n" if blocks else ""
-        content = f"{head}{body}\n\n{self.end_line(note_id)}\n{own_text}"
+        if self.bare:
+            own_text = own_text.lstrip("\n")
+            content = f"{head}{body}\n\n{own_text}" if own_text else f"{head}{body}\n"
+        else:
+            content = f"{head}{body}\n\n{self.end_line(note_id)}\n{own_text}"
         status = "unchanged" if content == old else "written"
         if content != old:
             tmp = _ready(path).with_name(f".{path.name}.tmp")
             tmp.write_text(content, "utf-8", newline="\n")
             tmp.replace(path)
-        return Result(status, str(path), digest(body), "", self.open_url(path))
+        return Result(status, str(path), digest(body) + suffix, "", self.open_url(path))
 
     def _renamed(self, bundle: Bundle, path: Path, wanted: Path) -> bool:
         """Follow a rename made in JotAlong, but leave a file alone that the person moved."""
@@ -307,12 +349,17 @@ class FileExporter:
         for path in candidates:
             if path.is_file() and _has_id(path, note_id):
                 return path
-        if bundle.previous and root.is_dir():  # moved by hand, so look for it by its id
+        # A note without an id. What the file holds decides later whether it may be written to.
+        known = bundle.previous and candidates[0] == last and last.is_file()
+        if known and self.bare:
+            return last
+        if bundle.previous and root.is_dir():  # moved by hand, so look for it by its id or by its text
             for path in root.rglob("*.md"):
-                if not any(p.startswith(".") for p in path.relative_to(root).parts) and _has_id(path, note_id):
+                if any(p.startswith(".") for p in path.relative_to(root).parts):
+                    continue
+                if _has_id(path, note_id) or self.bare and _written(_read(path), bundle):
                     return path
-        # The line with the id was deleted. What the file holds decides whether it may be written to.
-        return last if bundle.previous and candidates[0] == last and last.is_file() else None
+        return last if known else None
 
     def _links(self, bundle: Bundle, path: Path) -> str:
         def frame(match: re.Match[str]) -> str:
@@ -342,12 +389,21 @@ class FileExporter:
         return _LESSON.sub(lesson, text)
 
 
-def _has_id(path: Path, note_id: str) -> bool:
+def _read(path: Path) -> str:
     try:
-        with path.open(encoding="utf-8", errors="replace") as f:
-            return note_id in f.read()
+        return path.read_text("utf-8", errors="replace")
     except OSError:
-        return False
+        return ""
+
+
+def _has_id(path: Path, note_id: str) -> bool:
+    return note_id in _read(path)
+
+
+def _written(text: str, bundle: Bundle) -> bool:
+    """Whether a file still starts with exactly what was written to it last time."""
+    known = (bundle.previous or {}).get("hash", "").partition(":")[0]
+    return bool(known and _generated(split_note(text)[1], known))
 
 
 def _ready(path: Path) -> Path:

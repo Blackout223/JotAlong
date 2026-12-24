@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from jotalong_core.exporters.base import ExportError, fill_template, safe_name, split_note
+from jotalong_core.exporters.base import ExportError, _generated, digest, fill_template, safe_name, split_note
 from jotalong_core.exporters.logseq import outline
 from jotalong_core.models import Lesson, Note, Question
 from jotalong_core.render import anki, esc
@@ -171,6 +171,7 @@ def test_obsidian_notes_hold_only_the_note(ready, monkeypatch):
     assert len(list((app.home / "backups").iterdir())) == 1  # b to e could have been the person's own tags
 
     # Without properties of the person's own there is no such block, and a moved note is still found.
+    assert "jotalong" not in text.replace("jotalong_", "")
     path.write_text(text.split("---\n\n", 1)[1], "utf-8")
     moved = vault / "Archive" / "roles.md"
     moved.parent.mkdir()
@@ -179,12 +180,55 @@ def test_obsidian_notes_hold_only_the_note(ready, monkeypatch):
     assert app.pipeline.export(lesson).target == str(moved)
     text = moved.read_text("utf-8")
     assert text.startswith("# IAM") and "short-lived" in text and text.endswith("Ask about SCPs.\n")
-
-    # When the line with the id is gone, the note is left alone instead of written a second time.
-    moved.write_text(re.sub(r"%% jotalong:end.*\n", "", text), "utf-8")
-    app.store.save_note(lesson, "rules", {"memory": {}}, NOTE)
-    assert app.pipeline.export(lesson).status == "kept"
     assert len(list(vault.rglob("*.md"))) == 1
+
+
+def test_without_a_line_the_edits_in_obsidian_are_still_safe(ready):
+    app, lesson = ready
+    vault = app.home / "Vault"
+    (vault / ".obsidian").mkdir(parents=True)
+    app.config.update({"destination": "obsidian", "obsidian_vault": str(vault)})
+    path = Path(app.pipeline.export(lesson).target)
+    first = path.read_text("utf-8")
+    assert first.endswith("\n## My notes\n\n") and "%%" not in first
+    assert app.pipeline.export(lesson).status == "unchanged"
+
+    def write(word):
+        app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", word))
+
+    # Somebody deleted the last line of a note that 0.2.1 wrote.
+    assert path.read_text("utf-8").count("\n") > 20 and _generated(
+        split_note(first)[1], digest(first.split("\n## My")[0])
+    )
+
+    # The app stopped after writing the file and before it could remember that.
+    app.store.run("UPDATE exports SET hash = 'older'")
+    assert app.pipeline.export(lesson).status == "unchanged"
+
+    # Own text at the end stays, also when its heading was removed.
+    path.write_text(first.replace("## My notes\n", "Mine, without a heading.\n"), "utf-8")
+    write("short-lived")
+    assert app.pipeline.export(lesson).status == "written"
+    text = path.read_text("utf-8")
+    assert "short-lived" in text and "temporary" not in text and text.count("Mine, without a heading.") == 1
+
+    # A change in the generated part: kept, twice, and replaced only when asked, with a backup.
+    path.write_text(first.replace("grants", "GIVES") + "Under my notes.\n", "utf-8")
+    write("brief")
+    for _ in range(2):
+        assert app.pipeline.export(lesson).status == "kept" and "GIVES" in path.read_text("utf-8")
+    assert app.pipeline.export(lesson, force=True).status == "written"
+    text = path.read_text("utf-8")
+    assert "brief" in text and "GIVES" not in text and text.count("Under my notes.") == text.count("## My notes") == 1
+    assert "GIVES" in next((app.home / "backups").iterdir()).read_text("utf-8")
+
+    # Renamed in JotAlong. Then another file of the person's takes its place, which is never overwritten.
+    app.store.rename_lesson(lesson, "Identity", "AWS Solutions Architect", 3)
+    renamed = Path(app.pipeline.export(lesson).target)
+    assert renamed.stem == "Lesson 03 - Identity" and not path.exists()
+    renamed.write_text("my own file")
+    write("fleeting")
+    assert app.pipeline.export(lesson).status == "kept" and renamed.read_text() == "my own file"
 
 
 def test_an_existing_obsidian_folder_keeps_its_name_and_its_notes(ready):
@@ -358,3 +402,26 @@ def test_brackets_in_an_address_do_not_break_its_link():
 
     lesson = Lesson(1, "k", "https://x.test/a(1)", "T", time_link="https://x.test/a(1)#jotalong-t={t}")
     assert stamp_link(lesson, 5) == "[00:05](https://x.test/a%281%29#jotalong-t=5)"
+
+
+@pytest.mark.parametrize("destination", ["obsidian", "markdown"])
+def test_a_moved_note_stays_where_the_person_put_it(ready, destination):
+    app, lesson = ready
+    vault = app.home / "Vault"
+    (vault / ".obsidian").mkdir(parents=True)
+    app.config.update({"destination": destination, "obsidian_vault": str(vault), "notes_dir": str(vault)})
+    path = Path(app.pipeline.export(lesson).target)
+    moved = vault / "Exam" / "IAM.md"
+    moved.parent.mkdir()
+    path.rename(moved)
+    for word in ("short-lived", "brief", "fleeting"):
+        app.store.save_note(lesson, "rules", {"memory": {}}, NOTE.replace("temporary", word))
+        result = app.pipeline.export(lesson)
+        assert (result.status, result.target) == ("written", str(moved)) and word in moved.read_text("utf-8")
+    assert app.pipeline.export(lesson).status == "unchanged" and not path.exists()
+
+    # Put back by hand, it follows a new name again.
+    moved.rename(path)
+    assert app.pipeline.export(lesson).target == str(path)
+    app.store.rename_lesson(lesson, "Identity", "AWS Solutions Architect", 3)
+    assert Path(app.pipeline.export(lesson).target).stem == "Lesson 03 - Identity" and not path.exists()

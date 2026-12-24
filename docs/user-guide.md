@@ -109,8 +109,11 @@ an existing note. Link to the new note from yours instead, by typing `[[` and it
 - The file holds only your note. Properties that you add yourself are kept.
 - No Obsidian plugin is needed.
 
-**Your edits are safe.** Write below the last line of a note, and JotAlong will never touch it. If you change the generated part,
+**Your edits are safe.** Write under **My notes** at the end, and JotAlong will never touch it. If you change the part above it,
 JotAlong leaves the whole note alone from then on, until you choose to replace it.
+
+**You can move and rename notes in Obsidian.** JotAlong finds them again by their text. Only when you did both, moved a note and changed
+the part above **My notes**, does writing it again make a new note in the usual folder. Yours stays as it is.
 
 ### Other apps
 

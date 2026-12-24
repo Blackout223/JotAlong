@@ -18,7 +18,8 @@ from typing import Any
 
 from jotalong_basic.engine import RulesEngine, ask
 from jotalong_basic.extract import distinct, is_chatter
-from jotalong_basic.text import content_stems
+from jotalong_basic.slides import Slide, read_slides
+from jotalong_basic.text import content_stems, similarity
 from jotalong_basic.topics import begins, split_topics
 from jotalong_core import plugins
 from jotalong_core.course import Guide, Theme, mentions, term_key, term_links, used_terms
@@ -81,11 +82,14 @@ class AiEngine:
         total = len(parts) + 1
         before = _course_so_far(data)
         earlier = [f"{t} {d}" for m in data.course_context for t, d in m.get("terms", {}).items()]
+        taught = [t for m in data.course_context for t in m.get("terms", {})]
         note = Note(title=lesson.title, engine=f"ai:{self.settings['model']}")
         note.keywords, note.tools, note.snippets = rules.keywords, rules.tools, rules.snippets
         note.commands = [replace(c) for c in rules.commands]
         note.visuals = rules.visuals
         dropped = failed = 0
+        kinds = {v.t: v.kind for v in rules.visuals}
+        slides = [s for s in read_slides(data.frames) if kinds.get(s.t) == "slide"]
 
         for n, (a, b) in enumerate(parts):
             progress(n + 1, total)
@@ -95,8 +99,19 @@ class AiEngine:
             frames = [f for f in data.frames if start <= f.t < end]
             commands = [c for c in note.commands if start <= (c.t or 0) < end]
             try:
-                answer = self._ask_part(provider, data, n, len(parts), part, frames, commands, note, before)
-                topic, lost = _read_part(answer, part, frames, commands, note, earlier)
+                answer = self._ask_part(
+                    provider,
+                    data,
+                    n,
+                    len(parts),
+                    part,
+                    frames,
+                    commands,
+                    note,
+                    before,
+                    [s for s in slides if start <= s.t < end],
+                )
+                topic, lost = _read_part(answer, part, frames, commands, note, earlier, taught)
                 dropped += lost
             except (ValueError, KeyError, TypeError, AttributeError) as error:
                 log.warning("part %d was unusable: %s", n + 1, type(error).__name__)
@@ -104,21 +119,33 @@ class AiEngine:
                 topic = _rules_topic(rules, start, end, part)
                 note.concepts += [c for c in rules.concepts if start <= (c.definition.t or 0) < end]
                 note.examples += [e for e in rules.examples if start <= (e.t or 0) < end]
+            else:
+                topic.points = _overlooked(rules, start, end, topic.points) + topic.points
             topic.frame_ids = [f.id for f in frames]
             note.topics.append(topic)
 
-        note.concepts = _merge_concepts(note.concepts)
+        # A term that a slide or the instructor defines is never left out, also when the model overlooked it. The
+        # lesson's own definition also replaces one that the lesson does not back.
+        given = [c for c in rules.concepts if c.definition.origin == "screen" or _DEFINES.search(c.definition.text)]
+        backed = [c for c in note.concepts if c.definition.origin != "extra"]
+        note.concepts = _merge_concepts(backed + given + note.concepts)
+        if given:
+            note.concepts.sort(key=lambda c: c.definition.t or 0)
         note.examples = distinct(note.examples) or rules.examples
         progress(total, total)
         source = Source(sentences, "\n".join(f.text for f in data.frames), earlier)
         try:
-            dropped += self._finish(provider, data, note, source, before)
+            dropped += self._finish(provider, data, note, source, before, rules)
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             log.warning("the summary was unusable: %s", type(error).__name__)
             note.overview, note.takeaways, note.questions = rules.overview, rules.takeaways, rules.questions
             failed += 1
-        if len(note.topics) == 1:
-            note.topics[0].summary = None  # the overview says the same
+        told = " ".join(i.text for i in note.overview)
+        for topic in note.topics:
+            if topic.summary and (
+                len(note.topics) == 1 or topic.summary.text[:60] in told or _REPORTED.match(topic.summary.text)
+            ):
+                topic.summary = None  # the overview says the same, or it only announces what the points say
         note.questions = note.questions or rules.questions
         self._describe(provider, data, note)
         note.relations += term_links(data, note.concepts)
@@ -145,10 +172,13 @@ class AiEngine:
         commands: list[Code],
         note: Note,
         before: str,
+        slides: list[Slide],
     ) -> dict[str, Any]:
         lines = [f"[{i}] {s.text}" for i, s in enumerate(part, 1)]
         seen: dict[str, None] = {}
-        for frame in frames:
+        outlines = [line for s in slides for line in (s.title, *(f"{'  ' * n}- {text}" for n, text in s.points))]
+        on_slides = {x.t for x in slides}
+        for frame in (f for f in frames if f.t not in on_slides):
             seen.update(dict.fromkeys(x.text.strip() for x in frame.lines if x.conf > 0.7 and len(x.text) > 2))
         prompt = prompts.part_prompt(
             data.lesson.course,
@@ -161,14 +191,15 @@ class AiEngine:
             [c.term for c in note.concepts],
             before if n == 0 else "",
             [f"{e['term']}: {e['definition'][:200]}" for e in used_terms(data, " ".join(s.text for s in part))],
+            outlines,
         )
-        schema = prompts.part_schema(len(commands))
+        schema = prompts.part_schema(len(commands), len(part))
         try:
             return provider.ask(prompts.SYSTEM, prompt, schema)
         except ValueError:
             return provider.ask(prompts.SYSTEM, prompt + "\n\nKeep the answer short.", schema)
 
-    def _finish(self, provider: Any, data: LessonData, note: Note, source: Source, before: str) -> int:
+    def _finish(self, provider: Any, data: LessonData, note: Note, source: Source, before: str, rules: Note) -> int:
         written = []
         for topic in note.topics:
             written.append(f"## {topic.title}")
@@ -188,13 +219,18 @@ class AiEngine:
                 # A purpose is often the model's own reasoning, so it is labelled unless the lesson says it.
                 note.overview.append(Item(text, None, "ai" if source.supports(text, 0.5) else "extra"))
         for entry in answer["takeaways"]:
-            text = str(entry["text"]).strip()
+            text = _plain(str(entry["text"]))
             t = source.locate(text)
             if t is not None and source.supports(text) and not source.from_elsewhere(text):
                 note.takeaways.append(Item(text, t, "ai"))
             else:
                 dropped += 1
-        note.takeaways = distinct(note.takeaways)
+        written_already = [p for t in note.topics for p in t.points]
+        written_already += [c.definition for c in note.concepts]
+        fresh = distinct([*written_already, *note.takeaways], 0.85)[len(distinct(written_already, 0.85)) :]
+        note.takeaways = distinct(fresh)
+        # When the model only repeated its notes, the advice that was given is worth more.
+        note.takeaways = note.takeaways or list(rules.takeaways)
         for entry in answer["questions"]:
             question, reply = _question(entry)
             t = source.locate(reply)
@@ -260,6 +296,35 @@ _UNFINISHED = re.compile(r",|\b(?:while|and|but|because|which|that|or)$", re.I) 
 
 
 _ABOUT_THE_LESSON = re.compile(r"^what (?:does|is|will|did) (?:this|the) (?:lesson|video|course|lecture)\b", re.I)
+
+
+_REPORTED = re.compile(
+    r"^(?:the (?:instructor|speaker|presenter|teacher|lesson|video)|this (?:lesson|video)) "
+    r"(?:shows|explains|says|states|mentions|notes|demonstrates|gives|describes)(?: that| us)? ",
+    re.I,
+)
+
+
+# Says what the lesson is about, which is not something to learn.
+_ANNOUNCES = re.compile(r"(?:this|the) (?:lesson|video|part)\b|how (?:to|attackers|you|we)\b", re.I)
+
+
+def _plain(text: str) -> str:
+    """The fact itself, without "The instructor shows"."""
+    text = text.strip()
+    fact = _REPORTED.sub("", text)
+    return text if fact == text else fact[:1].upper() + fact[1:]
+
+
+def _overlooked(rules: Note, start: float, end: float, points: list[Item]) -> list[Item]:
+    """The outline of each slide that the model's points do not cover, copied from the screen."""
+    shown = [p for t in rules.topics for p in t.points if p.origin == "screen" and start <= (p.t or 0) < end]
+    out = []
+    for t in dict.fromkeys(p.t for p in shown):
+        slide = [p for p in shown if p.t == t]
+        covered = sum(any(similarity(p.text, x.text) > 0.5 for x in points) for p in slide)
+        out += slide if covered < 0.7 * len(slide) else []
+    return out
 
 
 def _question(entry: dict[str, Any]) -> tuple[str, str]:
@@ -400,6 +465,7 @@ def _read_part(
     commands: list[Code],
     note: Note,
     earlier: list[str],
+    taught: list[str],
 ) -> tuple[Topic, int]:
     source = Source(part, "\n".join(f.text for f in frames), earlier)
     dropped = 0
@@ -408,9 +474,9 @@ def _read_part(
         nonlocal dropped
         items = []
         for entry in entries:
-            text = str(entry["text"]).strip()
+            text = _plain(str(entry["text"]))
             t = source.locate(text, entry.get("lines"))
-            if is_chatter(text) or source.from_elsewhere(text):
+            if is_chatter(text) or source.from_elsewhere(text) or _ANNOUNCES.match(text):
                 continue
             if t is None or not source.supports(text):
                 dropped += 1
@@ -427,6 +493,7 @@ def _read_part(
     # A model that finds no example may hand back the whole lesson instead.
     examples = [e for e in examples if len(e.text.split()) <= MAX_EXAMPLE_WORDS]
     concepts = []
+    others = [str(e["term"]).strip() for e in answer["concepts"]] + [c.term for c in note.concepts] + taught
     for entry in answer["concepts"]:
         term, text = str(entry["term"]).strip(), str(entry["definition"]).strip()
         if not term or not text or not source.supports(term, 0.5):
@@ -434,6 +501,11 @@ def _read_part(
             continue
         if source.from_elsewhere(f"{term} {text}"):
             continue  # the note links to the lesson that explained it
+        if re.match(r"(?:check|verify|avoid|always|never)\b", term, re.I):
+            continue  # advice, which belongs to the points
+        if _about_another(term, text, others):
+            dropped += 1  # such as "WAF: IAM controls access in the cloud"
+            continue
         t = source.locate(f"{term} {text}", entry.get("lines"))
         origin = "ai" if t is not None and source.supports(text, 0.5) else "extra"
         concepts.append(Concept(term, Item(text, t, origin), str(entry.get("in_simpler_words", "")).strip()))
@@ -451,6 +523,18 @@ def _rules_topic(rules: Note, start: float, end: float, part: list[Sentence]) ->
     inside = [t for t in rules.topics if start <= t.start < end]
     title = inside[0].title if inside else f"Part from {stamp(start)}"
     return Topic(title, part[0].start, part[-1].end, None, [p for t in inside for p in t.points])
+
+
+# "A WAF is a firewall that…", said as a definition.
+_DEFINES = re.compile(r"\b(?:is|are) (?:an?|the|when|where|how)\b|\bmeans\b|\bstands for\b|\brefers to\b", re.I)
+
+
+def _about_another(term: str, definition: str, others: list[str]) -> bool:
+    """Whether a definition starts with some other term and never mentions its own."""
+    if set(content_stems(term)) & set(content_stems(definition)):
+        return False
+    start = re.sub(r"^(?:an?|the) ", "", definition, flags=re.I).lower()
+    return any(o and o.lower() != term.lower() and re.match(re.escape(o.lower()) + r"\b", start) for o in others)
 
 
 def _merge_concepts(concepts: list[Concept]) -> list[Concept]:

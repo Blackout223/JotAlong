@@ -1,6 +1,6 @@
 [project]
 name = "jotalong-workspace"
-version = "0.1.3"
+version = "0.1.4"
 description = "Workspace root for JotAlong. Install packages/basic or packages/ai, not this."
 requires-python = ">=3.11"
 dependencies = ["jotalong-core", "jotalong-basic", "jotalong-ai"]

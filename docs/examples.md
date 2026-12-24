@@ -86,12 +86,13 @@ graphics card (`qwen3.5:4b`, and `qwen3.5:2b` for pictures).
 
 | | Without AI | With AI |
 | --- | --- | --- |
-| **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | The same, plus "It acts like a gatekeeper for your website, stopping bad traffic" *(labelled as added by AI)* |
-| **A command** | The command, its output, time, and what the instructor said about it | The same, plus "This command lists all security groups that have a rule allowing traffic from any IP address" |
-| **A question** | "What is a WAF?" | "Why does it matter that databases are not exposed to the whole internet?" |
+| **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | "A WAF blocks harmful requests before they reach servers", plus "Acts like a gatekeeper filtering bad traffic early" *(labelled as added by AI)* |
+| **A point** | The instructor's sentence, shortened: "Only the web server can reach the database" | The idea in new words: "Use a WAF and security groups to restrict database access to the web server only" |
+| **A question** | "What is a WAF?" | "Who is allowed to access the database in this architecture?" |
 | **A course guide** | Starts with the list of lessons | Starts with an overview of what the course teaches |
 
-It also redrew the diagram from the screen as text that you can edit:
+It can also say what a command does, and redraw a diagram as text that you can edit. A model this small manages that in some runs
+only. This is the lesson's diagram from an earlier run:
 
 ```mermaid
 flowchart LR

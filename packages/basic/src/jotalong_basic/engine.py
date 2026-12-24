@@ -158,6 +158,7 @@ class RulesEngine:
                 out[-1].frame_ids += topic.frame_ids
             else:
                 out.append(topic)
+        _place_below(out)
         return out
 
     def _points(
@@ -170,6 +171,7 @@ class RulesEngine:
     ) -> list[Item]:
         """The best of what was said here, shortened, without what the slides already say."""
         scored = []
+        told_there = [i.text for i in shown if len(i.text.split()) > 3]  # a bare term leaves its meaning to be told
         for sentence, rank in zip(part, ranks, strict=True):
             text = named.get(sentence.start) or clean_sentence(sentence.text)
             size = len(text.split())
@@ -177,18 +179,34 @@ class RulesEngine:
                 continue
             if not self.stands(text) or len(set(content_stems(text))) < 3 or INTRO.search(text):
                 continue
-            if _LOOSE.match(text) or _STORY.search(text) or any(similarity(text, i.text) > 0.6 for i in shown):
+            if sentence.start not in named and any(text.rstrip(".") in x for x in named.values()):
+                continue  # the next sentence gives this a name
+            teaches = bool(_TEACHES.search(shorten(text)))
+            told = bool(_TOLD.search(text)) and not named.get(sentence.start)
+            if shown and (told or not (named.get(sentence.start) or teaches or advice_score(text))):
+                continue  # the slides carry the note, so only add what explains something
+            if (
+                _LOOSE.match(text)
+                or _STORY.search(text.rstrip(".:"))
+                or any(similarity(text, x) > 0.6 for x in told_there)
+            ):
                 continue
             score = rank + 0.15 * min(advice_score(text), 2) + 0.1 * bool(find_tools(text))
             # Leaning on an earlier sentence or on the picture makes a line hard to follow on its own.
             score -= 0.25 * bool(re.match(r"(?:it|this|that|they|these|those|he|she)\b", text, re.I))
+            score += (
+                0.15 * teaches
+                + 0.5 * any(_is_about(text, i.text, set()) for i in shown)
+                - 0.3 * told
+                + (sentence.start in named)
+            )
             score -= 0.4 * points_at_screen(text) + 0.4 * is_vague(text)
             score -= 0.3 * bool(re.search(r"\b(?:I|my|me|mine)\b", text)) + 0.2 * bool(
                 re.search(r"\bhere\b", text, re.I)
             )
             scored.append((score, Item(text, sentence.start)))
         minutes = (part[-1].end - part[0].start) / 60
-        limit = min(6, max(2, round(minutes * (1 if shown else 1.5))))
+        limit = min(6, max(2, round(minutes * 1.5))) + sum(s.start in named for s in part)
         best = distinct([i for _, i in sorted(scored, key=lambda x: -x[0])], 0.6)[:limit]
         used |= {i.text for i in best}
         out = []
@@ -208,7 +226,9 @@ class RulesEngine:
 
 # The instructor's own story of the demo, not something to learn.
 _STORY = re.compile(
-    r"\bprevious example\b|\bsorry\b|\byou(?:'ve| have) probably\b|^this is (?:obviously|clearly)\b"
+    r"\bprevious example\b|^(?:this|that)(?:'s| is) (?:our|my|where)\b|^we have\b|\bsorry\b|\byou(?:'ve| have) probably\b|^this is (?:obviously|clearly)\b"
+    r"|\bI(?:'m| am) (?:just )?(?:going to|gonna)\b|^(?:so |and )?that(?:'s| is) (?:essentially |basically |like )?(?:how|what|why|it|like)\b"
+    r"|\bin this video\b|\bthe following$|\bwe(?:'re| are) going to (?:go through|look at|see|talk about|cover)\b"
     r"|\bI (?:went|clicked|opened|typed|received|got)\b|\bmy (?:last|first|own) \w+",
     re.I,
 )
@@ -219,6 +239,74 @@ _LOOSE = re.compile(
     r"(?:which|whether|plus|or|only|otherwise|like|than|rather than|yes|no|maybe)\b(?! (?:the|one)\b)|because\b[^,]*$",
     re.I,
 )
+
+
+# What happened in the demo, told in the past tense.
+_TOLD = re.compile(
+    r"\b(?:was|were|asked|noticed|looked|came|had|did|told|sent me|opened|tried|wanted|expected|showed|said)\b(?! by\b)",
+    re.I,
+)
+# Says how something works, what it is for or what to do.
+_TEACHES = re.compile(
+    r"\b(?:means?|because|so that|which (?:means|is|lets|allows|makes)|allows?|lets|prevents?|protects?|requires?|needs?"
+    r"|uses? [\w -]{1,40} to|controls?|connects?|stores?|causes?|instead of|rather than|unless|otherwise|used (?:to|for)|responsible for|depends? on|difference|types? of"
+    r"|can|cannot|can't|will|might|may|must|should|always|never|usually|often|typically|every|only)\b"
+    r"|^(?:check|use|avoid|if|when|to) ",
+    re.I,
+)
+
+
+def _place_below(topics: list[Topic]) -> None:
+    """Move what was said about a point of a slide below that point, so that the note reads as one outline."""
+    title = {s for t in topics for s in content_stems(t.title)}
+    for topic in topics:
+        for item in [p for p in topic.points if p.origin == "said" and p.level == 0]:
+            home = next(
+                (
+                    (other, n)
+                    for other in topics
+                    for n, p in enumerate(other.points)
+                    if p.origin == "screen"
+                    and abs((p.t or 0) - (item.t or 0)) < 150
+                    and _is_about(item.text, p.text, title)
+                ),
+                None,
+            )
+            if not home:
+                continue
+            other, n = home
+            at = topic.points.index(item)
+            size = 1
+            while (
+                at + size < len(topic.points)
+                and topic.points[at + size].level > 0
+                and topic.points[at + size].t is None
+            ):
+                size += 1
+            moved = topic.points[at : at + size]
+            del topic.points[at : at + size]
+            n -= size if other is topic and at < n else 0
+            level = other.points[n].level
+            end = n + 1
+            while end < len(other.points) and other.points[end].level > level:
+                end += 1
+            head, _, rest = re.sub(
+                r"^((?:an? )?[\w-]+(?: [\w-]+){0,3}?) is (?=(?:when|where|an?|the) )", r"\1: ", moved[0].text
+            ).partition(": ")
+            if rest and len(head.split()) <= 6:
+                moved[0] = replace(moved[0], text=rest[0].upper() + rest[1:])  # the point above names the term
+            other.points[end:end] = [replace(m, level=m.level + level + 1) for m in moved]
+
+
+def _is_about(said: str, point: str, title: set[str]) -> bool:
+    """Does the sentence explain the term that this point of the slide starts with?"""
+    if point.endswith("?"):
+        return False
+    head = re.split(r"\s*[(:–]", point)[0]
+    term = set(content_stems(head)) - title
+    if not term or len(head.split()) > 3:
+        return similarity(said, point) >= 0.45
+    return term <= set(content_stems(" ".join(said.split()[:8])))
 
 
 def _is_slide(note: Note, slide: Slide) -> bool:

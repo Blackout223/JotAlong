@@ -1,12 +1,12 @@
 import json
 
 import pytest
-from jotalong_ai.engine import AiEngine, split_parts
+from jotalong_ai.engine import AiEngine, _about_another, _overlooked, _plain, split_parts
 from jotalong_ai.grounding import Source
 from jotalong_ai.providers import OllamaProvider, OpenAiCompatibleProvider, ProviderError
 from jotalong_core import plugins
 from jotalong_core.config import DEFAULTS
-from jotalong_core.models import Cue, Frame, Lesson, LessonData, OcrLine
+from jotalong_core.models import Cue, Frame, Item, Lesson, LessonData, Note, OcrLine, Topic
 from jotalong_core.timeline import Sentence, to_sentences
 from test_rules_engine import script_cues  # noqa: F401
 
@@ -109,7 +109,8 @@ def test_invented_statements_are_dropped_or_labelled(fake, data):
     assert not any("1.31" in p or "Penguins" in p for p in points)
     definitions = {c.term: c.definition for c in note.concepts}
     assert definitions["Pod"].origin == "ai" and definitions["Pod"].t is not None
-    assert definitions["Deployment"].origin == "extra"
+    # The model's definition has nothing to do with the lesson, so the instructor's own is used.
+    assert definitions["Deployment"].origin == "said" and "controller" in definitions["Deployment"].text
     assert [i.origin for i in note.overview] == ["ai", "extra"]
     assert [t.text for t in note.takeaways] == ["Never create Pods directly in production."]
     assert [q.question for q in note.questions] == ["Why use a Deployment?"]
@@ -131,7 +132,9 @@ def test_model_cannot_change_a_command(fake, data):
 
 def test_relations_and_duplicates(fake, data):
     note = generate(data)
-    assert [c.term for c in note.concepts] == ["Pod", "Deployment"]
+    terms = [c.term for c in note.concepts]
+    assert terms[:2] == ["Pod", "Deployment"] and terms.count("Pod") == 1
+    assert "ClusterIP" in terms  # the instructor defined it and the model left it out
     assert [(r.a, r.b) for r in note.relations] == [("Deployment", "Pod")]
 
 
@@ -199,3 +202,25 @@ def test_nothing_leaves_this_computer_without_permission(provider, url, monkeypa
 def test_short_lesson():
     lesson = LessonData(Lesson(1, "k", "", "t"), [Cue(0, 1, "Hi.")])
     assert split_parts(to_sentences(lesson.cues), []) == [(0, 1)]
+
+
+def test_a_report_about_the_lesson_becomes_the_fact():
+    assert _plain("The instructor shows a fake login page.") == "A fake login page."
+    assert _plain("This lesson explains that a Pod is ephemeral.") == "A Pod is ephemeral."
+    assert _plain("kubectl get pods lists them.") == "kubectl get pods lists them."
+
+
+def test_a_slide_the_model_overlooked_is_copied():
+    points = [("Rolling updates replace Pods step by step", 0), ("Rollbacks restore the last version", 0)]
+    rules = Note("Updates", "rules")
+    rules.topics = [Topic("Updates", 0, 60, points=[Item(text, 10, "screen", level) for text, level in points])]
+    assert [p.text for p in _overlooked(rules, 0, 60, [])] == [text for text, _ in points]
+    written = [Item("Rolling updates replace Pods step by step", 12, "ai"), Item(points[1][0] + " quickly", 14, "ai")]
+    assert _overlooked(rules, 0, 60, written) == []
+    assert _overlooked(rules, 20, 60, []) == []
+
+
+def test_a_definition_of_another_term_is_refused():
+    assert _about_another("WAF", "IAM controls access in the cloud using policies.", ["WAF", "IAM"])
+    assert not _about_another("WAF", "A web application firewall that blocks harmful requests.", ["WAF", "IAM"])
+    assert not _about_another("IAM policy", "IAM policy documents list what is allowed.", ["IAM"])

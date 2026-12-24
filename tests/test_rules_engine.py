@@ -8,6 +8,8 @@ from jotalong_basic.shorten import shorten, split_long
 from jotalong_basic.slides import read_slide, read_slides
 from jotalong_basic.text import clean_sentence, find_tools
 from jotalong_core.models import Cue, Frame, Lesson, LessonData, OcrLine
+from jotalong_core.render import Renderer
+from jotalong_core.templates import BUILT_IN
 from jotalong_core.timeline import Sentence, merge_sources, parse_subtitles, to_sentences
 from lesson_script import SCRIPT
 
@@ -409,3 +411,28 @@ def test_bullets_that_text_recognition_missed():
         (1, "Ask before you plug it in, even when the label on the stick looks official"),
         (0, "Report it to the help desk"),
     ]
+
+
+def test_what_was_said_sits_below_the_point_it_explains():
+    attack = slide(
+        2,
+        "Ways in",
+        ["■ Tailgating", " - Walking in behind an employee", "■ Quid pro quo", " - A service in return for a password"],
+    )
+    said = [
+        (3, "There are two ways into a building that every company should know about."),
+        (12, "Quid pro quo is when somebody offers free help so that you hand over your password."),
+        (24, "The person I met looked at the badge and asked for my name at the door."),
+        (36, "Somebody waits at the door with a heavy box until an employee holds it open."),
+        (48, "We call this tailgating."),
+    ]
+    data = lesson([], [attack])
+    data.cues = [Cue(t, t + 8, text) for t, text in said]
+    note = RulesEngine({}).generate(data)
+    points = [(p.level, p.text) for t in note.topics for p in t.points]
+    waits = (1, "Somebody waits at the door with a heavy box until an employee holds it open")
+    assert points.index((0, "Tailgating")) < points.index(waits) < points.index((0, "Quid pro quo"))
+    assert points[-1][0] in (0, 1) and any(x.startswith("When somebody offers free help") for _, x in points)
+    assert not any("badge" in x for _, x in points)  # what happened that day is not a note
+    outline = Renderer(data, note, BUILT_IN["study"]).render()
+    assert outline.count("On the slide at") == 1

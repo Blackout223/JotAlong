@@ -39,6 +39,7 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
         (r"^if you (?:look|listen) (?:closely|carefully|at (?:this|it))[^,]{0,30}, ", ""),
         (r"^(?:what )?(?:we|you) can (?:also |clearly )?(?:see|notice) (?:here )?(?:is )?that ", ""),
         (r"^(?:the (?:idea|point|thing) (?:here )?is that|(?:remember|note|keep in mind)(?: that|,)) ", ""),
+        (r"^(?:for those of you (?:that|who) [^,]{3,30}|in other words|like the title (?:already )?says), ", ""),
         (r"^(?:in )?here,? (?=(?:we|you|it|they)\b)", ""),
         (
             r"(?<!\b(?:from|with|over|into|like))(?<!\b(?:and|for))(?<!\b(?:in|on|at|to|up|is|or|of))"
@@ -77,6 +78,9 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
         ),
     ]
 ]
+# "Someone with access to my email could ...": true for the reader too.
+_MINE = re.compile(r"\b(access to|from|into|in|through) my(?= (?:e-?mail|account|computer|phone|bank|data)\b)", re.I)
+_WHAT_IF = re.compile(r"\b(?:could|can|might|would|if)\b", re.I)
 _STRESS = re.compile(r"\b(?:obviously|actually|certainly|honestly|really|of course),? (?=\w)", re.I)
 _NOT = re.compile(r"\b(?:not|never|no|cannot)\b|n't\b", re.I)  # "not really" is not the same as "not"
 _LEAD_EXAMPLE = re.compile(r"^(?:and |so )?(?:for (?:example|instance)|as an example),? ", re.I)
@@ -91,6 +95,8 @@ def shorten(text: str, example: bool = False) -> str:
     out = _LEAD_EXAMPLE.sub("", text) if example else text
     for pattern, new in _RULES:
         out = pattern.sub(new, out)
+    if _WHAT_IF.search(out) and not re.search(r"\bI\b", out):
+        out = _MINE.sub(r"\1 your", out)
     if not _NOT.search(out):
         out = _STRESS.sub("", out)
     out = re.sub(r"\s+", " ", out).strip(" ,")

@@ -68,9 +68,10 @@ are always taken from A's rules, never from the model.
    Terms that a slide explains and the instructor says become key concepts.
 4. Find definitions, examples and advice by sentence pattern, and commands and code by their form on screen.
 5. Rank the other sentences by how central they are (TextRank) and keep a few per topic, each used once. What a slide already
-   says is left out.
+   says is left out, and so is talk about the demo. When slides were shown, a sentence is kept only if it teaches something:
+   it explains, advises or names a term. It goes below the slide point it is about.
 6. Shorten what was kept: take out asides, "we can", "as we saw" and talk about the demo, and split a long sentence into a point
-   and the point below it. A few fixed swaps keep the meaning ("in order to" becomes "to"). When no rule fits, the sentence stays.
+   and the point below it. A few fixed swaps keep the meaning ("in order to" becomes "to", "access to my email" becomes "access to your email"). When no rule fits, the sentence stays.
 
 Apart from those swaps, every word is on a slide or was said, in that order. A test checks that.
 
@@ -82,8 +83,9 @@ are English, so other languages get topics, commands and key terms, but few defi
 
 1. Topics from the same splitter, joined or cut to at most 900 words, which small models handle well.
 2. One request per part. The answer must follow a JSON schema and name the lines behind each statement.
+   The model gets the points of the slides as an outline, and is asked for short study notes instead of a report or transcript.
 3. Check every statement: do its words, numbers and names occur in the lesson? If not, it is dropped or labelled
-   "added by AI".
+   "added by AI". A slide whose points the model skipped is copied into the note as it was on screen.
 4. One request to tie the parts together: overview, takeaways, questions, relations.
 5. Optionally, a vision model describes up to four pictures, diagrams first.
 

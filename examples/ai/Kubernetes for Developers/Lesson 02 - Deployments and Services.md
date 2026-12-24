@@ -60,12 +60,9 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
     - Smallest deployable unit
     - One or more containers
     - Shared network
+        - Containers in the same Pod share a network namespace, so they can reach each other on localhost ([00:34](https://course.example/kubernetes-for-developers-2?t=34))
     - Ephemeral
-
-*Also said:*
-
-- Pods are ephemeral, which means that Kubernetes can replace them at any time ([00:41](https://course.example/kubernetes-for-developers-2?t=41))
-- If you created that Pod by hand, the checkout stays down until somebody wakes up and starts it again ([01:00](https://course.example/kubernetes-for-developers-2?t=60))
+        - Pods are ephemeral, which means that Kubernetes can replace them at any time ([00:41](https://course.example/kubernetes-for-developers-2?t=41))
 
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-6-13.jpg)
 
@@ -82,7 +79,7 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 - Rolling updates
 - maxUnavailable
 
-*Also said:*
+*More detail:*
 
 - When you change the image of a Deployment, Kubernetes performs a rolling update ([01:24](https://course.example/kubernetes-for-developers-2?t=84))
 
@@ -110,6 +107,7 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 - Stable address for Pods
 - ClusterlP (default)
 - NodePort
+    - NodePort opens a port on every node, which is handy for testing but not recommended for production ([03:02](https://course.example/kubernetes-for-developers-2?t=182))
 - LoadBalancer
 
 *On the slide at [03:24](https://course.example/kubernetes-for-developers-2?t=204):*
@@ -119,10 +117,9 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
     - Services expose Pods
     - Set requests and limits
 
-*Also said:*
+*More detail:*
 
 - The Service uses a label selector to find the Pods, and it load balances the traffic between them ([02:45](https://course.example/kubernetes-for-developers-2?t=165))
-- There are three common types of Service: ClusterIP, NodePort and LoadBalancer ([02:52](https://course.example/kubernetes-for-developers-2?t=172))
 
 ![Screenshot at 02:31](Attachments/Kubernetes-for-Developers-6-19.jpg)
 

@@ -8,7 +8,6 @@ Each exporter rewrites those for its own application.
 from __future__ import annotations
 
 import re
-from itertools import groupby
 
 from .models import Code, Frame, Item, Lesson, LessonData, Note, Relation, Visual
 from .templates import Template
@@ -116,15 +115,25 @@ class Renderer:
     def bullets(self, items: list[Item]) -> str:
         """A list. Points read from one slide are introduced once, not labelled one by one."""
         out: list[str] = []
-        blocks = [
-            list(g) for _, g in groupby(items, lambda i: (i.t if i.origin == "screen" else None, i.origin == "screen"))
-        ]
+        blocks: list[list[Item]] = []
+        for item in items:
+            last = blocks[-1][0] if blocks else None
+            same = last and (last.origin, last.origin == "screen" and last.t) == (
+                item.origin,
+                item.origin == "screen" and item.t,
+            )
+            if same or last and item.level and item.origin != "screen":
+                blocks[-1].append(item)  # also what was said about a point of the slide
+            else:
+                blocks.append([item])
         for block in blocks:
             slide = block[0].origin == "screen" and len(block) > 1
             lines = [f"*On the slide at {self.time(block[0].t)}:*\n"] if slide else []
             if not slide and out:
-                lines = ["*Also said:*\n"]
-            lines += [f"{'    ' * i.level}- {esc(i.text) if slide else self.item(i)}" for i in block]
+                lines = ["*More detail:*\n"]
+            lines += [
+                f"{'    ' * i.level}- {esc(i.text) if slide and i.origin == 'screen' else self.item(i)}" for i in block
+            ]
             out.append("\n".join(lines))
         return "\n\n".join(out)
 

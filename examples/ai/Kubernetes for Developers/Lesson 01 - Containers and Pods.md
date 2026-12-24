@@ -46,11 +46,11 @@ Main terms: Pods, containers.
 - Smallest deployable unit
 - One or more containers
 - Shared network
+    - Containers in the same Pod share a network, so they can reach each other on localhost ([00:19](https://course.example/kubernetes-for-developers-1?t=19))
 - Ephemeral
 
-*Also said:*
+*More detail:*
 
-- Containers in the same Pod share a network, so they can reach each other on localhost ([00:19](https://course.example/kubernetes-for-developers-1?t=19))
 - To see which Pods are running, we use kubectl get pods ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
 
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-5-11.jpg)

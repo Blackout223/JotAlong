@@ -190,7 +190,7 @@ INTRO = re.compile(
 _CHATTER = re.compile(
     r"\b(?:subscribe|like button|comment section|welcome (?:back|to)|see you (?:in|next|there)|thanks? (?:you )?for"
     r"|my name is|hit the bell|leave a (?:comment|review)|in the (?:next|previous) (?:video|lesson|lecture|section)"
-    r"|pause the video|link in the description|sponsor|patreon|hello(?: and| everyone)|don't worry)\b",
+    r"|pause the video|in the description|(?:our|my|the) (?:previous|next|last) (?:video|lesson)|sponsor|patreon|hello(?: and| everyone)|don't worry)\b",
     re.I,
 )
 

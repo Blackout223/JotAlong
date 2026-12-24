@@ -50,7 +50,7 @@ Main terms: IAM, AWS, policy.
 - Policies are JSON
 - Least privilege
 
-*Also said:*
+*More detail:*
 
 - This policy lets a program read the files of one bucket and nothing else ([00:25](https://course.example/cloud-security-on-aws-1?t=25))
 - To check which identity you are using, run aws sts get-caller-identity ([00:38](https://course.example/cloud-security-on-aws-1?t=38))

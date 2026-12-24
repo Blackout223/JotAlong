@@ -50,7 +50,7 @@ Main terms: port, Nmap, open ports, machine, services, Telnet.
 - Every service listens on a port
 - Scan only what you may scan
 
-*Also said:*
+*More detail:*
 
 - To see the services and their versions, we use nmap with the option sV ([00:26](https://course.example/cyber-security-essentials-2?t=26))
 - An old version can have a known vulnerability, and an open port that nobody needs is a vulnerability too ([00:32](https://course.example/cyber-security-essentials-2?t=32))

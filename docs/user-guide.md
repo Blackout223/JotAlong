@@ -48,10 +48,10 @@ was on screen.
 ## Use Obsidian
 
 1. In the dashboard, open **Settings** and set **Notes app** to **Obsidian**.
-2. Enter the folder of your vault. JotAlong suggests the vaults it finds.
+2. Enter the main folder of your vault, the one Obsidian opens. JotAlong suggests the vaults it finds.
 3. Press **Save and test this destination**.
 
-You get this, and can change it with **Name of each note**:
+You get this:
 
 ```
 Courses/
@@ -61,6 +61,16 @@ Courses/
     Lesson 02 - IAM.md
     Attachments/
 ```
+
+**To choose another folder in the vault,** change **Name of each note**. A slash makes a folder, and missing folders are created:
+
+| Name of each note | Example |
+| --- | --- |
+| `Courses/{course}/{lesson} - {title}` (standard) | `Courses/Professor Messer/Phishing.md` |
+| `Study/Security+/{title}` | `Study/Security+/Phishing.md` |
+
+Change **Folder for screenshots** to match, for example `Study/Security+/Attachments`. A folder without `{course}` in it receives the notes
+of every course. On YouTube, the course is the name of the playlist, or of the channel when you open a video by itself.
 
 - The course guide links to each lesson note, and terms link to the lesson that explained them.
 - Questions fold open, so you can test yourself.

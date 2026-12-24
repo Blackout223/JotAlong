@@ -318,6 +318,29 @@ def test_a_reinstalled_extension_asks_to_connect_again(browser, live):
     page.wait_for_selector("h2:has-text('Connect this browser')")
 
 
+def test_the_chosen_tab_stays_open_while_a_note_is_written(browser, live):
+    context, _ = browser()
+    page = pair(context, live)
+    lesson = {"id": 7, "title": "Phishing", "course": "Security+", "state": "processing", "message": "", "number": None}
+    answer = {"lesson": lesson, "note": None, "transcript": [{"t": 1, "text": "Hello"}], "frames": []}
+    page.route("**/api/lessons/7", lambda route: route.fulfill(json=answer))
+    page.goto(f"{live[0]}/#/lesson/7")
+    for tab in ("Screenshots", "Note", "Transcript", "Note", "Screenshots"):
+        page.get_by_role("tab", name=tab).click()
+        page.wait_for_selector(f"[role=tab][aria-selected=true]:has-text('{tab}')")
+    page.evaluate("""() => {
+      window.changes = 0;
+      new MutationObserver(() => window.changes++).observe(document.getElementById("view"), { childList: true });
+    }""")
+    page.wait_for_timeout(5000)
+    assert page.evaluate("window.changes") == 0, "the page is not drawn again without news"
+    answer["lesson"] = {**lesson, "state": "done"}
+    answer["frames"] = [{"id": 1, "t": 3, "text": "A slide"}]
+    page.wait_for_selector("[role=tab][aria-selected=true]:has-text('Screenshots (1)')")
+    page.wait_for_timeout(2500)
+    assert page.evaluate("window.changes") == 1
+
+
 def test_settings_say_what_works(browser, live, tmp_path):
     context, _ = browser()
     page = pair(context, live)

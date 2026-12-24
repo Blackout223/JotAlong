@@ -212,8 +212,29 @@ document.addEventListener("jotalong-extension", () => {
 
 // One lesson
 
+let opened = 0; // counts pages, so that an answer or a timer of an earlier page or tab never replaces the current one
+let refresh;
+
+/** While a note is being written, look for news every two seconds. Draw the page again only when there is some. */
+function follow(path, shown, message, reload) {
+  const mine = opened;
+  clearTimeout(refresh);
+  refresh = setTimeout(async () => {
+    const current = () => mine === opened && !view.querySelector("textarea, form");
+    if (!current()) return;
+    const [now, next] = await Promise.all([api("GET", "status"), api("GET", path)]);
+    if (!current()) return;
+    status = now;
+    if (JSON.stringify(next) !== JSON.stringify(shown)) return reload();
+    message();
+    follow(path, shown, message, reload);
+  }, 2000);
+}
+
 async function lessonPage(id, tab = "note") {
+  const mine = ++opened;
   const data = await api("GET", `lessons/${id}`);
+  if (mine !== opened) return;
   const { lesson, note } = data;
   const reload = () => lessonPage(id, tab);
   const body = h("div", { className: tab === "note" ? "note" : "" });
@@ -257,19 +278,17 @@ async function lessonPage(id, tab = "note") {
   }
 
   const busy = ["queued", "processing"].includes(lesson.state);
-  const message = busy ? status.activity || STATES[lesson.state] : lesson.message;
+  const line = h("p", { className: "meta" });
+  const message = () => {
+    line.textContent = [lesson.course, busy ? status.activity || STATES[lesson.state] : lesson.message].filter(Boolean).join(". ");
+  };
+  message();
   view.replaceChildren(
     ...(note ? [] : [h("h1", {}, lesson.title)]),
-    h("p", { className: "meta" }, [lesson.course, message].filter(Boolean).join(". ")),
+    line,
     bar, tabBar, body,
   );
-  if (busy) {
-    setTimeout(async () => {
-      if (location.hash !== `#/lesson/${id}` || view.querySelector("textarea, form")) return;
-      status = await api("GET", "status");
-      await reload();
-    }, 2000);
-  }
+  if (busy) follow(`lessons/${id}`, data, message, reload);
 }
 
 /** Export a lesson or a course guide to the notes app. */
@@ -329,7 +348,9 @@ function details(lesson, body) {
 // A whole course
 
 async function coursePage(id) {
+  const mine = ++opened;
   const course = await api("GET", `courses/${id}`);
+  if (mine !== opened) return;
   const { guide } = course;
   const busy = ["queued", "processing"].includes(guide?.state);
   const written = guide?.markdown;
@@ -340,9 +361,14 @@ async function coursePage(id) {
       ? "A course guide joins the notes of all lessons: concepts, commands, files, diagrams, takeaways and questions."
       : "Write the note of at least one lesson first."));
   }
+  const line = h("p", { className: "meta" });
+  const message = () => {
+    line.textContent = busy ? `${status.activity || "Waiting to be written"}…` : guide?.message || "";
+  };
+  message();
   view.replaceChildren(
     ...(written ? [] : [h("h1", {}, course.name)]),
-    h("p", { className: "meta" }, busy ? `${status.activity || "Waiting to be written"}…` : guide?.message || ""),
+    line,
     h("div", { className: "bar" },
       course.notes > 0 && button(written ? "Write again" : "Write course guide", async () => {
         if (guide?.edited && !confirm("You edited this guide. Writing it again replaces your changes. Continue?")) return;
@@ -353,13 +379,7 @@ async function coursePage(id) {
       written && button("Save to notes app", () => send(`courses/${id}`))),
     body,
   );
-  if (busy) {
-    setTimeout(async () => {
-      if (location.hash !== `#/course/${id}` || view.querySelector("textarea")) return;
-      status = await api("GET", "status");
-      await coursePage(id);
-    }, 2000);
-  }
+  if (busy) follow(`courses/${id}`, course, message, () => coursePage(id));
 }
 
 // Library: everything learned, over all courses
@@ -576,6 +596,7 @@ async function settingsPage() {
 let latest = 0;
 async function route() {
   const mine = ++latest;
+  opened++;
   const [, page = "", arg = ""] = location.hash.split("/");
   try {
     const lessons = await refreshSide();

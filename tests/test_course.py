@@ -261,10 +261,23 @@ def test_a_note_survives_storage(two):
     assert Note.from_dict({"concepts": [], "frame_notes": {"1": "old"}}).visuals == []
 
 
+def test_guides_that_share_a_folder_have_their_own_names(two):
+    app, *_ = two
+    app.pipeline.drain()
+    app.config.update({"path_template": "Study/{title}"})
+    course = app.store.courses()[0]
+    old = app.pipeline.export_guide(course["id"]).target
+    assert old.endswith(f"{course['name']} - Course guide.md")
+    app.config.update({"path_template": "Study/{course}/{title}"})
+    new = app.pipeline.export_guide(course["id"]).target
+    assert new.endswith("Course guide.md") and course["name"] in new.replace("\\", "/").split("/")
+    assert not Path(old).exists()
+
+
 def test_a_database_of_version_one_is_upgraded(tmp_path):
     import re
 
-    old = re.sub(r"CREATE TABLE guide.*?\n\);\n", "", SCHEMA, flags=re.S)
+    old = re.sub(r"CREATE TABLE (?:guide\w*|reviews|exams) .*?\n\);\n", "", SCHEMA, flags=re.S)
     db = sqlite3.connect(tmp_path / "jotalong.db")
     db.executescript(
         old
@@ -277,4 +290,5 @@ def test_a_database_of_version_one_is_upgraded(tmp_path):
     store = Store(tmp_path)
     assert [r["kind"] for r in store.find("docker")] == ["code"]
     store.queue_guide(store._course_id("New"))
-    assert store.rows("PRAGMA user_version")[0]["user_version"] == 2
+    assert store.rows("PRAGMA user_version")[0]["user_version"] == 3
+    assert store.rows("SELECT * FROM reviews") == store.rows("SELECT * FROM exams") == []

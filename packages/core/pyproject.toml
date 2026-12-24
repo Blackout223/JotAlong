@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jotalong-core"
-version = "0.2.2"
+version = "0.3.0"
 description = "Shared capture, storage, export and dashboard code for JotAlong. Contains no note engine."
 license = "Apache-2.0"
 requires-python = ">=3.11"

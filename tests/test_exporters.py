@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from jotalong_core.exporters.base import ExportError, _generated, digest, fill_template, safe_name, split_note
 from jotalong_core.exporters.logseq import outline
+from jotalong_core.exporters.obsidian import ObsidianExporter
 from jotalong_core.models import Lesson, Note, Question
 from jotalong_core.render import anki, esc
 from PIL import Image
@@ -248,6 +249,36 @@ def test_an_existing_obsidian_folder_keeps_its_name_and_its_notes(ready):
     app.config.update({"obsidian_vault": str(vault / folder)})
     with pytest.raises(ExportError, match="inside your vault"):
         app.pipeline.export(lesson)
+
+
+def test_a_wrong_folder_comes_with_the_right_settings(ready):
+    app, lesson = ready
+    vault = app.home / "Hacking"
+    folder = vault / "KodeKloud" / "AWS EKS"
+    folder.mkdir(parents=True)
+    (vault / ".obsidian").mkdir()
+    check = lambda: ObsidianExporter(app.config.all(), app.home)  # noqa: E731
+    app.config.update({"destination": "obsidian", "obsidian_vault": f'"{folder}"'})  # "Copy as path" adds quotes
+    assert not check().check()[0]
+    better = check().instead()
+    assert better == {
+        "obsidian_vault": str(vault),
+        "path_template": "KodeKloud/AWS EKS/{title}",
+        "attachments_template": "KodeKloud/AWS EKS/Attachments",
+    }
+    app.config.update(better)
+    assert check().check() == (True, "")
+    assert lesson in (waiting := app.pipeline.not_saved())
+    assert app.pipeline.save_missing() == (len(waiting), "") and app.pipeline.not_saved() == []
+    assert {p.parent for p in vault.rglob("*.md")} == {folder}
+
+    # The whole path in the wrong field.
+    app.config.update({"path_template": str(folder).replace("/", "\\")})
+    ok, message = check().check()
+    assert not ok and "Name of each note" in message
+    assert check().instead() == {"path_template": "KodeKloud/AWS EKS/{title}"}
+    app.config.update({"path_template": r"C:\Users\me\Notes\{title}"})
+    assert not check().check()[0], "it would make a folder called C"
 
 
 def test_logseq(ready):

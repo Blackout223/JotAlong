@@ -278,7 +278,29 @@ class FileExporter:
         return ""
 
     def check(self) -> tuple[bool, str]:
+        """Whether notes can be saved with these settings, and if not, what is wrong in words for the person."""
+        for key, label in (("path_template", "Name of each note"), ("attachments_template", "Folder for screenshots")):
+            if re.match(r"[A-Za-z]:|~", self.settings[key]) or self._below_root(self.settings[key]) is not None:
+                return False, (
+                    f"{label} must start inside {self.root()}, without the path to it."
+                    f" For example {self.instead().get(key, 'Study/{title}')}"
+                )
         return True, ""
+
+    def _below_root(self, template: str) -> str | None:
+        """The part of a whole path that comes after the root, or None when it does not start with the root."""
+        root, given = (x.replace("\\", "/").rstrip("/") for x in (str(self.root()), template))
+        inside = given.lower().startswith(f"{root.lower()}/")
+        return given[len(root) :].strip("/") if inside else None
+
+    def instead(self) -> dict[str, str]:
+        """Settings that would work, when what was entered shows what was meant."""
+        found = {k: self._below_root(self.settings[k]) for k in ("path_template", "attachments_template")}
+        return {k: note_template(v) if k == "path_template" else v for k, v in found.items() if v}
+
+    def example(self, lesson: Lesson) -> str:
+        """Where the note of a lesson would go."""
+        return str(self.note_path(Bundle(lesson, "", {}, self.home, [], None, str, str)))
 
     # Shared work
 

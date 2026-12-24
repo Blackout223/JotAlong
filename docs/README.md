@@ -9,6 +9,8 @@
 | Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
 | Make notes shorter, or hide the timestamps | [Two switches](user-guide.md#make-notes-shorter-or-hide-the-timestamps) |
 | Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |
+| Remember it for longer | [Daily review](user-guide.md#daily-review) |
+| See what I still need for an exam | [Exams](user-guide.md#see-what-an-exam-still-needs) |
 | Update to a newer version | [Update](../RUNNING.md#update-to-a-newer-version) |
 | Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
 | Send notes to Joplin, Logseq, Notion or Anki | [Other apps](user-guide.md#other-apps) |

@@ -81,11 +81,13 @@ globalThis.JotAlong = JotAlong;
       }
     }
 
-    /** Remember what the player shows, and when that last changed. */
+    /** Remember what the player shows, and when that last changed. Returns whether it just did. */
     noteSource() {
       const { currentSrc: src, duration } = this.video;
-      if (src !== this.loaded.src) this.loaded = { src, duration, since: Date.now() };
+      const changed = src !== this.loaded.src;
+      if (changed) this.loaded = { src, duration, since: Date.now() };
       this.loaded.duration = duration;
+      return changed;
     }
 
     get playing() {

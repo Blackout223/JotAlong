@@ -43,6 +43,7 @@ DEFAULTS: dict[str, Any] = {
     "allow_external": False,
 }
 OLD_NAMES = ("LessonCairn", "AutoNotes")  # what the app was called in December 2026, newest first
+PATHS = {"notes_dir", "obsidian_vault", "logseq_graph", "path_template", "attachments_template"}
 SECRET_KEYS = {"joplin_token", "provider_key"}
 HIDDEN = "••••••"
 
@@ -102,6 +103,8 @@ class Config:
                 raise ValueError("note_length must be short or full")
             if type(value) is not type(DEFAULTS[key]):
                 raise ValueError(f"{key} must be {type(DEFAULTS[key]).__name__}")
+        # "Copy as path" in Windows puts quotes around a path.
+        changes = {k: v.strip().strip("\"'").strip() if k in PATHS else v for k, v in changes.items()}
         with self._lock:
             self._values.update({k: v for k, v in changes.items() if not (k in SECRET_KEYS and v == HIDDEN)})
             _write_private(self.path, json.dumps(self._values, indent=2, ensure_ascii=False))

@@ -34,6 +34,14 @@ test("numbers in names stay in the name", () => {
   }
 });
 
+test("KodeKloud names its course in the address", () => {
+  const course = (slug) => describe(page("Load Balancers", { h1: "Load Balancers" }), `https://learn.kodekloud.com/learn/courses/${slug}/module/1a/lesson/2b`).course;
+  assert.equal(course("aws-eks"), "AWS EKS");
+  assert.equal(course("docker-training-course-for-the-absolute-beginner"), "Docker Training Course for the Absolute Beginner");
+  assert.equal(course("certified-kubernetes-administrator-cka"), "Certified Kubernetes Administrator CKA");
+  assert.equal(describe(page("Load Balancers | KodeKloud"), "https://learn.kodekloud.com/x").course, "KodeKloud");
+});
+
 test("YouTube", () => {
   const doc = page("(2) Pods explained - YouTube", {
     "ytd-watch-metadata h1": "Pods explained",

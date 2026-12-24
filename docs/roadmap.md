@@ -21,7 +21,13 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] A switch for timestamps
 - [x] A page to test yourself on a lesson or a course
 
-## Next: 0.3, easy to install
+## Done in 0.3, study for an exam
+
+- [x] A daily review that brings questions back after longer and longer breaks
+- [x] Exams: which objectives your notes cover, and what is missing
+- [x] With AI: a short reason below a point, and names corrected that the model mixed up
+
+## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its entry in `platforms.js`
 - [ ] Try the exporters against the real Joplin and Logseq apps

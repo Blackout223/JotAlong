@@ -23,7 +23,13 @@ body > aside { position: sticky; top: 0; height: 100vh; display: flex; flex-dire
 nav { flex: 1; }
 nav h2 { margin: 16px 0 4px; font-size: 13px; font-weight: 600; color: var(--soft); overflow-wrap: anywhere; }
 nav a.guide { font-weight: 550; color: var(--accent); }
-.library-link { color: inherit; font-weight: 550; }
+.links { display: grid; gap: 6px; }
+.links a { color: inherit; font-weight: 550; }
+.exam-add { display: grid; gap: 14px; margin: 18px 0 30px; }
+.objectives { list-style: none; padding: 0; }
+.objectives li { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; padding: 10px 0; margin: 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.objectives .meta { grid-column: 2; }
+progress { width: 100%; height: 10px; accent-color: var(--accent); }
 nav a { display: block; padding: 5px 8px; margin: 0 -8px; border-radius: 6px; color: inherit; text-decoration: none; line-height: 1.35; overflow-wrap: anywhere; }
 nav a:hover, nav a[aria-current] { background: var(--wash); }
 .foot { display: grid; gap: 10px; justify-items: start; }
@@ -59,7 +65,7 @@ li { margin-bottom: 6px; }
 .problem { color: var(--warn); }
 mark { background: light-dark(#f7e3a8, #5c4a14); color: inherit; }
 
-.bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 26px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 26px; }
 .look { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 22px; font-size: 14px; color: var(--soft); }
 .look select { width: auto; padding: 4px 8px; }
 .look .check { margin-left: 12px; }

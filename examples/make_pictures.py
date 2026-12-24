@@ -15,7 +15,9 @@ from pathlib import Path
 
 import uvicorn
 from jotalong_core.config import access_token
+from jotalong_core.exams import BUILT_IN
 from jotalong_core.server import create_app
+from jotalong_core.storage import Store
 from playwright.sync_api import sync_playwright
 
 OUT = Path(__file__).parent.parent / "docs" / "images"
@@ -31,10 +33,15 @@ PICTURES = [
     ("library-concepts", "#/library/concepts", "", 700),
     ("library-commands", "#/library/commands", "", 700),
     ("search", "#/search/firewall", "", 560),
+    ("exam", "#/exam/1", "Services and networking", 560),
 ]
 
 
 def main(home: Path) -> None:
+    store = Store(home)
+    if not store.rows("SELECT id FROM exams"):
+        cka = BUILT_IN["cka"]
+        store.run("INSERT INTO exams (name, source, text) VALUES (?,?,?)", cka["name"], cka["source"], cka["text"])
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

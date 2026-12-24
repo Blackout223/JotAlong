@@ -122,6 +122,7 @@ async function refreshSide() {
   const ids = new Map(known.map((c) => [c.name, c.id]));
   status = next;
   $("pause").textContent = status.paused ? "Resume note-taking" : "Pause note-taking";
+  $("review").textContent = status.review ? `Daily review (${status.review})` : "Daily review";
   $("edition").textContent = `${status.edition} · version ${status.version}`;
   const courses = Map.groupBy(lessons, (l) => l.course || "Other lessons");
   const entry = (href, label, className = "") => {
@@ -181,6 +182,10 @@ async function home(lessons) {
   for (const problem of status.errors || []) nodes.push(h("p", { className: "problem" }, problem));
   if (lessons.length === 0 || (installed && !isConnected())) {
     nodes.push(connectCard(installed));
+  }
+  if (status.review) {
+    nodes.push(h("p", { className: "bar" },
+      button(`Daily review: ${status.review} question${status.review === 1 ? "" : "s"}`, () => (location.hash = "#/review"))));
   }
   if (lessons.length) {
     nodes.push(
@@ -363,9 +368,16 @@ function lookBar(id, note, reload) {
 /** Questions one at a time. Those you did not know come back until you do. */
 async function testPage(kind, id) {
   const mine = ++opened;
-  const { title, questions } = await api("GET", `${kind}s/${id}/questions`);
+  const daily = kind === "review";
+  const { title, questions, next } = await api("GET", daily ? "review" : `${kind}s/${id}/questions`);
   if (mine !== opened) return;
-  const back = `#/${kind}/${id}`;
+  const back = daily ? "#/" : `#/${kind}/${id}`;
+  // Only the first try of each question counts for the day it comes back.
+  const remember = (q, knew) => {
+    if (q.counted) return;
+    q.counted = true;
+    api("POST", "review", { lesson: q.lesson, question: q.question, known: knew }).catch((error) => toast(error.message));
+  };
   let queue = questions.map((q) => ({ ...q, order: Math.random() })).sort((a, b) => a.order - b.order);
   let known = 0;
   const first = new Set();
@@ -377,24 +389,28 @@ async function testPage(kind, id) {
     if (!queue.length) {
       const again = first.size;
       card.replaceChildren(
-        h("h2", {}, questions.length ? "You know them all" : "No questions yet"),
+        h("h2", {}, questions.length ? "You know them all" : daily ? "Nothing to review today" : "No questions yet"),
         h("p", {}, questions.length
-          ? again ? `${again} of ${questions.length} needed another try.` : "Every answer was right the first time."
+          ? (again ? `${again} of ${questions.length} needed another try.` : "Every answer was right the first time.") +
+            " The questions come back in Daily review: tomorrow at first, later after days and weeks."
+          : daily && next ? `The next questions are due on ${new Date(`${next}T12:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}.`
           : "Questions come with a note. Write the note first."),
         h("div", { className: "bar" },
-          questions.length > 0 && button("Start again", () => testPage(kind, id), "primary"),
-          h("a", { href: back }, "Back to the notes")));
+          questions.length > 0 && button(daily ? "More questions" : "Start again", () => testPage(kind, id), "primary"),
+          h("a", { href: back }, daily ? "Back to your lessons" : "Back to the notes")));
       return;
     }
     const [q, ...rest] = queue;
     const answer = h("p", { hidden: true }, q.answer, h("br"), h("small", {}, h("a", { href: `#/lesson/${q.lesson}` }, q.title)));
     const rate = h("div", { className: "bar", hidden: true },
       button("I knew it", () => {
+        remember(q, true);
         known += 1;
         queue = rest;
         ask();
       }, "primary"),
       button("Ask me again", () => {
+        remember(q, false);
         first.add(q);
         queue = [...rest, q];
         ask();
@@ -408,7 +424,7 @@ async function testPage(kind, id) {
     show.querySelector("button").focus();
   };
   view.replaceChildren(
-    h("h1", {}, "Test yourself"),
+    h("h1", {}, daily ? "Daily review" : "Test yourself"),
     h("p", { className: "lead" }, h("a", { href: back }, title), ". Say the answer to yourself first, then look."),
     count, card);
   ask();
@@ -581,6 +597,94 @@ async function libraryPage(tab) {
   );
 }
 
+// Exams
+
+async function examsPage() {
+  const mine = ++opened;
+  const { exams, built_in } = await api("GET", "exams");
+  if (mine !== opened) return;
+  const choice = h("select", {}, ...built_in.map((e) => h("option", { value: e.key }, e.name)), h("option", { value: "" }, "Another exam"));
+  const name = h("input", { placeholder: "AWS Solutions Architect Associate" });
+  const list = h("textarea", { rows: 8, placeholder: "# Domain 1\nFirst objective\nSecond objective" });
+  const own = h("div", { className: "exam-add" },
+    field("Name of the exam", name),
+    field("Objectives, one on each line", list, "Copy them from the official exam guide. A line that starts with # is a heading."));
+  const show = () => (own.hidden = choice.value !== "");
+  choice.onchange = show;
+  show();
+  view.replaceChildren(
+    h("h1", {}, "Exams"),
+    h("p", { className: "lead" }, "See which objectives your notes cover, and what is still missing."),
+    exams.length > 0 && h("ul", { className: "lessons" }, ...exams.map((e) =>
+      h("li", {}, h("div", {}, h("a", { href: `#/exam/${e.id}` }, e.name)),
+        h("p", { className: "meta" }, `Notes on ${e.with_notes} of ${e.total}, ${e.done} ticked`)))) || "",
+    h("div", { className: "exam-add" },
+      h("h2", {}, "Add an exam"),
+      field("Exam", choice), own,
+      h("div", {}, button("Add", async () => {
+        const { id } = await api("POST", "exams", choice.value ? { built_in: choice.value } : { name: name.value, text: list.value });
+        location.hash = `#/exam/${id}`;
+      }, "primary"))));
+}
+
+async function examPage(id) {
+  const mine = ++opened;
+  const exam = await api("GET", `exams/${id}`);
+  if (mine !== opened) return;
+  const covered = exam.objectives.filter((o) => o.lessons.length).length;
+  const count = h("p", {});
+  const tell = () => {
+    const done = exam.objectives.filter((o) => o.done).length;
+    count.textContent = `You have notes on ${covered} of ${exam.objectives.length} objectives, and ticked ${done}.`;
+  };
+  tell();
+  const bar = h("progress", { max: exam.objectives.length, value: covered });
+  bar.setAttribute("aria-label", "Objectives with notes");
+  const only = h("input", { type: "checkbox", id: "only-missing" });
+  const sections = h("div");
+  const row = (o, n) => {
+    const tick = h("input", { type: "checkbox", checked: o.done, id: `objective-${n}` });
+    tick.onchange = async () => {
+      try {
+        await api("PUT", `exams/${id}/done`, { objective: o.text, done: tick.checked });
+        o.done = tick.checked;
+        tell();
+      } catch (error) {
+        tick.checked = o.done;
+        toast(error.message);
+      }
+    };
+    return h("li", {}, tick, h("label", { for: tick.id }, o.text),
+      h("p", { className: o.lessons.length ? "meta" : "meta problem" },
+        ...(o.lessons.length
+          ? o.lessons.flatMap((l, i) => [i ? ", " : "", h("a", { href: `#/lesson/${l.id}` }, l.title)])
+          : ["No notes yet"])));
+  };
+  const draw = () => {
+    const shown = exam.objectives.map((o, n) => [o, n]).filter(([o]) => !only.checked || (!o.lessons.length && !o.done));
+    sections.replaceChildren(
+      ...[...Map.groupBy(shown, ([o]) => o.section)].flatMap(([section, items]) => [
+        section ? h("h2", {}, section) : "",
+        h("ul", { className: "objectives" }, ...items.map(([o, n]) => row(o, n)))]),
+      ...(shown.length ? [] : [h("p", { className: "lead" }, "Nothing is missing.")]));
+  };
+  only.onchange = draw;
+  draw();
+  view.replaceChildren(
+    h("h1", {}, exam.name), count, bar,
+    h("p", { className: "meta" },
+      "Lessons are matched by their words, so check them. A note does not mean that you know it: tick an objective when you do. ",
+      exam.source),
+    h("div", { className: "bar" },
+      h("span", { className: "check" }, only, h("label", { for: "only-missing" }, "Only what is missing")),
+      button("Remove this exam", async () => {
+        if (!confirm("Remove this exam and its ticks? Your notes stay.")) return;
+        await api("DELETE", `exams/${id}`);
+        location.hash = "#/exams";
+      }, "danger")),
+    sections);
+}
+
 // Search
 
 const FOUND = { transcript: "Said", code: "Code", screen: "On screen" };
@@ -649,18 +753,34 @@ async function settingsPage() {
   const test = (group, label) => {
     // The answer can say what to enter instead, so it stays on the page.
     const answer = h("p", { role: "status" });
-    return h("div", {}, button(label, async () => {
+    const work = async () => {
       answer.textContent = "Checking…";
       try {
         await save();
-        const { ok, message } = await api("POST", `check/${group}`);
+        const { ok, message, example, missing, instead } = await api("POST", `check/${group}`);
         answer.className = ok ? "" : "problem";
         answer.textContent = message || (ok ? "Saved. This works." : "This does not work yet.");
+        if (example) answer.append(h("br"), "A note goes to ", h("code", {}, example));
+        if (missing) {
+          const them = missing === 1 ? "it" : "them";
+          answer.append(h("br"), `${missing} of your notes ${missing === 1 ? "is" : "are"} not there yet. `,
+            button(`Save ${them} there now`, async () => {
+              const { saved, problem } = await api("POST", "save-missing");
+              answer.textContent = `${saved} note${saved === 1 ? "" : "s"} saved. ${problem}`;
+            }));
+        }
+        if (Object.keys(instead || {}).length) {
+          answer.append(h("br"), button("Use these settings", async () => {
+            for (const [key, value] of Object.entries(instead)) inputs[key].value = value;
+            await work();
+          }, "primary"));
+        }
       } catch (error) {
         answer.textContent = "";
         throw error;
       }
-    }), answer);
+    };
+    return h("div", {}, button(label, work), answer);
   };
 
   const form = h("form", {
@@ -771,6 +891,9 @@ async function route() {
     if (page === "lesson") await lessonPage(Number(arg));
     else if (page === "course") await coursePage(Number(arg));
     else if (page === "test") await testPage(arg === "course" ? "course" : "lesson", Number(number));
+    else if (page === "review") await testPage("review");
+    else if (page === "exams") await examsPage();
+    else if (page === "exam") await examPage(Number(arg));
     else if (page === "library") await libraryPage(LIBRARY[arg] ? arg : "concepts");
     else if (page === "search") await search(decodeURIComponent(arg));
     else if (page === "settings") await settingsPage();

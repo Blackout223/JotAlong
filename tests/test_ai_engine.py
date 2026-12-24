@@ -199,6 +199,36 @@ def test_nothing_leaves_this_computer_without_permission(provider, url, monkeypa
         external.ask("s", "p")
 
 
+def test_names_that_were_mixed_up_are_corrected():
+    said = ["A load balancer service opens a node port on every node.", "You can disable the node port."]
+    source = Source([Sentence(t, i, i) for i, t in enumerate(said)], "LoadBalancer\nNodePort\nClusterIP")
+    assert source.right_names("Turn off the LoadBalancer port.") == "Turn off the NodePort."
+    assert source.right_names("Load balancer ports are open on every node.") == "NodePorts are open on every node."
+    assert source.right_names("The LoadBalancer service has a NodePort.") == "The LoadBalancer service has a NodePort."
+    told = Source(
+        [Sentence("The load balancer port is 443, and the node port is 30080.", 0, 1)], "LoadBalancer NodePort"
+    )
+    assert told.right_names("The LoadBalancer port is 443.") == "The LoadBalancer port is 443.", "the lesson says so"
+
+
+def test_a_reason_stands_below_its_point(fake, data):
+    part = json.loads(json.dumps(PART))
+    part["points"] = [
+        {
+            "text": "Never create Pods directly in production.",
+            "why_or_how": "Nothing replaces a Pod that dies.",
+            "lines": [],
+        },
+        {"text": "Pods are ephemeral.", "why_or_how": "Pods are ephemeral.", "lines": [7]},
+    ]
+    fake.answers = [part]
+    points = generate(data).topics[0].points
+    at = next(i for i, p in enumerate(points) if p.text.startswith("Never create"))
+    assert (points[at + 1].text, points[at + 1].level) == ("Nothing replaces a Pod that dies.", 1)
+    assert points[at + 1].origin in ("ai", "extra")
+    assert sum(p.text == "Pods are ephemeral." for p in points) == 1, "a reason that only repeats is left out"
+
+
 def test_short_lesson():
     lesson = LessonData(Lesson(1, "k", "", "t"), [Cue(0, 1, "Hi.")])
     assert split_parts(to_sentences(lesson.cues), []) == [(0, 1)]

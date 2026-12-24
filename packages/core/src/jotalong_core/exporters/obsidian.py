@@ -47,16 +47,32 @@ class ObsidianExporter(FileExporter):
     def check(self) -> tuple[bool, str]:
         if not self.settings["obsidian_vault"]:
             return False, "Choose your Obsidian vault in settings."
-        inside = next((p for p in self.root().parents if (p / ".obsidian").is_dir()), None)
-        if inside and not (self.root() / ".obsidian").is_dir():
-            folder = self.root().relative_to(inside).as_posix()
+        if self._vault_above():
+            better = self.instead()
             return False, (
-                f"That is a folder inside your vault. Enter {inside} as the vault,"
-                f" and {folder}/{{title}} as the name of each note."
+                f"That is a folder inside your vault. Enter {better['obsidian_vault']} as the vault,"
+                f" and {better['path_template']} as the name of each note."
             )
         if not (self.root() / ".obsidian").is_dir():
             return False, "That folder is not an Obsidian vault. Pick the folder that Obsidian opens."
-        return True, ""
+        return super().check()
+
+    def _vault_above(self) -> Path | None:
+        """The vault, when a folder inside it was entered."""
+        if (self.root() / ".obsidian").is_dir():
+            return None
+        return next((p for p in self.root().parents if (p / ".obsidian").is_dir()), None)
+
+    def instead(self) -> dict[str, str]:
+        vault = self._vault_above()
+        if not vault:
+            return super().instead()
+        folder = self.root().relative_to(vault).as_posix()
+        return {
+            "obsidian_vault": str(vault),
+            "path_template": f"{folder}/{{title}}",
+            "attachments_template": f"{folder}/Attachments",
+        }
 
     def image(self, caption: str, file: Path, note: Path) -> str:
         return f"![[{self._link(file)}|{caption}]]"

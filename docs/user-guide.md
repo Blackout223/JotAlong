@@ -54,6 +54,23 @@ Questions you did not know come back until you do.
 
 ![One question of a course, with a button to show the answer](images/test-yourself.png)
 
+### Daily review
+
+Every question you answer comes back in **Daily review**, over all your lessons. One you knew returns after a day, then after 3, 7,
+16, 35 and 90 days. One you did not know returns the next day. At most 15 new questions start each day.
+
+Only your first answer to a question counts. Writing a note again can change its questions, and a changed question counts as new.
+
+## See what an exam still needs
+
+Open **Exams** and add one. CompTIA Security+ SY0-701 and the CKA are built in. For any other exam, choose **Another exam** and paste its
+objectives, one on each line.
+
+Each objective shows the lessons that are about it, or **No notes yet**. JotAlong compares words, so check the matches. Having a note does
+not mean that you know it, so you tick an objective yourself when you do.
+
+![An exam with the lessons found for each objective](images/exam.png)
+
 ## Course guides and the library
 
 After the second lesson of a course, JotAlong writes a **Course guide**. It joins all lessons: concepts, commands, files, diagrams,
@@ -69,13 +86,15 @@ was on screen.
 
 1. In the dashboard, open **Settings** and set **Notes app** to **Obsidian**.
 2. Enter the main folder of your vault, the one Obsidian opens. JotAlong suggests the vaults it finds.
-3. Press **Save and test this destination**.
+3. Press **Save and test this destination**. It shows where your next note goes.
+
+If you entered a folder inside the vault, press **Use these settings** and JotAlong fills in the right ones.
 
 From then on, every note goes into your vault by itself when it is written. There is nothing to copy or paste, and Obsidian can be
 closed.
 
-**Notes you wrote before this** are still in the old folder. To send one, open the lesson and press **Save to notes app**. To send
-all of them, press **Use this length and timestamps for all my notes** in the settings. Notes that you edited are sent as they are.
+**Notes you wrote before this** are still in the old folder. After the test, **Save them there now** sends all of them. To send
+one, open the lesson and press **Save to notes app**.
 
 You get this:
 
@@ -96,7 +115,8 @@ Courses/
 | `Study/Security+/{title}` | `Study/Security+/Phishing.md` |
 
 Change **Folder for screenshots** to match, for example `Study/Security+/Attachments`. A folder without `{course}` in it receives the notes
-of every course. On YouTube, the course is the name of the playlist, or of the channel when you open a video by itself.
+of every course, and each course guide then has the course in its name. On YouTube, the course is the name of the playlist, or of the channel when you open a video by itself. On KodeKloud, it
+comes from the address of the course.
 
 **To use a folder you already have,** type its path inside the vault, exactly as Obsidian shows it, at the start of **Name of each note**.
 The folder alone is enough: `Study/Security+` means the same as `Study/Security+/{title}`.
@@ -136,7 +156,7 @@ tick **Allow an AI service outside this computer**. It may cost money, and your 
 
 ### How to read an AI note
 
-Text marked *(added by AI)* was not found in the lesson. "In simpler words" is always the model's own. The rest was checked against
+A line below a point says why it matters or how it is done. Text marked *(added by AI)* was not found in the lesson. "In simpler words" is always the model's own. The rest was checked against
 the lesson word by word, which catches invented facts but not every misunderstanding. The timestamps let you check quickly.
 
 ## Import a file

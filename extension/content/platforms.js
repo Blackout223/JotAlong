@@ -5,7 +5,7 @@
  * without an entry still works.
  *
  *   hosts        host names, sub-domains included
- *   lesson(doc)  { title, course, number } read from the page
+ *   lesson(doc, url)  { title, course, number } read from the page
  *   key(url)     what stays the same when the same lesson is opened again
  *   timeLink(url) a URL with {t} where the seconds go, or "" if the site has no such links
  *   isAd(doc)    true while the player shows an advert instead of the lesson
@@ -29,6 +29,20 @@ globalThis.JotAlong = JotAlong;
     const match = title.match(/^(?:(?:lesson|lecture|video|part|episode|section)\s*)?(\d{1,3})\s*[.:)\-–|]\s*(.{3,})$/i);
     return match ? { number: Number(match[1]), title: match[2].trim() } : { title };
   };
+
+  const SMALL = new Set("a an and as at by for from in of on or the to vs with".split(" "));
+  const SHORT = new Set("ago art git go get how job lab map net new run set tip two way web day".split(" "));
+  const ACRONYMS = new Set("ccna ckad cissp cncf http https json kcna kcsa pcap rbac rest saml yaml".split(" "));
+  const SPELLED = { devops: "DevOps", gitops: "GitOps", mlops: "MLOps", devsecops: "DevSecOps", github: "GitHub", gitlab: "GitLab", comptia: "CompTIA", nosql: "NoSQL", oauth: "OAuth", grpc: "gRPC", ebpf: "eBPF", argocd: "ArgoCD", openshift: "OpenShift", javascript: "JavaScript", chatgpt: "ChatGPT", openai: "OpenAI" };
+
+  /** A name from an address: "aws-eks" is AWS EKS, and "docker-for-the-absolute-beginner" keeps its small words. */
+  const fromSlug = (slug) =>
+    slug.split("-").filter(Boolean).map((word, i) => {
+      if (SPELLED[word]) return SPELLED[word];
+      if (SMALL.has(word) && i) return word;
+      if (ACRONYMS.has(word) || (word.length < 4 && !SMALL.has(word) && !SHORT.has(word))) return word.toUpperCase();
+      return word[0].toUpperCase() + word.slice(1);
+    }).join(" ");
 
   /** Some sites keep the page in the part after #, such as "#/lesson/3". */
   const isRoute = (hash) => /^#!?\//.test(hash);
@@ -92,7 +106,11 @@ globalThis.JotAlong = JotAlong;
     {
       name: "kodekloud",
       hosts: ["kodekloud.com"],
-      lesson: (doc) => ({ title: text(doc, "[class*='lesson'] h1", "main h1", "h1", "h2") }),
+      // The address names the course: /learn/courses/aws-eks/module/…/lesson/…
+      lesson: (doc, url) => ({
+        title: text(doc, "[class*='lesson'] h1", "main h1", "h1", "h2"),
+        course: fromSlug(new URL(url).pathname.match(/\/courses\/([\w-]+)/)?.[1] || ""),
+      }),
     },
     {
       name: "pluralsight",
@@ -145,7 +163,7 @@ globalThis.JotAlong = JotAlong;
     const site = new URL(url).hostname.replace(/^www\./, "");
     let found = {};
     try {
-      found = platform?.lesson?.(doc) || {};
+      found = platform?.lesson?.(doc, url) || {};
     } catch {
       // A redesigned page must never stop note-taking.
     }

@@ -7,6 +7,7 @@ the access token, and the Host header is checked to stop DNS rebinding.
 from __future__ import annotations
 
 import hmac
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -16,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__
+from . import __version__, exams, review
 from .config import Config, access_token
 from .course import build_library
 from .exporters.base import ExportError
@@ -69,6 +70,23 @@ class RenameIn(BaseModel):
     title: str = Field(min_length=1, max_length=400)
     course: str = Field("", max_length=300)
     number: int | None = Field(None, ge=0, le=9999)
+
+
+class AnswerIn(BaseModel):
+    lesson: int
+    question: str = Field(min_length=1, max_length=5000)
+    known: bool
+
+
+class ExamIn(BaseModel):
+    built_in: str = Field("", max_length=40)
+    name: str = Field("", max_length=200)
+    text: str = Field("", max_length=200_000)
+
+
+class DoneIn(BaseModel):
+    objective: str = Field(min_length=1, max_length=5000)
+    done: bool
 
 
 class LookIn(BaseModel):
@@ -212,7 +230,8 @@ def create_app(
 
     @app.get("/api/status")
     def status() -> dict[str, Any]:
-        return {"version": __version__, "edition": edition, **pipeline.status()}
+        waiting = review.due(store)["due"]
+        return {"version": __version__, "edition": edition, "review": waiting, **pipeline.status()}
 
     @app.get("/api/report")
     def report() -> PlainTextResponse:
@@ -249,9 +268,16 @@ def create_app(
         cls = plugins.load("exporters" if group == "destination" else "providers").get(name)
         if cls is None:
             return {"ok": False, "message": f"{name} is not installed."}
-        target = cls(config.all(), home) if group == "destination" else cls(config.all())
+        if group == "provider":
+            ok, message = cls(config.all()).check()
+            return {"ok": ok, "message": message}
+        target = cls(config.all(), home)
         ok, message = target.check()
-        return {"ok": ok, "message": message}
+        if not ok:
+            return {"ok": ok, "message": message, "instead": getattr(target, "instead", dict)()}
+        newest = store.lessons()[:1]
+        example = target.example(store.lesson(newest[0]["id"])) if newest and hasattr(target, "example") else ""
+        return {"ok": ok, "message": message, "example": example, "missing": len(pipeline.not_saved())}
 
     @app.get("/api/lessons")
     def lessons() -> list[dict[str, Any]]:
@@ -326,6 +352,12 @@ def create_app(
         changed, kept = pipeline.restyle_all()
         return {"changed": changed, "kept": kept}
 
+    @app.post("/api/save-missing")
+    def save_missing() -> dict[str, Any]:
+        """Send the notes to the notes app that are not there yet, such as those from before it was chosen."""
+        saved, problem = pipeline.save_missing()
+        return {"saved": saved, "problem": problem}
+
     @app.get("/api/{kind}/{number}/questions")
     def questions(kind: Literal["lessons", "courses"], number: int) -> dict[str, Any]:
         """The questions of a lesson or a whole course that have an answer."""
@@ -343,6 +375,89 @@ def create_app(
                 if q.answer
             ],
         }
+
+    @app.get("/api/review")
+    def daily_review() -> dict[str, Any]:
+        """The questions that are due today, over all lessons."""
+        return {"title": "All lessons", **review.due(store)}
+
+    @app.post("/api/review")
+    def reviewed(body: AnswerIn) -> dict[str, str]:
+        need(body.lesson)
+        return {"back": review.answer(store, body.lesson, body.question, body.known)}
+
+    def exam_detail(exam: dict[str, Any], notes: list[Any]) -> dict[str, Any]:
+        objectives = exams.parse(exam["text"])
+        done = set(json.loads(exam["done"]))
+        found = exams.compare(objectives, exam["name"], notes)
+        return {
+            "id": exam["id"],
+            "name": exam["name"],
+            "source": exam["source"],
+            "objectives": [
+                {
+                    "section": o["section"],
+                    "text": o["text"],
+                    "done": o["text"] in done,
+                    "lessons": [{"id": x.id, "title": x.title} for x in lessons[:6]],
+                }
+                for o, lessons in zip(objectives, found, strict=True)
+            ],
+        }
+
+    def need_exam(exam_id: int) -> dict[str, Any]:
+        rows = store.rows("SELECT * FROM exams WHERE id = ?", exam_id)
+        if not rows:
+            raise HTTPException(404, "no such exam")
+        return rows[0]
+
+    @app.get("/api/exams")
+    def all_exams() -> dict[str, Any]:
+        notes = store.notes()
+        out = []
+        for row in store.rows("SELECT * FROM exams ORDER BY name"):
+            objectives = exam_detail(row, notes)["objectives"]
+            out.append(
+                {
+                    "id": row["id"],
+                    "name": row["name"],
+                    "total": len(objectives),
+                    "with_notes": sum(bool(o["lessons"]) for o in objectives),
+                    "done": sum(o["done"] for o in objectives),
+                }
+            )
+        return {"exams": out, "built_in": [{"key": k, "name": v["name"]} for k, v in exams.BUILT_IN.items()]}
+
+    @app.post("/api/exams")
+    def add_exam(body: ExamIn) -> dict[str, int]:
+        given = exams.BUILT_IN.get(body.built_in) or {"name": body.name.strip(), "source": "", "text": body.text}
+        if not given["name"]:
+            raise HTTPException(422, "Give the exam a name.")
+        if not exams.parse(given["text"]):
+            raise HTTPException(422, "Paste the objectives of the exam, one on each line.")
+        made = store.run(
+            "INSERT INTO exams (name, source, text) VALUES (?,?,?)", given["name"], given["source"], given["text"]
+        )
+        return {"id": made.lastrowid}
+
+    @app.get("/api/exams/{exam_id}")
+    def one_exam(exam_id: int) -> dict[str, Any]:
+        return exam_detail(need_exam(exam_id), store.notes())
+
+    @app.put("/api/exams/{exam_id}/done")
+    def tick(exam_id: int, body: DoneIn) -> dict[str, bool]:
+        with store.together():
+            done = set(json.loads(need_exam(exam_id)["done"])) - {body.objective}
+            if body.done:
+                done.add(body.objective)
+            store.run("UPDATE exams SET done = ? WHERE id = ?", json.dumps(sorted(done)), exam_id)
+        return {"ok": True}
+
+    @app.delete("/api/exams/{exam_id}")
+    def delete_exam(exam_id: int) -> dict[str, bool]:
+        need_exam(exam_id)
+        store.run("DELETE FROM exams WHERE id = ?", exam_id)
+        return {"ok": True}
 
     @app.post("/api/lessons/{lesson_id}/export")
     def export(lesson_id: int, destination: str = "", force: bool = False) -> dict[str, Any]:

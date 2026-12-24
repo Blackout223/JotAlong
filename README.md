@@ -18,13 +18,14 @@ computer.**
 | **Reads the screen.** It recognises terminals, code, slides and diagrams, and makes their text searchable | [See it](docs/examples.md#2-what-was-on-the-screen) |
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Writes a guide for every course.** Glossary, command reference, takeaways and revision questions in one place | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |
-| **Helps you remember.** Short notes that tell every fact once, and a page to test yourself | [How it works](docs/user-guide.md#make-notes-shorter-or-hide-the-timestamps) |
+| **Helps you remember.** Short notes, and questions that come back every few days | [How it works](docs/user-guide.md#daily-review) |
+| **Prepares you for an exam.** See which objectives your notes cover, and what is missing | [How it works](docs/user-guide.md#see-what-an-exam-still-needs) |
 
 You can edit everything it writes. JotAlong never replaces your changes without asking.
 
 ## Choose: without AI or with AI
 
-JotAlong comes in two versions. Both take notes by themselves, and all four features above work in both.
+JotAlong comes in two versions. Both take notes by themselves, and everything above works in both.
 
 | | **Without AI** | **With AI** |
 | --- | --- | --- |
@@ -77,7 +78,7 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 
 ## Status
 
-This is version 0.2, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
+This is version 0.3, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
 course pages. It has not been tried on every site with a real account. If something looks wrong, please [open an
 issue](../../issues).
 

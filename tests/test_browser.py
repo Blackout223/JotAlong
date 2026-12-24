@@ -225,6 +225,42 @@ def test_next_lesson_that_loads_before_the_address_changes(browser, live, course
     assert get(live, "lessons/2")["transcript"][0]["text"].startswith("Volume line 1")
 
 
+def test_next_lesson_in_an_iframe_that_stays(browser, live, course):
+    """The player of another site cannot see the address change, and gets the captions of the next lesson at once."""
+    port, pages = course
+    pages["/embed"] = ("text/html", course_page("player"))
+    said = "".join(f"\n00:0{i}.000 --> 00:0{i}.900\nVolume line {i}.\n" for i in range(1, 9))
+    pages["/two.vtt"] = ("text/vtt", f"WEBVTT\n{said}".encode())
+    pages["/learn/6"] = (
+        "text/html",
+        f"""<!doctype html><title>6. Pods | Container Basics</title><h1>Pods</h1>
+        <iframe src="http://player.test:{port}/embed" width="1000" height="600" allow="autoplay"></iframe>""".encode(),
+    )
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/learn/6")
+    frame = next(f for f in page.frames if "player.test" in f.url)
+    frame.wait_for_selector("video")
+    play(frame, 1)
+    wait_for(lambda: get(live, "lessons") and get(live, "lessons/1")["transcript"])
+    time.sleep(1.5)  # not at a moment when the extension looks at the name anyway
+    page.evaluate("""() => {
+      history.pushState(null, "", "/learn/7");
+      document.title = "7. Volumes | Container Basics";
+    }""")
+    frame.evaluate("""() => {
+      const v = document.querySelector("video");
+      v.innerHTML = '<track kind="subtitles" srclang="en" src="/two.vtt">';
+      v.src = "/lesson.webm?second";
+      v.play();
+    }""")
+    wait_for(lambda: len(get(live, "lessons")) == 2, 15, "the second lesson")
+    time.sleep(5)
+    assert "Volume line" not in str(live[2].store.rows("SELECT text FROM cues WHERE lesson_id = 1"))
+    assert get(live, "lessons/2")["transcript"][0]["text"].startswith("Volume line 1")
+
+
 def test_a_lesson_that_ends_while_the_app_is_off_is_handed_over_later(browser, live, course):
     context, worker = browser()
     pair(context, live)
@@ -467,9 +503,45 @@ def test_settings_say_what_works(browser, live, tmp_path):
     page.get_by_label("Obsidian vault").fill(str(vault / "Study"))
     page.click("text=Save and test this destination")
     page.wait_for_selector("text=That is a folder inside your vault")
-    page.get_by_label("Obsidian vault").fill(str(vault))
-    page.click("text=Save and test this destination")
+    page.click("text=Use these settings")
     page.wait_for_selector("text=Saved. This works.")
+    assert page.get_by_label("Obsidian vault").input_value() == str(vault)
+    assert page.get_by_label("Name of each note").input_value() == "Study/{title}"
+
+
+def test_daily_review_and_exams(browser, live):
+    store = live[2].store
+    lesson = store.open_lesson({"key": "k", "url": "https://learn.test/1", "title": "CoreDNS", "course": "CKA"})
+    asked = [
+        {"question": "Why DNS?", "answer": "For names.", "t": 1},
+        {"question": "What is a zone?", "answer": "A part."},
+    ]
+    store.save_note(lesson, "rules", {"questions": asked}, "# CoreDNS")
+    store.set_state(lesson, "done")
+    context, _ = browser()
+    page = pair(context, live)
+    page.reload()
+    page.click("text=Daily review: 2 questions")
+    page.click("text=Show the answer")
+    page.click("text=Ask me again")
+    for _ in range(2):
+        page.click("text=Show the answer")
+        page.click("text=I knew it")
+    page.wait_for_selector("text=1 of 2 needed another try")
+    wait_for(lambda: get(live, "status")["review"] == 0, what="the answers to be stored")
+    steps = store.rows("SELECT step FROM reviews ORDER BY step")
+    assert [r["step"] for r in steps] == [0, 1], "only the first try counts"
+    page.click("text=More questions")
+    page.wait_for_selector("text=Nothing to review today")
+
+    page.click("aside >> text=Exams")
+    page.locator("main select").select_option("cka")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.wait_for_selector("text=You have notes on 1 of 27 objectives, and ticked 0.")
+    page.get_by_label("Understand and use CoreDNS").check()
+    page.wait_for_selector("text=ticked 1.")
+    page.check("#only-missing")
+    assert page.locator(".objectives li").count() == 26
 
 
 def test_listening_to_a_video_without_captions(browser, live, course):

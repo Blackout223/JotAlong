@@ -72,9 +72,11 @@
     if (!session.video.isConnected) return end();
     // Look before anything of the next lesson is filed under this one.
     if (top && JotAlong.keyFor(location.href) !== session.info.key) return moveOn();
-    session.noteSource();
-    await session.tick();
-    if (session && session.ticks % 5 === 0) {
+    const changed = session.noteSource();
+    // A player in a frame of its own does not see the address change. So when it loads something new, ask for the
+    // name first, or the captions of the next lesson would be filed under this one.
+    if (!changed) await session.tick();
+    if (session && (changed || session.ticks % 5 === 0)) {
       const info = await describe();
       if (!session) return;
       if (info.key !== session.info.key) {

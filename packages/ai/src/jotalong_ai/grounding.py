@@ -18,7 +18,12 @@ _NUMBER_WORDS = dict(
     zip("zero one two three four five six seven eight nine ten".split(), map(str, range(11)), strict=True)
 )
 
+_JOINED = re.compile(r"\b[A-Z][a-z]+(?:[A-Z][a-z]+)+(?:[A-Z]{2,})?\b|\b[A-Z][a-z]+[A-Z]{2,}\b")  # NodePort, ClusterIP
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+
+
+def _split(name: str) -> list[str]:
+    return re.findall(r"[A-Z][a-z]+|[A-Z]+", name)
 
 
 class Source:
@@ -31,6 +36,8 @@ class Source:
         self.all = set().union(*self.bags, content_stems(extra)) if self.bags else set(content_stems(extra))
         text = " ".join(s.text for s in sentences) + " " + extra
         self.flat = re.sub(r"\s+", " ", text).lower()
+        self.names = list(dict.fromkeys(re.sub(r"s$", "", n) for n in _JOINED.findall(text)))
+        self._squashed = re.sub(r"[\W_]+", "", self.flat)
         self.numbers = set(re.findall(r"\d+", text)) | {
             n for w, n in _NUMBER_WORDS.items() if re.search(rf"\b{w}\b", self.flat)
         }
@@ -47,6 +54,27 @@ class Source:
         parts = _SENTENCE_END.split(text)
         kept = [p for p in parts if not self._mixed_up(p)]
         return text if len(kept) == len(parts) else " ".join(kept)
+
+    def right_names(self, text: str) -> str:
+        """Correct a name that was put together from two others, such as "LoadBalancer port" for NodePort.
+
+        Only when the lesson never says it, and exactly one of its own names ends in the same word.
+        """
+        ends: dict[str, list[str]] = {}
+        for name in self.names:
+            ends.setdefault(_split(name)[-1].lower(), []).append(name)
+        for last, named in ends.items():
+            others = [n for n in self.names if n not in named]
+            if len(named) != 1 or len(last) < 4 or not others:
+                continue
+            wrong = "|".join("[ -]?".join(map(re.escape, _split(n))) for n in others)
+
+            def right(match: re.Match[str], name: str = named[0]) -> str:
+                said = re.sub(r"[\W_]+", "", match.group(1) + match.group(2)).lower() in self._squashed
+                return match.group(0) if said else name + match.group(3)
+
+            text = re.sub(rf"\b({wrong})(?:'s)?[ -]({last})(s?)\b", right, text, flags=re.I)
+        return text
 
     def _mixed_up(self, sentence: str) -> bool:
         stems = content_stems(sentence)

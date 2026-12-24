@@ -147,6 +147,7 @@ class AiEngine:
             ):
                 topic.summary = None  # the overview says the same, or it only announces what the points say
         note.questions = note.questions or rules.questions
+        _right_names(note, source)
         self._describe(provider, data, note)
         note.relations += term_links(data, note.concepts)
         cards = [Question(ask(c), c.definition.text, c.definition.t, "ai") for c in note.concepts]
@@ -192,6 +193,7 @@ class AiEngine:
             before if n == 0 else "",
             [f"{e['term']}: {e['definition'][:200]}" for e in used_terms(data, " ".join(s.text for s in part))],
             outlines,
+            Source(part, "\n".join(f.text for f in frames)).names[:12],
         )
         schema = prompts.part_schema(len(commands), len(part))
         try:
@@ -337,6 +339,24 @@ def _overlooked(rules: Note, start: float, end: float, points: list[Item]) -> li
     return out
 
 
+def _adds(more: str, text: str) -> bool:
+    """Whether a reason says something that its point does not."""
+    words, known = set(content_stems(more)), set(content_stems(text))
+    return len(words - known) > 1 and len(words & known) < 0.7 * len(words) and len(more.split()) <= 22
+
+
+def _right_names(note: Note, source: Source) -> None:
+    items = [*note.overview, *note.examples, *note.takeaways, *(c.definition for c in note.concepts)]
+    for topic in note.topics:
+        topic.title = source.right_names(topic.title)
+        items += [*topic.points, *([topic.summary] if topic.summary else [])]
+    for item in items:
+        if item.origin in ("ai", "extra"):
+            item.text = source.right_names(item.text)
+    for q in note.questions:
+        q.question, q.answer = source.right_names(q.question), source.right_names(q.answer)
+
+
 def _question(entry: dict[str, Any]) -> tuple[str, str]:
     """A question and its answer. Small models swap the two, or answer with the question itself."""
     question, reply = str(entry["question"]).strip(), str(entry["answer"]).strip()
@@ -436,6 +456,8 @@ def _read_relations(entries: list[dict[str, Any]], source: Source) -> list[Relat
             continue
         wanted = set(content_stems(a)), set(content_stems(b))
         said = set(content_stems(relation))
+        if re.search(r"\b[A-Z]", relation):
+            continue  # it is about a third thing, such as "exposes applications via an Elastic Load Balancer"
         # One sentence must name both things and share a word with the claim, or it is a guess.
         if any(all(w <= bag for w in wanted) and said & bag for bag in source.bags):
             seen.add(pair)
@@ -479,6 +501,7 @@ def _read_part(
 ) -> tuple[Topic, int]:
     source = Source(part, "\n".join(f.text for f in frames), earlier)
     dropped = 0
+    reasons: dict[str, Item] = {}
 
     def grounded(entries: list[dict[str, Any]]) -> list[Item]:
         nonlocal dropped
@@ -492,6 +515,9 @@ def _read_part(
                 dropped += 1
                 continue
             items.append(Item(text, t, "ai"))
+            more = _plain(str(entry.get("why_or_how") or ""))
+            if more and _adds(more, text) and not source.from_elsewhere(more):
+                reasons[text] = Item(more, None, "ai" if source.supports(more) else "extra", 1)
         return distinct(items)
 
     title = str(answer["title"]).strip().rstrip(".") or f"Part from {stamp(part[0].start)}"
@@ -523,7 +549,7 @@ def _read_part(
     for entry in answer.get("commands", []):
         if 0 < int(entry["number"]) <= len(commands):
             commands[int(entry["number"]) - 1].explanation = str(entry["what_it_does"]).strip()
-    topic.points = points
+    topic.points = [x for p in points for x in (p, reasons.get(p.text)) if x]
     note.examples += examples
     note.concepts += concepts
     return topic, dropped

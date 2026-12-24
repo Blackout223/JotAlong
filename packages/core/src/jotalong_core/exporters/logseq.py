@@ -20,7 +20,7 @@ class LogseqExporter(FileExporter):
             return False, "Choose your Logseq graph folder in settings."
         if not (self.root() / "logseq" / "config.edn").is_file():
             return False, "That folder is not a Logseq file graph. Database graphs are not supported yet."
-        return True, ""
+        return super().check()
 
     def note_path(self, bundle: Bundle) -> Path:
         # Logseq keeps pages flat and shows "a___b" as the page b inside a.

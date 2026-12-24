@@ -16,7 +16,7 @@ from typing import Any
 from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
 from .timeline import merge_ranges, merge_sources, only_watched
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 SCHEMA = """
 CREATE TABLE courses (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
@@ -74,6 +74,15 @@ CREATE TABLE guide_exports (
   target TEXT NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL,
   PRIMARY KEY (course_id, destination)
 );
+CREATE TABLE reviews (
+  lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, card TEXT NOT NULL,
+  step INTEGER NOT NULL, due TEXT NOT NULL, first TEXT NOT NULL,
+  PRIMARY KEY (lesson_id, card)
+);
+CREATE TABLE exams (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL,
+  done TEXT NOT NULL DEFAULT '[]'
+);
 CREATE INDEX cues_lesson ON cues(lesson_id, start);
 CREATE INDEX frames_lesson ON frames(lesson_id, t);
 CREATE VIRTUAL TABLE search USING fts5(text, lesson_id UNINDEXED, kind UNINDEXED, t UNINDEXED);
@@ -105,16 +114,18 @@ class Store:
         if version == 0:
             self.db.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
         elif version < SCHEMA_VERSION:
-            self._upgrade()
+            self._upgrade(version)
         elif version > SCHEMA_VERSION:
             raise RuntimeError("This database was made by a newer version of JotAlong. Please update.")
 
-    def _upgrade(self) -> None:
-        """Version 2 added course guides, and code and screen text to the search."""
-        tables = "".join(re.findall(r"CREATE TABLE guide.*?\n\);\n", SCHEMA, re.S))
+    def _upgrade(self, version: int) -> None:
+        """Version 2 added course guides, and code and screen text to the search. Version 3 added reviews and exams."""
+        added = r"guide\w*|reviews|exams" if version < 2 else "reviews|exams"
+        tables = "".join(re.findall(rf"CREATE TABLE (?:{added}) \(.*?\n\);\n", SCHEMA, re.S))
         self.db.executescript(f"BEGIN; {tables} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
-        for row in self.rows("SELECT lesson_id, markdown FROM notes"):
-            self.index(row["lesson_id"], row["markdown"])
+        if version < 2:
+            for row in self.rows("SELECT lesson_id, markdown FROM notes"):
+                self.index(row["lesson_id"], row["markdown"])
 
     @property
     def db(self) -> sqlite3.Connection:

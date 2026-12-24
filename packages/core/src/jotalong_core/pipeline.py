@@ -394,6 +394,43 @@ class Pipeline:
                 self._export_quietly(lambda n=course["id"]: self.export_guide(n))
         return done, kept
 
+    def not_saved(self) -> list[int]:
+        """Lessons with a note that is not in the notes app that was chosen, or in another folder of the disk."""
+        destination = self.config["destination"]
+        target = self._exporter(destination)(self.config.all(), self.store.home)
+        out = []
+        for row in self.store.rows(
+            "SELECT n.lesson_id, e.target FROM notes n LEFT JOIN exports e"
+            " ON e.lesson_id = n.lesson_id AND e.destination = ?",
+            destination,
+        ):
+            files = hasattr(target, "root")
+            there = row["target"] and (not files or Path(row["target"]).is_relative_to(target.root()))
+            if not there:
+                out.append(row["lesson_id"])
+        return out
+
+    def save_missing(self) -> tuple[int, str]:
+        """Returns how many notes were saved, and what stopped the others."""
+        saved, problem, courses = 0, "", set()
+        for lesson_id in self.not_saved():
+            try:
+                self.export(lesson_id)
+                saved += 1
+                courses.add(self.store.course_of(lesson_id))
+            except ExportError as error:
+                problem = str(error)
+            except OSError as error:
+                problem = error.strerror or "a file could not be saved"
+            else:
+                self.store.run(
+                    "UPDATE lessons SET message = '' WHERE id = ? AND message LIKE 'Not exported%'", lesson_id
+                )
+        for course_id in courses - {None}:
+            if (self.store.guide(course_id) or {"markdown": ""})["markdown"]:
+                self._export_quietly(lambda n=course_id: self.export_guide(n))
+        return saved, problem
+
     def _export_quietly(self, work: Callable[[], Any]) -> None:
         try:
             work()
@@ -472,7 +509,10 @@ class Pipeline:
         previous = self.store.rows(
             "SELECT * FROM guide_exports WHERE course_id = ? AND destination = ?", course_id, destination
         )
-        as_lesson = Lesson(0, f"course:{guide['course']}", "", "Course guide", guide["course"], platform="")
+        # Without a folder for each course, every guide needs the name of its course.
+        alone = "{course}" in settings["path_template"]
+        title = "Course guide" if alone else f"{guide['course']} - Course guide"
+        as_lesson = Lesson(0, f"course:{guide['course']}", "", title, guide["course"], platform="")
         as_lesson.created = guide["updated"]
         bundle = Bundle(
             lesson=as_lesson,

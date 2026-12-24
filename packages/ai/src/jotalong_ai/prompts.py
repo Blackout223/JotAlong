@@ -73,7 +73,7 @@ def part_schema(commands: int, lines: int = 0) -> dict[str, Any]:
     properties: dict[str, Any] = {
         "title": _TEXT,
         "summary": _TEXT,
-        "points": _list({"text": _TEXT, "lines": _LINES}, 7),
+        "points": _list({"text": _TEXT, "why_or_how": _TEXT, "lines": _LINES}, 7),
         "concepts": _list({"term": _TEXT, "definition": _TEXT, "in_simpler_words": _TEXT, "lines": _LINES}, 5),
         "examples": _list({"text": _TEXT, "lines": _LINES}, 3),
     }
@@ -96,6 +96,7 @@ def part_prompt(
     before: str,
     earlier: list[str] | None = None,
     slides: list[str] | None = None,
+    names: list[str] | None = None,
 ) -> str:
     out = [f"Lesson: {title}" + (f" (course: {course})" if course else ""), f"Part {number} of {total}."]
     if before:
@@ -115,12 +116,19 @@ def part_prompt(
         )
     if screen:
         out.append("Text seen on screen:\n" + "\n".join(screen))
+    if names:
+        out.append(
+            "Names in this lesson. Write them exactly like this, and never use one where the lesson means another: "
+            + ", ".join(names)
+        )
     if commands:
         listed = "\n".join(f"{i}. {c}" for i, c in enumerate(commands, 1))
         out.append(f"Commands used. Say in one short sentence what each one does:\n{listed}")
     out.append(
         "Write: a short title for this part, a summary of one or two sentences, the important points"
-        " (four to seven facts or steps, never what the lesson is about), every term"
+        " (four to seven facts or steps, never what the lesson is about; add in at most 15 words why it matters or how"
+        " it is done, such as the setting to change, when the lines say so, and leave that empty when they do not),"
+        " every term"
         " that is defined or explained here or on the slides (with a definition in one"
         " sentence of at most 20 words, and an everyday explanation or"
         " comparison in simpler words), and the examples the instructor gives, each told in one or two"

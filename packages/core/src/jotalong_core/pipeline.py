@@ -95,6 +95,7 @@ class Pipeline:
         for row in self.store.in_state("processing"):  # interrupted by a crash
             self.store.set_state(row["id"], "queued")
         self.store.run("UPDATE guides SET state = 'queued' WHERE state = 'processing'")
+        self.store.run("UPDATE audio SET attempts = 0")  # what was wrong may be solved since the last start
         self._thread = threading.Thread(target=self._loop, name="jotalong-worker", daemon=True)
         self._thread.start()
 
@@ -156,7 +157,9 @@ class Pipeline:
         try:
             cues = engine.transcribe(str(path), self.store.lesson(job["lesson_id"]).language)
         except Exception as error:  # noqa: BLE001
-            message = f"Speech recognition failed: {type(error).__name__}"
+            # The words of a RuntimeError come from the speech engine and say what is missing on this computer.
+            reason = f". {str(error)[:300]}" if isinstance(error, RuntimeError) else ""
+            message = f"Speech recognition failed: {type(error).__name__}{reason}"
             log.warning(message)
             self._recent_errors.append(message)
             self.store.run("UPDATE audio SET attempts = attempts + 1 WHERE id = ?", job["id"])
@@ -168,6 +171,11 @@ class Pipeline:
         )
         self.store.run("DELETE FROM audio WHERE id = ?", job["id"])
         path.unlink(missing_ok=True)
+        lesson_id = job["lesson_id"]
+        waiting = self.store.rows("SELECT id FROM audio WHERE lesson_id = ? AND attempts < 3", lesson_id)
+        # Sound that could not be read before can now complete a note that was written, or given up, without it.
+        if not waiting and self.store.lesson(lesson_id).state in ("done", "failed"):
+            self.finish(lesson_id)
         return True
 
     def _next_frame(self) -> bool:

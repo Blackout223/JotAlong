@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import importlib.util
+import logging
 import wave
 from functools import cache
 from typing import Any
 
 from ..models import Cue
 
+log = logging.getLogger(__name__)
+_processor_only = False
+
 
 @cache
-def _model(name: str) -> Any:
+def _model(name: str, processor_only: bool = False) -> Any:
     from faster_whisper import WhisperModel
 
+    if processor_only:
+        return WhisperModel(name, device="cpu", compute_type="int8")
     return WhisperModel(name, device="auto", compute_type="auto")
 
 
@@ -40,8 +46,22 @@ class WhisperTranscriber:
         return ok, "" if ok else "Install the whisper extra to transcribe videos without captions."
 
     def transcribe(self, wav_path: str, language: str) -> list[Cue]:
-        segments, _ = _model(self.model).transcribe(
-            _samples(wav_path),
+        global _processor_only
+        sound = _samples(wav_path)
+        if not _processor_only:
+            try:
+                return self._listen(_model(self.model), sound, language)
+            except RuntimeError as error:
+                # Usually a graphics card whose own files (CUDA) are missing. That shows only on first use.
+                log.warning("Speech recognition does not work this way, so it now uses the processor: %s", error)
+        cues = self._listen(_model(self.model, processor_only=True), sound, language)
+        _processor_only = True
+        return cues
+
+    @staticmethod
+    def _listen(model: Any, sound: Any, language: str) -> list[Cue]:
+        segments, _ = model.transcribe(
+            sound,
             language=language.split("-")[0] or None,
             vad_filter=True,  # Whisper invents text during silence unless silence is removed
             condition_on_previous_text=False,

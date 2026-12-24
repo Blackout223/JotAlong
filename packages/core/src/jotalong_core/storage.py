@@ -173,7 +173,8 @@ class Store:
                 )
             self.run(
                 "UPDATE lessons SET url = ?, time_link = ?, duration = COALESCE(?, duration),"
-                " state = 'watching', message = '', updated = ? WHERE id = ?",
+                " state = CASE state WHEN 'queued' THEN state ELSE 'watching' END, message = '', updated = ?"
+                " WHERE id = ?",
                 info["url"],
                 info.get("time_link") or "",
                 info.get("duration"),

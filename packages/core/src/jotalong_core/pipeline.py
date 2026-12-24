@@ -171,13 +171,18 @@ class Pipeline:
         import json
         from dataclasses import asdict
 
-        rows = self.store.rows("SELECT id, path FROM frames WHERE ocr_done = 0 ORDER BY id LIMIT 1")
+        # The lesson whose note is waiting comes first.
+        rows = self.store.rows(
+            "SELECT f.id, f.path, COUNT(*) OVER () AS waiting FROM frames f JOIN lessons l ON l.id = f.lesson_id"
+            " WHERE f.ocr_done = 0 ORDER BY l.state <> 'queued', f.id LIMIT 1"
+        )
         if not rows:
             return False
         cls = plugins.pick("ocr", self.config["ocr"])
         lines = []
         if cls:
-            self.activity = "Reading a screenshot"
+            left = rows[0]["waiting"]
+            self.activity = f"Reading screenshots, {left} left" if left > 1 else "Reading a screenshot"
             try:
                 lines = cls().read(str(self.store.media / rows[0]["path"]))
             except Exception as error:  # noqa: BLE001
@@ -225,8 +230,14 @@ class Pipeline:
                 exc_info=log.isEnabledFor(logging.DEBUG),
             )
             message = str(error) if isinstance(error, NoteError) else f"Unexpected {type(error).__name__}"
-            self.store.set_state(lesson_id, "failed", message)
+            self._settle(lesson_id, "failed", message)
         return True
+
+    def _settle(self, lesson_id: int, state: str, message: str) -> None:
+        """Record how writing ended, unless watching went on meanwhile. Then the rest still has to be written."""
+        now = self.store.lesson(lesson_id)
+        if now and now.state not in ("watching", "queued"):
+            self.store.set_state(lesson_id, state, message)
 
     def write_note(self, lesson_id: int) -> None:
         settings = self.config.all()
@@ -251,11 +262,11 @@ class Pipeline:
         self.store.save_note(lesson_id, note.engine, note.to_dict(), markdown)
         try:
             result = self.export(lesson_id)
-            self.store.set_state(lesson_id, "done", result.message)
+            self._settle(lesson_id, "done", result.message)
         except ExportError as error:
-            self.store.set_state(lesson_id, "done", f"Not exported: {error}")
+            self._settle(lesson_id, "done", f"Not exported: {error}")
         except OSError as error:
-            self.store.set_state(lesson_id, "done", f"Not exported: {error.strerror or 'the file could not be saved'}")  # noqa: E501
+            self._settle(lesson_id, "done", f"Not exported: {error.strerror or 'the file could not be saved'}")
         self.course_changed(self.store.course_of(lesson_id))
 
     # Course guides

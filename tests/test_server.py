@@ -265,3 +265,37 @@ def test_own_template(app):
     app.pipeline.drain()
     text = app.store.note(lesson)["markdown"]
     assert "## Exam points" in text and text.count("\n## ") == 1
+
+
+def test_watching_on_while_the_note_is_written_is_not_lost(app, monkeypatch):
+    """A model can take many minutes, long enough to watch the rest of the video."""
+    from jotalong_core.models import Cue
+
+    lesson = app.lesson()
+    app.store.add_cues(lesson, [Cue(i * 6, i * 6 + 5, t) for i, t in enumerate(TALK)])
+    app.pipeline.request_note(lesson)
+    export, late = app.pipeline.export, "A bastion host is the only server that accepts connections from the internet."
+
+    def watched_on(*args, **kwargs):
+        monkeypatch.setattr(app.pipeline, "export", export)
+        app.store.set_state(lesson, "watching")
+        app.store.add_cues(lesson, [Cue(300, 306, late)])
+        app.pipeline.finish(lesson)
+        return export(*args, **kwargs)
+
+    monkeypatch.setattr(app.pipeline, "export", watched_on)
+    app.pipeline.step()
+    assert app.store.lesson(lesson).state == "queued"
+    app.pipeline.drain()
+    assert app.store.lesson(lesson).state == "done"
+    assert "bastion host" in app.store.note(lesson)["markdown"].lower()
+
+
+def test_a_requested_note_is_not_forgotten_when_the_video_plays_on(client):
+    lesson = client.post("/api/capture/lesson", json=LESSON).json()["id"]
+    client.post(f"/api/capture/{lesson}/cues", json=cues())
+    client.pipeline.stop()  # as if it were busy with something else
+    client.post(f"/api/lessons/{lesson}/write")
+    client.post("/api/capture/lesson", json=LESSON)
+    client.post(f"/api/capture/{lesson}/progress", json={"ranges": [[0, 60]]})
+    assert client.get("/api/lessons").json()[0]["state"] == "queued"

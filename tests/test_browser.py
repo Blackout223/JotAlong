@@ -341,6 +341,22 @@ def test_the_chosen_tab_stays_open_while_a_note_is_written(browser, live):
     assert page.evaluate("window.changes") == 1
 
 
+def test_a_paused_video_is_left_alone(browser, live, course):
+    """Three minutes without news end a lesson, so an open but paused page must not send any."""
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page, 4)
+    wait_for(lambda: live[2].store.watched(1), what="the first part")
+    page.evaluate("document.querySelector('video').pause()")
+    page.wait_for_timeout(6000)
+    before = get(live, "lessons")[0]
+    page.wait_for_timeout(12000)
+    after = get(live, "lessons")[0]
+    assert (after["state"], after["updated"]) == ("watching", before["updated"])
+
+
 def test_settings_say_what_works(browser, live, tmp_path):
     context, _ = browser()
     page = pair(context, live)

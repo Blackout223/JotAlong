@@ -152,7 +152,8 @@ def create_app(
     @app.post("/api/capture/{lesson_id}/progress")
     def progress(lesson_id: int, body: ProgressIn) -> dict[str, bool]:
         capturing()
-        if need(lesson_id).state != "watching":  # playback went on after a note was written
+        # Playback went on after a note was written. A note that is still waiting to be written must not be forgotten.
+        if need(lesson_id).state not in ("watching", "queued"):
             store.set_state(lesson_id, "watching")
         store.add_watched(lesson_id, body.ranges)
         store.touch(lesson_id)

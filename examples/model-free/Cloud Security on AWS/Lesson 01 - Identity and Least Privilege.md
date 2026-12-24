@@ -5,7 +5,7 @@ course: "Cloud Security on AWS"
 lesson: 1
 source: "https://course.example/cloud-security-on-aws-1"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - iam
@@ -19,7 +19,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -29,8 +29,8 @@ Main terms: IAM, AWS, policy.
 
 ## Important takeaways
 
-- You should never use a star for both the action and the resource, because that allows everything. ([00:31](https://course.example/cloud-security-on-aws-1?t=31))
-- Always turn on multi-factor authentication for the root user. ([00:42](https://course.example/cloud-security-on-aws-1?t=42))
+- Never use a star for both the action and the resource, because that allows everything ([00:31](https://course.example/cloud-security-on-aws-1?t=31))
+- Always turn on multi-factor authentication for the root user ([00:42](https://course.example/cloud-security-on-aws-1?t=42))
 
 ## Key concepts
 
@@ -44,8 +44,16 @@ Main terms: IAM, AWS, policy.
 
 *[00:00](https://course.example/cloud-security-on-aws-1?t=0) to 00:46*
 
-- This policy lets a program read the files of one bucket and nothing else. ([00:25](https://course.example/cloud-security-on-aws-1?t=25))
-- To check which identity you are using, run aws sts get-caller-identity. ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
+*On the slide at [00:01](https://course.example/cloud-security-on-aws-1?t=1):*
+
+- Who can do what
+- Policies are JSON
+- Least privilege
+
+*Also said:*
+
+- This policy lets a program read the files of one bucket and nothing else ([00:25](https://course.example/cloud-security-on-aws-1?t=25))
+- To check which identity you are using, run aws sts get-caller-identity ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
 
 ![Screenshot at 00:01](Attachments/Cloud-Security-on-AWS-3-6.jpg)
 

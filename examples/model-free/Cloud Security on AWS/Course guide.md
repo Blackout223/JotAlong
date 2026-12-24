@@ -2,7 +2,7 @@
 jotalong_id: f0a1cba320cac732
 title: "Course guide"
 course: "Cloud Security on AWS"
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - course-guide
@@ -81,12 +81,12 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 ### [1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md)
 
-- You should never use a star for both the action and the resource, because that allows everything. ([00:31](https://course.example/cloud-security-on-aws-1?t=31))
-- Always turn on multi-factor authentication for the root user. ([00:42](https://course.example/cloud-security-on-aws-1?t=42))
+- Never use a star for both the action and the resource, because that allows everything ([00:31](https://course.example/cloud-security-on-aws-1?t=31))
+- Always turn on multi-factor authentication for the root user ([00:42](https://course.example/cloud-security-on-aws-1?t=42))
 
 ### [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md)
 
-- You should never open a database to the whole internet, because attackers scan for it all day. ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
+- Never open a database to the whole internet, because attackers scan for it all day ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
 
 ## Revision questions
 

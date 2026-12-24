@@ -2,7 +2,7 @@
 jotalong_id: "206160131ffc8808"
 title: "Course guide"
 course: "Cyber Security Essentials"
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - course-guide
@@ -64,11 +64,11 @@ sudo ufw status
 
 ### [1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md)
 
-- Always turn on multi-factor authentication, because a stolen password alone is then not enough. ([00:37](https://course.example/cyber-security-essentials-1?t=37))
+- Always turn on multi-factor authentication, because a stolen password alone is then not enough ([00:37](https://course.example/cyber-security-essentials-1?t=37))
 
 ### [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 
-- You should never scan a machine without written permission, because it can be against the law. ([00:20](https://course.example/cyber-security-essentials-2?t=20))
+- Never scan a machine without written permission, because it can be against the law ([00:20](https://course.example/cyber-security-essentials-2?t=20))
 
 ## Revision questions
 

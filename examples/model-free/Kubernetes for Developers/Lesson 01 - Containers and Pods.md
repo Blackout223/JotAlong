@@ -5,7 +5,7 @@ course: "Kubernetes for Developers"
 lesson: 1
 source: "https://course.example/kubernetes-for-developers-1"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - pods
@@ -18,7 +18,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -28,7 +28,7 @@ Main terms: Pods, containers.
 
 ## Important takeaways
 
-- You should never create Pods directly in production, because nothing restarts them. ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
+- Never create Pods directly in production, because nothing restarts them ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
 
 ## Key concepts
 
@@ -41,8 +41,17 @@ Main terms: Pods, containers.
 
 *[00:00](https://course.example/kubernetes-for-developers-1?t=0) to 00:35*
 
-- Containers in the same Pod share a network, so they can reach each other on localhost. ([00:19](https://course.example/kubernetes-for-developers-1?t=19))
-- To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
+*On the slide at [00:01](https://course.example/kubernetes-for-developers-1?t=1):*
+
+- Smallest deployable unit
+- One or more containers
+- Shared network
+- Ephemeral
+
+*Also said:*
+
+- Containers in the same Pod share a network, so they can reach each other on localhost ([00:19](https://course.example/kubernetes-for-developers-1?t=19))
+- To see which Pods are running, we use kubectl get pods ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
 
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-5-11.jpg)
 
@@ -87,7 +96,7 @@ web-1   1/1     Running   8s
 >
 > To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
 
-> **Fill in the gap: You should never create _____ directly in production, because nothing restarts them.**
+> **Fill in the gap: Never create _____ directly in production, because nothing restarts them**
 >
 > Pods ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
 

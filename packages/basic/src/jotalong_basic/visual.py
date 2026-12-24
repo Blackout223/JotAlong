@@ -5,6 +5,7 @@ from __future__ import annotations
 from jotalong_core.models import Frame, OcrLine, Visual
 
 from .extract import find_snippets, is_prompt, screen_command
+from .slides import is_page, read_slide
 
 MAX_LABELS = 24
 
@@ -25,8 +26,13 @@ def _kind(frame: Frame, lines: list[OcrLine]) -> str:
         return "terminal"
     if find_snippets([frame]):
         return "code"
-    if len(lines) < 2:
+    slide = read_slide(frame)
+    if slide and slide.marked:
+        return "slide"  # also when it shows a web page next to its points
+    if len(lines) < 2 or is_page(lines):
         return "picture"
+    if slide:
+        return "slide"
     return "diagram" if _is_diagram(lines) else "slide"
 
 

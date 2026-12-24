@@ -1,12 +1,17 @@
-"""The model-free note engine. Every sentence in its notes was said, shown or typed by a person."""
+"""The model-free note engine.
+
+The points on the instructor's slides lead each topic. What was said fills the gaps, shortened by fixed rules.
+Everything in a note was said, shown or typed by a person.
+"""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
-from jotalong_core.course import term_links
+from jotalong_core.course import mentions, term_key, term_links
 from jotalong_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
 from jotalong_core.timeline import Sentence, is_punctuated, to_sentences
 
@@ -22,9 +27,11 @@ from .extract import (
     is_vague,
 )
 from .extract import _deictic as points_at_screen
+from .shorten import shorten, split_long
+from .slides import Slide, read_slides, slide_concepts
 from .spoken import is_lower_case, name_things, reads_well, without_right
-from .text import central, clean_sentence, content_stems, find_tools, key_phrases
-from .topics import name_topic, split_topics
+from .text import central, clean_sentence, content_stems, find_tools, key_phrases, similarity
+from .topics import begins, name_topic, split_topics
 from .visual import look_at
 
 _PURPOSE = re.compile(
@@ -60,11 +67,16 @@ class RulesEngine:
         note.visuals = [look_at(f) for f in data.frames]
         self.stands = reads_well if rough else lambda text: True
         note.concepts = [c for c in note.concepts if self.stands(c.definition.text)]
+        slides = [s for s in read_slides(data.frames) if _is_slide(note, s)]
+        named = {c.definition.t: c.definition.text for c in note.concepts if ": " in c.definition.text}
+        note.concepts = _with_slides(note.concepts, *slide_concepts(slides, sentences))
         note.examples = [i for i in distinct(find_examples(sentences)) if self.stands(i.text)]
         used = {i.text for i in note.examples} | {c.definition.text for c in note.concepts}
         note.takeaways = self._takeaways(sentences, ranks, used)
         used |= {i.text for i in note.takeaways}
-        note.topics = self._topics(sentences, ranks, data.frames, note.concepts, used)
+        note.topics = self._topics(sentences, ranks, data.frames, note.concepts, used, slides, named)
+        note.examples = [replace(i, text=shorten(i.text, example=True)) for i in note.examples]
+        note.takeaways = [replace(i, text=shorten(i.text)) for i in note.takeaways]
         note.overview = self._overview(sentences, note)
         note.questions = self._questions(note)
         note.relations = term_links(data, note.concepts)
@@ -83,6 +95,10 @@ class RulesEngine:
         picked = [s for s in early if INTRO.search(s.text) and len(s.text.split()) >= 7][:2]
         picked += [s for s in early if _PURPOSE.search(s.text) and s not in picked][:1]
         items = [Item(clean_sentence(s.text), s.start) for s in picked]
+        if not items and (main := _main_concept(note)):
+            text = main.definition.text
+            named = re.match(rf"(?:an? |the )?{re.escape(main.term)}\b", text, re.I)
+            items.append(replace(main.definition, text=text if named else f"{main.term}: {text}"))
         covered = [t.title for t in note.topics]
         if len(covered) > 1:
             items.append(
@@ -99,7 +115,7 @@ class RulesEngine:
             strength = advice_score(text)
             if not strength or not 6 <= len(text.split()) <= 45 or text in used or text.endswith("?"):
                 continue
-            if is_chatter(text) or points_at_screen(text) or is_vague(text) or not self.stands(text):
+            if is_chatter(text) or points_at_screen(text) or is_vague(shorten(text)) or not self.stands(text):
                 continue
             scored.append((strength + ranks[i], Item(text, sentence.start)))
         minutes = (sentences[-1].end - sentences[0].start) / 60 if sentences else 0
@@ -114,41 +130,73 @@ class RulesEngine:
         frames: list[Frame],
         concepts: list[Concept],
         used: set[str],
+        slides: list[Slide],
+        named: dict[float | None, str],
     ) -> list[Topic]:
         out: list[Topic] = []
         names: set[str] = set()
         spans = split_topics(sentences, frames)
         for n, (a, b) in enumerate(spans):
             part = sentences[a:b]
-            start = part[0].start if n else 0.0
-            end = sentences[b].start if b < len(sentences) else max(part[-1].end, *(f.t for f in frames), 0)
+            start = begins(sentences, frames, a)
+            end = begins(sentences, frames, b)
             shown = [f for f in frames if start <= f.t < end or n == len(spans) - 1 and f.t >= start]
             terms = [c.term for c in concepts if start <= (c.definition.t or 0) < end]
-            topic = Topic(name_topic(part, shown, terms, names), start, part[-1].end)
+            title = name_topic(part, shown, terms, names)
+            topic = Topic(title, start, part[-1].end)
             topic.frame_ids = [f.id for f in shown]
-            topic.points = self._points(part, ranks[a:b], used)
-            used |= {p.text for p in topic.points}
-            out.append(topic)
+            here = [s for s in slides if start <= s.t < end or n == len(spans) - 1 and s.t >= start]
+            topic.points = [
+                Item(text, slide.t, "screen", level)
+                for slide in here
+                for level, text in _outline(slide, slide.title != topic.title)
+            ]
+            topic.points += self._points(part, ranks[a:b], used, topic.points, named)
+            if out and title.startswith("More on"):  # nothing names this stretch, so the topic goes on
+                out[-1].end = topic.end
+                out[-1].points += topic.points
+                out[-1].frame_ids += topic.frame_ids
+            else:
+                out.append(topic)
         return out
 
-    def _points(self, part: list[Sentence], ranks: list[float], used: set[str]) -> list[Item]:
+    def _points(
+        self,
+        part: list[Sentence],
+        ranks: list[float],
+        used: set[str],
+        shown: list[Item],
+        named: dict[float | None, str],
+    ) -> list[Item]:
+        """The best of what was said here, shortened, without what the slides already say."""
         scored = []
         for sentence, rank in zip(part, ranks, strict=True):
-            text = clean_sentence(sentence.text)
+            text = named.get(sentence.start) or clean_sentence(sentence.text)
             size = len(text.split())
             if not 7 <= size <= 45 or text in used or text.endswith("?") or is_chatter(text):
                 continue
             if not self.stands(text) or len(set(content_stems(text))) < 3 or INTRO.search(text):
                 continue
+            if _LOOSE.match(text) or _STORY.search(text) or any(similarity(text, i.text) > 0.6 for i in shown):
+                continue
             score = rank + 0.15 * min(advice_score(text), 2) + 0.1 * bool(find_tools(text))
             # Leaning on an earlier sentence or on the picture makes a line hard to follow on its own.
             score -= 0.25 * bool(re.match(r"(?:it|this|that|they|these|those|he|she)\b", text, re.I))
             score -= 0.4 * points_at_screen(text) + 0.4 * is_vague(text)
+            score -= 0.3 * bool(re.search(r"\b(?:I|my|me|mine)\b", text)) + 0.2 * bool(
+                re.search(r"\bhere\b", text, re.I)
+            )
             scored.append((score, Item(text, sentence.start)))
         minutes = (part[-1].end - part[0].start) / 60
-        limit = min(6, max(2, round(minutes * 1.5)))
+        limit = min(6, max(2, round(minutes * (1 if shown else 1.5))))
         best = distinct([i for _, i in sorted(scored, key=lambda x: -x[0])], 0.6)[:limit]
-        return sorted(best, key=lambda i: i.t or 0)
+        used |= {i.text for i in best}
+        out = []
+        for item in sorted(best, key=lambda i: i.t or 0):
+            first, *more = split_long(shorten(item.text))
+            out.append(Item(first, item.t))
+            out += [Item(x, None, "said", 1) for x in more]
+        return out
 
     def _questions(self, note: Note) -> list[Question]:
         out = [Question(ask(c), c.definition.text, c.definition.t) for c in note.concepts[:6]]
@@ -156,6 +204,45 @@ class RulesEngine:
         out += [Question(f"What does `{c.code}` do?", c.said, c.said_at) for c in explained[:4]]
         out += [gap for item in note.takeaways if (gap := _cloze(item, note))][:4]
         return out
+
+
+# The instructor's own story of the demo, not something to learn.
+_STORY = re.compile(
+    r"\bprevious example\b|\bsorry\b|\byou(?:'ve| have) probably\b|^this is (?:obviously|clearly)\b"
+    r"|\bI (?:went|clicked|opened|typed|received|got)\b|\bmy (?:last|first|own) \w+",
+    re.I,
+)
+
+
+# The second half of a thought. Without the first half it says nothing.
+_LOOSE = re.compile(
+    r"(?:which|whether|plus|or|only|otherwise|like|than|rather than|yes|no|maybe)\b(?! (?:the|one)\b)|because\b[^,]*$",
+    re.I,
+)
+
+
+def _is_slide(note: Note, slide: Slide) -> bool:
+    """Terminals, editors and web pages can have lines that look like points."""
+    return any(v.kind == "slide" and v.t == slide.t for v in note.visuals)
+
+
+def _outline(slide: Slide, titled: bool) -> list[tuple[int, str]]:
+    """The points of a slide, below its title when the topic is called something else."""
+    return [(0, slide.title), *((level + 1, text) for level, text in slide.points)] if titled else slide.points
+
+
+def _with_slides(said: list[Concept], points: list[Concept], titles: list[Concept]) -> list[Concept]:
+    """A point on a slide beats what was said about a term. The title of a slide only fills a gap."""
+    found = {term_key(c.term): c for c in titles}
+    found.update({term_key(c.term): c for c in said})
+    found.update({term_key(c.term): c for c in points})
+    return sorted(found.values(), key=lambda c: c.definition.t or 0)
+
+
+def _main_concept(note: Note) -> Concept | None:
+    """The concept that the lesson is named after."""
+    title = term_key(note.title)
+    return next((c for c in note.concepts if mentions(term_key(c.term), title)), None)
 
 
 def ask(concept: Concept) -> str:

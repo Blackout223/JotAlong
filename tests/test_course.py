@@ -10,7 +10,7 @@ from jotalong_basic.visual import look_at
 from jotalong_core.course import build_guide, program, term_key
 from jotalong_core.models import Cue, Frame, Lesson, Note, OcrLine
 from jotalong_core.storage import SCHEMA, Store
-from test_rules_engine import frame
+from test_rules_engine import frame, in_order
 
 PODS = [
     "In this lesson we're going to learn about Pods in Kubernetes.",
@@ -174,7 +174,7 @@ def test_every_line_of_a_guide_comes_from_a_note(two):
     course = app.store.courses()[0]["id"]
     built = build_guide("Kubernetes", app.store.notes(course))
     assert built.concepts and all(c.definition.text in said for c in built.concepts)
-    assert all(i.text in said for items in built.takeaways.values() for i in items)
+    assert all(in_order(i.text, said) for items in built.takeaways.values() for i in items)
 
 
 def test_one_lesson_makes_no_guide_until_asked(app):

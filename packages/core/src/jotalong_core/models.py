@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Literal
 
 # Where a piece of a note came from. The renderer labels everything that is not the source itself.
-#   said    the instructor's words, lightly cleaned
+#   said    the instructor's words, cleaned and shortened by rules
 #   screen  text read from the video picture
 #   user    typed or marked by the person watching
 #   ai      written by a model and backed by evidence in the lesson
@@ -86,6 +86,7 @@ class Item:
     text: str
     t: float | None = None
     origin: Origin = "said"
+    level: int = 0  # how deep a point sits below the one before it
 
 
 @dataclass

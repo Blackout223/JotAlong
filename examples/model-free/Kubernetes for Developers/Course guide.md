@@ -2,7 +2,7 @@
 jotalong_id: "10d6762c2be56514"
 title: "Course guide"
 course: "Kubernetes for Developers"
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - course-guide
@@ -123,18 +123,18 @@ spec:
 
 ### [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)
 
-- You should never create Pods directly in production, because nothing restarts them. ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
+- Never create Pods directly in production, because nothing restarts them ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
 
 ### [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 
-- The most important setting here is maxUnavailable, which limits how many Pods can be down during the update. ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
-- Remember that labels are how everything in Kubernetes finds everything else. ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
-- To summarize, use Deployments to manage Pods and use Services to reach them. ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
-- Always set resource requests and limits on your containers, because the scheduler depends on them. ([03:29](https://course.example/kubernetes-for-developers-2?t=209))
+- The most important setting here is maxUnavailable, which limits how many Pods can be down during the update ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
+- Labels are how everything in Kubernetes finds everything else ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
+- To summarize, use Deployments to manage Pods and use Services to reach them ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
+- Always set resource requests and limits on your containers, because the scheduler depends on them ([03:29](https://course.example/kubernetes-for-developers-2?t=209))
 
 ### [3. Ingress](Lesson%2003%20-%20Ingress.md)
 
-- Remember that an Ingress does nothing until an Ingress controller is installed. ([00:26](https://course.example/kubernetes-for-developers-3?t=26))
+- An Ingress does nothing until an Ingress controller is installed ([00:26](https://course.example/kubernetes-for-developers-3?t=26))
 
 ## Revision questions
 

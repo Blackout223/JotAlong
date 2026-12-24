@@ -28,7 +28,7 @@ JotAlong comes in two versions. Both take notes by themselves, and all four feat
 | | **Without AI** | **With AI** |
 | --- | --- | --- |
 | **Best for** | Most people, and any computer | A computer with a graphics card, or patience |
-| **How it writes** | Fixed rules pick and sort the instructor's own sentences | An AI model on your computer explains the lesson in new words |
+| **How it writes** | Fixed rules build the note from the instructor's slides and the key sentences, shortened into points | An AI model on your computer explains the lesson in new words |
 | **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, and an overview of each course |
 | **A short lesson takes** | Seconds | Minutes without a graphics card |
 | **You also need** | Nothing | [Ollama](https://ollama.com/download), which is free, and a model of about 3 GB |

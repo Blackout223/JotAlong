@@ -19,7 +19,7 @@ from typing import Any
 from jotalong_basic.engine import RulesEngine, ask
 from jotalong_basic.extract import distinct, is_chatter
 from jotalong_basic.text import content_stems
-from jotalong_basic.topics import split_topics
+from jotalong_basic.topics import begins, split_topics
 from jotalong_core import plugins
 from jotalong_core.course import Guide, Theme, mentions, term_key, term_links, used_terms
 from jotalong_core.models import (
@@ -90,8 +90,8 @@ class AiEngine:
         for n, (a, b) in enumerate(parts):
             progress(n + 1, total)
             part = sentences[a:b]
-            start = part[0].start if n else 0.0
-            end = sentences[b].start if b < len(sentences) else float("inf")
+            start = begins(sentences, data.frames, a)
+            end = begins(sentences, data.frames, b)
             frames = [f for f in data.frames if start <= f.t < end]
             commands = [c for c in note.commands if start <= (c.t or 0) < end]
             try:

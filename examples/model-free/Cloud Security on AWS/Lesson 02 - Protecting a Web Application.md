@@ -5,7 +5,7 @@ course: "Cloud Security on AWS"
 lesson: 2
 source: "https://course.example/cloud-security-on-aws-2"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - web-application
@@ -21,7 +21,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -31,7 +31,7 @@ Main terms: web application, open, server, WAF, database, requests.
 
 ## Important takeaways
 
-- You should never open a database to the whole internet, because attackers scan for it all day. ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
+- Never open a database to the whole internet, because attackers scan for it all day ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
 
 ## Key concepts
 
@@ -44,8 +44,8 @@ Main terms: web application, open, server, WAF, database, requests.
 
 *[00:00](https://course.example/cloud-security-on-aws-2?t=0) to 00:50*
 
-- Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database. ([00:19](https://course.example/cloud-security-on-aws-2?t=19))
-- To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
+- Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database ([00:19](https://course.example/cloud-security-on-aws-2?t=19))
+- To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
 
 ![Screenshot at 00:01](Attachments/Cloud-Security-on-AWS-4-9.jpg)
 
@@ -69,7 +69,7 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 ## Practical examples
 
-- For example, a rule for port 22 that is open to everyone lets anybody try to log in with SSH. ([00:42](https://course.example/cloud-security-on-aws-2?t=42))
+- A rule for port 22 that is open to everyone lets anybody try to log in with SSH ([00:42](https://course.example/cloud-security-on-aws-2?t=42))
 
 ## Revision questions
 
@@ -85,7 +85,7 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 >
 > To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
 
-> **Fill in the gap: You should never open a _____ to the whole internet, because attackers scan for it all day.**
+> **Fill in the gap: Never open a _____ to the whole internet, because attackers scan for it all day**
 >
 > database ([00:28](https://course.example/cloud-security-on-aws-2?t=28))
 

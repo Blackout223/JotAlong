@@ -8,6 +8,7 @@ Each exporter rewrites those for its own application.
 from __future__ import annotations
 
 import re
+from itertools import groupby
 
 from .models import Code, Frame, Item, Lesson, LessonData, Note, Relation, Visual
 from .templates import Template
@@ -113,7 +114,19 @@ class Renderer:
         return f"{define(term, item.text) if term else esc(item.text)}{label}{when}"
 
     def bullets(self, items: list[Item]) -> str:
-        return "\n".join(f"- {self.item(i)}" for i in items)
+        """A list. Points read from one slide are introduced once, not labelled one by one."""
+        out: list[str] = []
+        blocks = [
+            list(g) for _, g in groupby(items, lambda i: (i.t if i.origin == "screen" else None, i.origin == "screen"))
+        ]
+        for block in blocks:
+            slide = block[0].origin == "screen" and len(block) > 1
+            lines = [f"*On the slide at {self.time(block[0].t)}:*\n"] if slide else []
+            if not slide and out:
+                lines = ["*Also said:*\n"]
+            lines += [f"{'    ' * i.level}- {esc(i.text) if slide else self.item(i)}" for i in block]
+            out.append("\n".join(lines))
+        return "\n\n".join(out)
 
     def render(self) -> str:
         out = [f"# {esc(self.lesson.title)}", self.header()]
@@ -138,7 +151,8 @@ class Renderer:
             "Written by an AI model from this lesson. Commands and code are copied from the source, not"
             " rewritten. Anything the lesson did not say is labelled as added by AI."
             if ai
-            else "Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned."
+            else "Built by rules, without AI. Points come from the slides and from what the instructor said,"
+            " shortened by fixed rules. Open a time to hear the full sentence."
         )
         lines = [" · ".join(facts), "", f"> [!abstract]{'' if note.warnings else '-'} About this note\n> {how}"]
         lines += [f"> {esc(w)}" for w in note.warnings]

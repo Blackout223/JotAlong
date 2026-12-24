@@ -51,6 +51,7 @@ where how why then following purpose time day word lot kind file output line val
 )
 
 
+_ADDRESS = re.compile(r"\w\.(?:com|org|net|io|co|gov|edu|uk|dev|example)\b|@|//", re.I)
 _ADVERB = re.compile(
     r" (?:fundamentally|really|actually|basically|simply|just|also|essentially|always|usually|then|now)$", re.I
 )
@@ -66,10 +67,47 @@ _LATER = re.compile(
 )
 
 
+# "We refer to this as smishing, which is ..." and "..., known as vishing, or voice phishing, where ..."
+_NAME = r"(?P<term>[A-Za-z][\w-]*(?: [A-Za-z][\w-]*){0,2}?)"
+_NAMED = re.compile(
+    r"\b(?:refer(?:red)? to|categori[sz]ed?|describe|known?|classif(?:y|ied)) (?:[\w' -]+? )?as (?:an? )?"
+    rf"{_NAME}(?P<other>,? or (?:an? |the )?[\w -]{{3,40}})?,? (?:where|which (?:is|means)|when) (?P<body>.+)",
+    re.I,
+)
+# "We also have composition, which is taking several characters and merging them."
+_WE_HAVE = re.compile(rf"^(?:we|you) (?:also |then )?have {_NAME}, which is (?P<body>(?:an? |\w+ing ).+)", re.I)
+# "We call this typosquatting." names what the sentence before it described.
+_NAMES_LAST = re.compile(
+    r"^(?:(?:this|that|it)(?:'s| is| would be) (?:called|known as|referred to as|what we call)"
+    rf"|(?:we|people|you|they)(?:'d| would)? (?:also |often )?(?:call|refer to) (?:this|that|it)(?: as)?) (?:an? )?{_NAME}\.?$",
+    re.I,
+)
+
+
+def _named(text: str, before: str) -> tuple[str, str] | None:
+    """A term and its definition, when the sentence gives a name to what it describes."""
+    if match := _NAMED.search(text):
+        body = re.sub(r", which .*\bthis\b.*", "", match["body"].rstrip("."))
+        term, definition = match["term"], f"{match['term']}{match['other'] or ''}: {body}"
+    elif match := _WE_HAVE.match(text):
+        term, definition = match["term"], f"{match['term']}: {match['body'].rstrip('.')}"
+    elif (match := _NAMES_LAST.match(text)) and 7 <= len(before.split()) <= 45 and not before.endswith("?"):
+        if re.match(r"(?:it|this|that|they|he|she|these|those)\b", before, re.I) or re.search(r"\b(?:I|my)\b", before):
+            return None
+        term, definition = match["term"], f"{match['term']}: {before.rstrip('.')}"
+    else:
+        return None
+    tokens = [w.lower() for w in words(term)]
+    if not tokens or any(t in STOPWORDS or t in _BAD_TERM for t in tokens) or len(definition.split()) < 6:
+        return None
+    return term[0].upper() + term[1:], definition[0].upper() + definition[1:]
+
+
 def _clauses(text: str) -> list[str]:
     """The sentence, then any parts of it that could define a term by themselves."""
     out = [text]
-    out += [f"{m['term']} {m['body']}".rstrip(".") + "." for m in _ASIDE.finditer(text)]
+    asides = [m for m in _ASIDE.finditer(text) if not re.search(r"\bthis\b", m["body"], re.I)]
+    out += [f"{m['term']} {m['body']}".rstrip(".") + "." for m in asides]
     out += [text[m.end() :] for m in _LATER.finditer(text)]
     return out
 
@@ -87,6 +125,10 @@ def find_concepts(
     found: list[tuple[float, Concept]] = []
     for position, sentence in enumerate(sentences):
         whole = clean_sentence(sentence.text)
+        before = clean_sentence(sentences[position - 1].text) if position else ""
+        if named := _named(whole, before):
+            found.append((3.0, Concept(named[0], Item(named[1], sentence.start))))
+            continue
         for text in [] if whole.endswith("?") else _clauses(whole):
             if len(text.split()) < 5:
                 continue
@@ -98,6 +140,8 @@ def find_concepts(
                 term = _ADVERB.sub("", term.strip(" ,"))
                 tokens = [w.lower() for w in words(term)]
                 if not tokens or tokens[0] in _BAD_TERM or len(match["body"].split()) < 3:
+                    break
+                if _ADDRESS.search(term) or re.search(r"\bI\b", text):
                     break
                 if any(t in STOPWORDS - _TERM_STARTS for t in (tokens[0], tokens[-1])) and term not in find_tools(term):
                     break
@@ -206,6 +250,12 @@ _ADVICE = [
 ]
 
 
+# "For example, this is the login page", "For instance, they could ...": clear only while you watch.
+_ABOUT_ELSEWHERE = re.compile(
+    r"^(?:for (?:example|instance),? )(?:this|that|here|they|he|she|it|these|those)\b|\bmy (?:last|first|own) \w+", re.I
+)
+
+
 def find_examples(sentences: list[Sentence], limit: int = 6) -> list[Item]:
     out: list[Item] = []
     i = 0
@@ -216,7 +266,8 @@ def find_examples(sentences: list[Sentence], limit: int = 6) -> list[Item]:
             # A lead-in such as "Let's say you run a shop." needs the next sentence to make sense.
             if len(text.split()) < 16 and i + 1 < len(sentences):
                 parts.append(clean_sentence(sentences[i + 1].text))
-            if len(" ".join(parts).split()) >= 8 and not _deictic(" ".join(parts)):
+            whole = " ".join(parts)
+            if len(whole.split()) >= 8 and not _deictic(whole) and not _ABOUT_ELSEWHERE.search(whole):
                 out.append(Item(" ".join(parts), sentences[i].start))
                 i += len(parts) - 1
         i += 1

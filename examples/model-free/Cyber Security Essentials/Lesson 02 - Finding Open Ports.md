@@ -5,7 +5,7 @@ course: "Cyber Security Essentials"
 lesson: 2
 source: "https://course.example/cyber-security-essentials-2"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - port
@@ -21,7 +21,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -31,7 +31,7 @@ Main terms: port, Nmap, open ports, machine, services, Telnet.
 
 ## Important takeaways
 
-- You should never scan a machine without written permission, because it can be against the law. ([00:20](https://course.example/cyber-security-essentials-2?t=20))
+- Never scan a machine without written permission, because it can be against the law ([00:20](https://course.example/cyber-security-essentials-2?t=20))
 
 ## Key concepts
 
@@ -45,8 +45,15 @@ Main terms: port, Nmap, open ports, machine, services, Telnet.
 
 *[00:00](https://course.example/cyber-security-essentials-2?t=0) to 00:51*
 
-- To see the services and their versions, we use nmap with the option sV. ([00:26](https://course.example/cyber-security-essentials-2?t=26))
-- An old version can have a known vulnerability, and an open port that nobody needs is a vulnerability too. ([00:32](https://course.example/cyber-security-essentials-2?t=32))
+*On the slide at [00:01](https://course.example/cyber-security-essentials-2?t=1):*
+
+- Every service listens on a port
+- Scan only what you may scan
+
+*Also said:*
+
+- To see the services and their versions, we use nmap with the option sV ([00:26](https://course.example/cyber-security-essentials-2?t=26))
+- An old version can have a known vulnerability, and an open port that nobody needs is a vulnerability too ([00:32](https://course.example/cyber-security-essentials-2?t=32))
 
 ![Screenshot at 00:01](Attachments/Cyber-Security-Essentials-2-3.jpg)
 
@@ -119,7 +126,7 @@ Status: active
 >
 > To see the services and their versions, we use nmap with the option sV. ([00:26](https://course.example/cyber-security-essentials-2?t=26))
 
-> **Fill in the gap: You should never scan a _____ without written permission, because it can be against the law.**
+> **Fill in the gap: Never scan a _____ without written permission, because it can be against the law**
 >
 > machine ([00:20](https://course.example/cyber-security-essentials-2?t=20))
 

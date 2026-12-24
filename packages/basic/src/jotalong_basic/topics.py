@@ -10,6 +10,7 @@ from jotalong_core.media import screen_title
 from jotalong_core.models import Frame
 from jotalong_core.timeline import Sentence
 
+from .slides import is_page, read_slide
 from .text import content_stems, find_tools, key_phrases
 
 MIN_SECONDS = 30
@@ -25,6 +26,13 @@ _MOVE_ON = re.compile(
 )
 
 
+def slide_title(frame: Frame) -> str:
+    """The heading of a slide. The logo of a web page is not one."""
+    if slide := read_slide(frame):
+        return slide.title
+    return "" if is_page(frame.lines) else screen_title(frame.lines)
+
+
 def split_topics(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[int, int]]:
     """Return [start, stop) sentence index pairs that cover the whole lesson."""
     n = len(sentences)
@@ -34,11 +42,12 @@ def split_topics(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[i
     if length < 2 * MIN_SECONDS or n < 8:
         return [(0, n)]
     bags = [Counter(content_stems(s.text)) for s in sentences]
-    slides, last = [], ""
+    slides: list[tuple[float, float]] = []  # when a new slide appears, and how clear a sign that is
+    last = ""
     for frame in frames:
-        title = screen_title(frame.lines)
+        title = slide_title(frame)
         if title and title != last:
-            slides.append(frame.t)
+            slides.append((frame.t, 0.9 if read_slide(frame) else 0.4))
             last = title
     width = 6
     scores = [0.0] * n
@@ -51,8 +60,7 @@ def split_topics(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[i
             scores[i] += 0.5
         if sentences[i].start - sentences[i - 1].end > 1.5:
             scores[i] += 0.15
-        if any(sentences[i - 1].start < t <= sentences[i].start + 3 for t in slides):
-            scores[i] += 0.4
+        scores[i] += max((s for t, s in slides if sentences[i - 1].start < t <= sentences[i].start + 3), default=0)
 
     want = max(1, round(length / TARGET_SECONDS)) - 1
     cuts: list[int] = []
@@ -62,16 +70,28 @@ def split_topics(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[i
         if min(abs(t - e) for e in edges) < MIN_SECONDS:
             continue
         # Always follow a clear sign of a new topic, otherwise only cut until the usual size is reached.
-        if len(cuts) < want or scores[i] >= 1.1:
+        # Where slides mark the topics, shifts in vocabulary only cut long stretches.
+        around = min(e for e in edges if e > t) - max(e for e in edges if e <= t)
+        if scores[i] >= 1.1 or len(cuts) < want and (len(slides) < 2 or around > 1.5 * TARGET_SECONDS):
             cuts.append(i)
     edges = [0, *sorted(cuts), n]
     return list(zip(edges, edges[1:], strict=False))
 
 
+def begins(sentences: list[Sentence], frames: list[Frame], i: int) -> float:
+    """When the topic that starts at sentence i begins. Its slide is often up before the next sentence starts."""
+    if i <= 0:
+        return 0.0
+    if i >= len(sentences):
+        return float("inf")
+    before, start = sentences[i - 1].start, sentences[i].start
+    return min((f.t for f in frames if before < f.t < start and read_slide(f)), default=start)
+
+
 def name_topic(sentences: list[Sentence], frames: list[Frame], terms: list[str], used: set[str]) -> str:
     """A slide heading if one was on screen, else the terms defined here, else the dominant phrases."""
     for frame in frames:
-        title = screen_title(frame.lines)
+        title = slide_title(frame)
         if title and title.lower() not in used:
             used.add(title.lower())
             return title

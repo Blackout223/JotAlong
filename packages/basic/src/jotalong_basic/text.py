@@ -137,9 +137,13 @@ def _tool_patterns() -> tuple[re.Pattern[str], re.Pattern[str]]:
     )
 
 
+_URL = re.compile(r"\bhttps?:/?/?\S+", re.I)
+
+
 def find_tools(text: str) -> list[str]:
     """Known products and technologies, most mentioned first."""
     loose, cased = _tool_patterns()
+    text = _URL.sub(" ", text)  # "https://" does not mean that the lesson is about HTTPS
     index = _tool_index()
     found = Counter(index[m.group(0).lower()] for m in loose.finditer(text))
     found.update(m.group(0) for m in cased.finditer(text))

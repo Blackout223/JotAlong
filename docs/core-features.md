@@ -29,7 +29,7 @@ lesson for its course summary. The more lessons, the less of each it sees.
 | Kind of picture | Terminal, code, diagram, slide or picture, judged from where the text sits | |
 | Terminal and code | Read as text, see feature 3 | One sentence on what each command does |
 | Diagram | The screenshot and every label in it, searchable | What it shows, and its arrows redrawn as an editable Mermaid chart |
-| Slide | Its title names the topic, its text is searchable | |
+| Slide | Its title names the topic, and its points lead that part of the note, with their indentation | |
 
 **Limits.** Rules read the labels of a diagram but cannot see its arrows. The version with AI can, and it makes mistakes. An arrow is kept
 only when both of its ends are written in the picture and its label is not a third box, but the arrow itself can still be wrong.
@@ -70,7 +70,7 @@ course page to renew it.
 
 | Promise | How it is kept |
 | --- | --- |
-| Accuracy | Rules copy the instructor's sentences. AI statements are compared with the lesson, then dropped or labelled "added by AI" when it does not back them |
+| Accuracy | Rules copy the slides and shorten the instructor's sentences, without adding statements. AI statements are compared with the lesson, then dropped or labelled "added by AI" when it does not back them |
 | Sources | Every concept, command, file and takeaway names its lesson and time |
 | Original code | Copied by rules. A test checks that a model cannot change a command |
 | Your edits | An edited note or guide is never replaced without asking. In your notes app, text below the last line is never touched |

@@ -38,8 +38,8 @@ for "WAF" finds it:
 
 ![A diagram of users, a WAF, a web server and a database, with its labels as text](images/diagram.png)
 
-It also tells other pictures apart. A terminal becomes commands, an editor becomes a code block, and the title of a slide names
-the topic.
+It also tells other pictures apart. A terminal becomes commands, an editor becomes a code block, and a slide gives
+its topic a name and its points.
 
 ## 3. Commands, scripts and configuration
 

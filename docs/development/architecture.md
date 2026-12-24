@@ -64,10 +64,15 @@ are always taken from A's rules, never from the model.
 
 1. Merge caption sources, undo rolling captions, drop replays, keep what was watched, form sentences.
 2. Split into topics where the vocabulary shifts, the speaker moves on ("next, let's…") or a new slide appears.
-3. Find definitions, examples and advice by sentence pattern, and commands and code by their form on screen.
-4. Rank the other sentences by how central they are (TextRank) and keep a few per topic, each used once.
+3. Read the points of each slide, with their depth. They lead the topic, because the instructor already wrote them as notes.
+   Terms that a slide explains and the instructor says become key concepts.
+4. Find definitions, examples and advice by sentence pattern, and commands and code by their form on screen.
+5. Rank the other sentences by how central they are (TextRank) and keep a few per topic, each used once. What a slide already
+   says is left out.
+6. Shorten what was kept: take out asides, "we can", "as we saw" and talk about the demo, and split a long sentence into a point
+   and the point below it. A few fixed swaps keep the meaning ("in order to" becomes "to"). When no rule fits, the sentence stays.
 
-Every sentence is the instructor's, minus filler words. A test checks that.
+Apart from those swaps, every word is on a slide or was said, in that order. A test checks that.
 
 **What it cannot do:** explain, rephrase, join an idea spread over several sentences, see the arrows of a diagram, or notice that the
 instructor corrected themselves. It works best on structured teaching in English with punctuated captions. The sentence patterns

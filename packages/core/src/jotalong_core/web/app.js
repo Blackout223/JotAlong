@@ -215,19 +215,25 @@ document.addEventListener("jotalong-extension", () => {
 let opened = 0; // counts pages, so that an answer or a timer of an earlier page or tab never replaces the current one
 let refresh;
 
-/** While a note is being written, look for news every two seconds. Draw the page again only when there is some. */
-function follow(path, shown, message, reload) {
+/** Look for news every two seconds, and draw the page again only when `news` of the answer has changed. */
+function follow(path, shown, news, message, reload) {
   const mine = opened;
   clearTimeout(refresh);
   refresh = setTimeout(async () => {
-    const current = () => mine === opened && !view.querySelector("textarea, form");
-    if (!current()) return;
-    const [now, next] = await Promise.all([api("GET", "status"), api("GET", path)]);
-    if (!current()) return;
-    status = now;
-    if (JSON.stringify(next) !== JSON.stringify(shown)) return reload();
-    message();
-    follow(path, shown, message, reload);
+    const free = () => mine === opened && !document.hidden && !view.querySelector("textarea, form");
+    if (free()) {
+      try {
+        const [now, next] = await Promise.all([api("GET", "status"), api("GET", path)]);
+        if (free()) {
+          status = now;
+          if (news(next) !== news(shown)) return reload();
+          message();
+        }
+      } catch {
+        // JotAlong is being started again. Keep looking.
+      }
+    }
+    if (mine === opened) follow(path, shown, news, message, reload);
   }, 2000);
 }
 
@@ -288,7 +294,12 @@ async function lessonPage(id, tab = "note") {
     line,
     bar, tabBar, body,
   );
-  if (busy) follow(`lessons/${id}`, data, message, reload);
+  // While a video plays, its transcript grows all the time. That is only news on the tab that shows it.
+  const news = (d) => JSON.stringify([
+    d.lesson.state, d.lesson.message, d.lesson.title, d.lesson.course, d.note,
+    tab === "transcript" && d.transcript, tab === "screenshots" && d.frames,
+  ]);
+  follow(`lessons/${id}`, data, news, message, reload);
 }
 
 /** Export a lesson or a course guide to the notes app. */
@@ -379,7 +390,7 @@ async function coursePage(id) {
       written && button("Save to notes app", () => send(`courses/${id}`))),
     body,
   );
-  if (busy) follow(`courses/${id}`, course, message, () => coursePage(id));
+  follow(`courses/${id}`, course, JSON.stringify, message, () => coursePage(id));
 }
 
 // Library: everything learned, over all courses

@@ -357,6 +357,18 @@ def test_a_paused_video_is_left_alone(browser, live, course):
     assert (after["state"], after["updated"]) == ("watching", before["updated"])
 
 
+def test_an_open_lesson_page_shows_the_note_when_it_is_written(browser, live, course):
+    context, _ = browser()
+    dashboard = pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page)
+    lesson = wait_for(lambda: get(live, "lessons"))[0]["id"]
+    dashboard.goto(f"{live[0]}/#/lesson/{lesson}")
+    dashboard.wait_for_selector("text=Watching.")
+    dashboard.wait_for_selector("h2:has-text('Key concepts')", timeout=90000)
+
+
 def test_settings_say_what_works(browser, live, tmp_path):
     context, _ = browser()
     page = pair(context, live)

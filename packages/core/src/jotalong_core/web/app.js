@@ -145,7 +145,6 @@ $("search").onsubmit = (event) => {
 // Home
 
 async function home(lessons) {
-  const connected = document.documentElement.dataset.jotalongPaired === "yes";
   const installed = document.documentElement.dataset.jotalongExtension;
   const watching = lessons.find((l) => l.state === "watching");
   const nodes = [h("h1", {}, "Your lessons")];
@@ -168,7 +167,7 @@ async function home(lessons) {
   }
   if (status.activity) nodes.push(h("p", { className: "meta" }, `${status.activity}…`));
   for (const problem of status.errors || []) nodes.push(h("p", { className: "problem" }, problem));
-  if (lessons.length === 0 || (installed && !connected && !localStorage.getItem("jotalong-connected"))) {
+  if (lessons.length === 0 || (installed && !isConnected())) {
     nodes.push(connectCard(installed));
   }
   if (lessons.length) {
@@ -185,7 +184,15 @@ async function home(lessons) {
   view.replaceChildren(...nodes);
 }
 
+const isConnected = () => ["yes", "already"].includes(document.documentElement.dataset.jotalongPaired);
+
 function connectCard(installed) {
+  if (isConnected()) {
+    return h("section", { className: "now" },
+      h("h2", {}, "This browser is connected"),
+      h("p", {}, "Play a lesson and notes begin by themselves. If the JotAlong button shows a red !, connect again."),
+      h("div", { className: "bar" }, h("button", { id: "connect-extension", type: "button" }, "Connect again")));
+  }
   return h("section", { className: "now" },
     h("h2", {}, installed ? "Connect this browser" : "Add the browser extension"),
     h("p", {}, installed
@@ -198,7 +205,6 @@ function connectCard(installed) {
 document.addEventListener("jotalong-extension", () => {
   const paired = document.documentElement.dataset.jotalongPaired;
   if (paired === "yes") {
-    localStorage.setItem("jotalong-connected", "1");
     toast("Connected. Play a lesson to begin.");
   } else if (paired === "no") toast("The extension could not connect. Open this page from JotAlong and try again.");
   route();
@@ -492,12 +498,22 @@ async function settingsPage() {
     }
     await api("PUT", "settings", changes);
   };
-  const test = (group, label) =>
-    h("div", {}, button(label, async () => {
-      await save();
-      const { ok, message } = await api("POST", `check/${group}`);
-      toast(message || (ok ? "This works." : "This does not work yet."));
-    }));
+  const test = (group, label) => {
+    // The answer can say what to enter instead, so it stays on the page.
+    const answer = h("p", { role: "status" });
+    return h("div", {}, button(label, async () => {
+      answer.textContent = "Checking…";
+      try {
+        await save();
+        const { ok, message } = await api("POST", `check/${group}`);
+        answer.className = ok ? "" : "problem";
+        answer.textContent = message || (ok ? "Saved. This works." : "This does not work yet.");
+      } catch (error) {
+        answer.textContent = "";
+        throw error;
+      }
+    }), answer);
+  };
 
   const form = h("form", {
     onsubmit: async (event) => {

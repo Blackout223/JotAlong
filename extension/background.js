@@ -87,6 +87,11 @@ const fromPage = {
     }
     return {};
   },
+  "is-paired": async (_m, _tab, sender) => {
+    const { server, token } = await config();
+    if (!token || server !== new URL(sender.url).origin) return { ok: false };
+    return { ok: !(await api("GET", "status")).error };
+  },
   pair: async (m, _tab, sender) => {
     const origin = new URL(sender.url).origin;
     if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin) || typeof m.token !== "string") return { ok: false };

@@ -310,6 +310,33 @@ def test_course_guide_and_library(browser, live):
     assert page.locator(".library section:has-text('kubectl apply -f web.yaml')").count() == 1
 
 
+def test_a_reinstalled_extension_asks_to_connect_again(browser, live):
+    context, worker = browser()
+    page = pair(context, live)
+    worker.evaluate("chrome.storage.local.clear()")
+    page.reload()
+    page.wait_for_selector("h2:has-text('Connect this browser')")
+
+
+def test_settings_say_what_works(browser, live, tmp_path):
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/settings")
+    page.wait_for_selector("h2:has-text('This browser is connected')")
+    page.reload()
+    page.wait_for_selector("h2:has-text('This browser is connected')")
+    vault = tmp_path / "Vault"
+    (vault / ".obsidian").mkdir(parents=True)
+    (vault / "Study").mkdir()
+    page.get_by_label("Notes app").select_option("obsidian")
+    page.get_by_label("Obsidian vault").fill(str(vault / "Study"))
+    page.click("text=Save and test this destination")
+    page.wait_for_selector("text=That is a folder inside your vault")
+    page.get_by_label("Obsidian vault").fill(str(vault))
+    page.click("text=Save and test this destination")
+    page.wait_for_selector("text=Saved. This works.")
+
+
 def test_listening_to_a_video_without_captions(browser, live, course):
     port, pages = course
     pages["/silent"] = ("text/html", course_page("No captions here", captions=False))

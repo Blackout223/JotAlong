@@ -249,6 +249,27 @@ function follow(path, shown, news, message, reload) {
   }, 2000);
 }
 
+/** Without a note, say what is happening and what the person can do about it. */
+function whyNoNote({ lesson, transcript, frames }) {
+  const heard = `${transcript.length} lines of transcript and ${frames.length} screenshots so far.`;
+  const out = [h("p", { className: "lead" }, lesson.message || `${stateText(lesson)}. ${heard}`)];
+  if (lesson.state === "watching") {
+    out.push(h("p", {}, "The note is written when the video ends, or a few minutes after you stop. To get it now, press Write note."));
+  }
+  if (!transcript.length) {
+    out.push(h("p", { className: "problem" }, "Nothing that was said has arrived yet. Turn captions on in the video player and play it again."));
+  }
+  for (const problem of status.errors || []) out.push(h("p", { className: "problem" }, problem));
+  out.push(reportButton());
+  return out;
+}
+
+const reportButton = () =>
+  h("div", { className: "bar" }, button("Copy a report of the problem", async () => {
+    await navigator.clipboard.writeText(await api("GET", "report"));
+    toast("Copied. It holds no titles or text from your lessons. Paste it where you ask for help.");
+  }));
+
 async function lessonPage(id, tab = "note") {
   const mine = ++opened;
   const data = await api("GET", `lessons/${id}`);
@@ -285,7 +306,7 @@ async function lessonPage(id, tab = "note") {
 
   if (tab === "note") {
     if (note) body.append(render(note.markdown, frameNode));
-    else body.append(h("p", { className: "lead" }, lesson.message || `${stateText(lesson)}.`));
+    else body.append(...whyNoNote(data));
   } else if (tab === "transcript") {
     body.append(data.transcript.length
       ? h("ul", { className: "lines" }, ...data.transcript.map((l) => h("li", {}, h("span", {}, clock(l.t)), h("span", {}, l.text))))
@@ -309,6 +330,7 @@ async function lessonPage(id, tab = "note") {
   // While a video plays, its transcript grows all the time. That is only news on the tab that shows it.
   const news = (d) => JSON.stringify([
     d.lesson.state, d.lesson.message, d.lesson.title, d.lesson.course, d.note,
+    !d.note && [d.transcript.length > 0, d.lesson.state === "watching" && d.frames.length],
     tab === "transcript" && d.transcript, tab === "screenshots" && d.frames,
   ]);
   follow(`lessons/${id}`, data, news, message, reload);
@@ -613,7 +635,8 @@ async function settingsPage() {
       "Larger models make fewer mistakes and need more memory and time."),
     field("Language of your courses", text("language", { maxLength: 10 }), "A code such as en, es or de.")),
   h("p", { className: "meta" }, `Everything is stored in ${data_dir}. JotAlong sends nothing anywhere unless you allow it above.`),
-  h("div", { className: "bar" }, h("button", { className: "primary" }, "Save settings")));
+  h("div", { className: "bar" }, h("button", { className: "primary" }, "Save settings")),
+  reportButton());
   showDestination();
   view.replaceChildren(h("h1", {}, "Settings"), connectCard(document.documentElement.dataset.jotalongExtension), form);
 }

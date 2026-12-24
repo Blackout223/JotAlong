@@ -6,15 +6,18 @@ Everything waiting to be done is recorded in the database, so a crash or a reboo
 from __future__ import annotations
 
 import logging
+import platform
 import re
 import threading
+import time
 import wave
 from collections import deque
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from . import plugins
+from . import __version__, plugins
 from .config import Config
 from .course import build_guide
 from .exporters.base import Bundle, ExportError, Result, fill_template, note_template
@@ -30,6 +33,9 @@ log = logging.getLogger(__name__)
 SAME_PICTURE = 0.006  # share of the picture that may differ, about one short word
 MAX_FRAMES = 300
 MIN_WORDS = 25
+PATIENCE = {False: 60, True: 600}  # seconds a note waits for sound and screenshots, by whether a model writes it
+INTERRUPTED = 10  # added to the attempts of a sound while it is read, so a crash leaves a trace
+WAITING = f"attempts % {INTERRUPTED} < 3 AND attempts < {2 * INTERRUPTED}"
 
 
 class Pipeline:
@@ -37,11 +43,23 @@ class Pipeline:
         self.allow_ai = allow_ai
         self.store, self.config = store, config
         self.paused = False
-        self.activity = ""
-        self._wake = threading.Event()
+        self._reading = self._writing = ""  # what each of the two workers is doing
+        self._wake = {"media": threading.Event(), "notes": threading.Event()}
         self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
+        self._threads: list[threading.Thread] = []
+        self._asked: dict[int, float] = {}  # when each note was asked for
+        self._late: set[int] = set()  # lessons with sound or screenshots that were read after their note was written
+        self._careful = False
+        self._unfinished = ""
         self._recent_errors: deque[str] = deque(maxlen=20)
+
+    @property
+    def activity(self) -> str:
+        return self._writing or self._reading
+
+    def wake(self) -> None:
+        for event in self._wake.values():
+            event.set()
 
     # Capture side, called from the web server
 
@@ -59,7 +77,7 @@ class Pipeline:
         name = f"{int(t * 1000):09d}-{len(known)}.jpg"
         image.save(self.store.lesson_dir(lesson_id) / name, "JPEG", quality=85)
         frame_id = self.store.add_frame(lesson_id, t, f"{lesson_id}/{name}", picture, reason)
-        self._wake.set()
+        self.wake()
         return frame_id, "saved"
 
     def add_audio(self, lesson_id: int, t: float, rate: float, data: bytes) -> None:
@@ -83,40 +101,45 @@ class Pipeline:
         # The last words are heard a moment after the video ended, when its note may be written already.
         if self.store.lesson(lesson_id).state not in ("watching", "queued"):
             self.store.set_state(lesson_id, "watching")
-        self._wake.set()
+        self.wake()
 
     def request_note(self, lesson_id: int) -> None:
         self.store.set_state(lesson_id, "queued")
-        self._wake.set()
+        self.wake()
 
-    # Worker
+    # Two workers. Reading sound and screenshots can be slow or get stuck, and must never hold back a note.
 
     def start(self) -> None:
         for row in self.store.in_state("processing"):  # interrupted by a crash
             self.store.set_state(row["id"], "queued")
         self.store.run("UPDATE guides SET state = 'queued' WHERE state = 'processing'")
-        self.store.run("UPDATE audio SET attempts = 0")  # what was wrong may be solved since the last start
-        self._thread = threading.Thread(target=self._loop, name="jotalong-worker", daemon=True)
-        self._thread.start()
+        # What was wrong may be solved since the last start. Sound that JotAlong stopped on twice is given up.
+        self.store.run(f"UPDATE audio SET attempts = attempts / {INTERRUPTED} * {INTERRUPTED}")  # noqa: S608
+        self._careful = bool(self.store.rows("SELECT id FROM audio WHERE attempts > 0 LIMIT 1"))
+        for name, work in (("media", self._read_next), ("notes", self._write_next)):
+            thread = threading.Thread(target=self._loop, args=(name, work), name=f"jotalong-{name}", daemon=True)
+            self._threads.append(thread)
+            thread.start()
 
     def stop(self) -> None:
         self._stop.set()
-        self._wake.set()
-        if self._thread:
-            self._thread.join(timeout=5)
+        self.wake()
+        for thread in self._threads:
+            thread.join(timeout=5)
 
-    def _loop(self) -> None:
+    def _loop(self, name: str, work: Callable[[], bool]) -> None:
+        wake = self._wake[name]
         while not self._stop.is_set():
+            wake.clear()
             try:
-                busy = self.step()
+                busy = work()
             except Exception as error:  # noqa: BLE001 - the worker must survive anything
                 log.warning(
                     "background step failed: %s", type(error).__name__, exc_info=log.isEnabledFor(logging.DEBUG)
                 )
                 busy = False
             if not busy:
-                self._wake.wait(timeout=5)
-                self._wake.clear()
+                wake.wait(timeout=5)
 
     def drain(self) -> None:
         """Do all waiting work now. Used by the command line and by tests."""
@@ -125,13 +148,49 @@ class Pipeline:
 
     def step(self) -> bool:
         """Do one piece of work. Returns False when nothing is waiting."""
+        return self._read_next() or self._write_next()
+
+    def _read_next(self) -> bool:
         try:
-            if self._next_audio() or self._next_frame():
-                return True
+            lesson_id = self._next_audio() or self._next_frame()
+            if not lesson_id:
+                return False
+            lesson = self.store.lesson(lesson_id)
+            if lesson and lesson.state not in ("watching", "queued") and not self._unread(lesson_id):
+                self._late.add(lesson_id)
+            self._wake["notes"].set()
+            return True
+        finally:
+            self._reading = ""
+
+    def _write_next(self) -> bool:
+        try:
             self._finish_idle()
+            self._finish_late()
             return self._next_note() or self._next_guide()
         finally:
-            self.activity = ""
+            self._writing = ""
+
+    def _unread(self, lesson_id: int) -> bool:
+        """True while sound or screenshots of a lesson still wait to be turned into text."""
+        return bool(
+            self.store.rows(
+                f"SELECT 1 FROM audio WHERE lesson_id = ? AND {WAITING}"  # noqa: S608
+                " UNION ALL SELECT 1 FROM frames WHERE lesson_id = ? AND ocr_done = 0 LIMIT 1",
+                lesson_id,
+                lesson_id,
+            )
+        )
+
+    def _finish_late(self) -> None:
+        """Write a note again that was written, or given up, before all of its sound and screenshots were read."""
+        for lesson_id in list(self._late):
+            lesson = self.store.lesson(lesson_id)
+            if lesson and lesson.state == "processing":
+                continue
+            self._late.discard(lesson_id)
+            if lesson and lesson.state in ("done", "failed"):
+                self.finish(lesson_id)
 
     def engines(self) -> dict[str, Any]:
         """Note engines. The model-free edition ignores AI engines, even when they are installed beside it."""
@@ -139,12 +198,13 @@ class Pipeline:
 
     def transcriber(self) -> Any | None:
         cls = plugins.pick("transcribers", self.config["speech"])
-        return cls(self.config.all()) if cls else None
+        return cls({**self.config.all(), "processor_only": self._careful}) if cls else None
 
-    def _next_audio(self) -> bool:
-        rows = self.store.rows("SELECT * FROM audio WHERE attempts < 3 ORDER BY id LIMIT 1")
+    def _next_audio(self) -> int:
+        """Turn one piece of sound into text. Returns the number of its lesson, or 0."""
+        rows = self.store.rows(f"SELECT * FROM audio WHERE {WAITING} ORDER BY id LIMIT 1")  # noqa: S608
         if not rows:
-            return False
+            return 0
         job = rows[0]
         path = self.store.media / job["path"]
         engine = self.transcriber()
@@ -152,8 +212,9 @@ class Pipeline:
             # Audio is never kept once there is nothing that could turn it into text.
             path.unlink(missing_ok=True)
             self.store.run("DELETE FROM audio WHERE id = ?", job["id"])
-            return True
-        self.activity = "Transcribing audio"
+            return job["lesson_id"]
+        self._reading = "Turning sound into text"
+        self.store.run("UPDATE audio SET attempts = attempts + ? WHERE id = ?", INTERRUPTED, job["id"])
         try:
             cues = engine.transcribe(str(path), self.store.lesson(job["lesson_id"]).language)
         except Exception as error:  # noqa: BLE001
@@ -162,8 +223,8 @@ class Pipeline:
             message = f"Speech recognition failed: {type(error).__name__}{reason}"
             log.warning(message)
             self._recent_errors.append(message)
-            self.store.run("UPDATE audio SET attempts = attempts + 1 WHERE id = ?", job["id"])
-            return True
+            self.store.run("UPDATE audio SET attempts = ? WHERE id = ?", job["attempts"] + 1, job["id"])
+            return job["lesson_id"]
         rate, t = job["rate"], job["t"]
         self.store.add_cues(
             job["lesson_id"],
@@ -171,29 +232,26 @@ class Pipeline:
         )
         self.store.run("DELETE FROM audio WHERE id = ?", job["id"])
         path.unlink(missing_ok=True)
-        lesson_id = job["lesson_id"]
-        waiting = self.store.rows("SELECT id FROM audio WHERE lesson_id = ? AND attempts < 3", lesson_id)
-        # Sound that could not be read before can now complete a note that was written, or given up, without it.
-        if not waiting and self.store.lesson(lesson_id).state in ("done", "failed"):
-            self.finish(lesson_id)
-        return True
+        return job["lesson_id"]
 
-    def _next_frame(self) -> bool:
+    def _next_frame(self) -> int:
+        """Read the text on one screenshot. Returns the number of its lesson, or 0."""
         import json
         from dataclasses import asdict
 
         # The lesson whose note is waiting comes first.
         rows = self.store.rows(
-            "SELECT f.id, f.path, COUNT(*) OVER () AS waiting FROM frames f JOIN lessons l ON l.id = f.lesson_id"
+            "SELECT f.id, f.path, f.lesson_id, COUNT(*) OVER () AS waiting"
+            " FROM frames f JOIN lessons l ON l.id = f.lesson_id"
             " WHERE f.ocr_done = 0 ORDER BY l.state <> 'queued', f.id LIMIT 1"
         )
         if not rows:
-            return False
+            return 0
         cls = plugins.pick("ocr", self.config["ocr"])
         lines = []
         if cls:
             left = rows[0]["waiting"]
-            self.activity = f"Reading screenshots, {left} left" if left > 1 else "Reading a screenshot"
+            self._reading = f"Reading screenshots, {left} left" if left > 1 else "Reading a screenshot"
             try:
                 lines = cls().read(str(self.store.media / rows[0]["path"]))
             except Exception as error:  # noqa: BLE001
@@ -205,7 +263,7 @@ class Pipeline:
             json.dumps([asdict(x) for x in lines]),
             rows[0]["id"],
         )
-        return True
+        return rows[0]["lesson_id"]
 
     def _finish_idle(self) -> None:
         """Write the note when a video was left without ending, for example by closing the tab."""
@@ -225,12 +283,17 @@ class Pipeline:
             self.request_note(lesson_id)
 
     def _next_note(self) -> bool:
-        rows = self.store.rows("SELECT id FROM lessons WHERE state = 'queued' ORDER BY updated LIMIT 1")
-        if not rows:
+        queued = [r["id"] for r in self.store.rows("SELECT id FROM lessons WHERE state = 'queued' ORDER BY updated")]
+        now = time.monotonic()
+        self._asked = {n: self._asked.get(n, now) for n in queued}
+        patience = PATIENCE[self.config["engine"] != "rules" and self.allow_ai]
+        lesson_id = next((n for n in queued if now - self._asked[n] >= patience or not self._unread(n)), None)
+        if lesson_id is None:
             return False
-        lesson_id = rows[0]["id"]
         self.store.set_state(lesson_id, "processing")
-        self.activity = "Writing notes"
+        self._writing = "Writing notes"
+        early = "Some sound or screenshots are still being read. The note completes itself after that."
+        self._unfinished = early if self._unread(lesson_id) else ""
         try:
             self.write_note(lesson_id)
         except Exception as error:  # noqa: BLE001
@@ -248,7 +311,7 @@ class Pipeline:
         """Record how writing ended, unless watching went on meanwhile. Then the rest still has to be written."""
         now = self.store.lesson(lesson_id)
         if now and now.state not in ("watching", "queued"):
-            self.store.set_state(lesson_id, state, message)
+            self.store.set_state(lesson_id, state, " ".join(x for x in (message, self._unfinished) if x))
 
     def write_note(self, lesson_id: int) -> None:
         settings = self.config.all()
@@ -262,7 +325,7 @@ class Pipeline:
         engine = (engines.get(settings["engine"]) or engines["rules"])(settings)
 
         def progress(done: int, total: int) -> None:
-            self.activity = f"Writing notes, part {done} of {total}"
+            self._writing = f"Writing notes, part {done} of {total}"
 
         before = self.store.note(lesson_id)
         note = engine.generate(data, progress)
@@ -299,11 +362,11 @@ class Pipeline:
             self.store.set_guide_state(course_id, "done", message)
         elif guide or len(self.store.notes(course_id)) > 1:
             self.store.queue_guide(course_id)
-            self._wake.set()
+            self.wake()
 
     def request_guide(self, course_id: int) -> None:
         self.store.queue_guide(course_id, use_ai=self.config["engine"] != "rules" and self.allow_ai)
-        self._wake.set()
+        self.wake()
 
     def _next_guide(self) -> bool:
         rows = self.store.rows("SELECT course_id, use_ai FROM guides WHERE state = 'queued' LIMIT 1")
@@ -311,7 +374,7 @@ class Pipeline:
             return False
         course_id = rows[0]["course_id"]
         self.store.set_guide_state(course_id, "processing")
-        self.activity = "Writing a course guide"
+        self._writing = "Writing a course guide"
         try:
             message = self.write_guide(course_id, bool(rows[0]["use_ai"]))
             if self.store.guide(course_id)["state"] == "processing":  # not when a change queued it again meanwhile
@@ -419,6 +482,41 @@ class Pipeline:
         self.store.save_export(lesson_id, destination, result.target, result.digest)
         return result
 
+    def report(self, edition: str) -> str:
+        """What a developer needs to find a fault. It never holds titles, addresses or words from a lesson."""
+        settings, rows = self.config.all(), self.store.rows
+        ocr, speech = plugins.pick("ocr", settings["ocr"]), plugins.pick("transcribers", settings["speech"])
+        out = [
+            f"JotAlong {__version__}, {edition}, {platform.system()} {platform.release()},"
+            f" Python {platform.python_version()}",
+            f"Notes: {settings['engine']}. Saved to: {settings['destination']}. Automatic: {settings['auto_generate']}",
+            f"Screen text: {ocr.name if ocr else 'none'}. Speech: {speech.name if speech else 'none'}",
+            f"Paused: {self.paused}. Now: {self.activity or 'nothing'}. Workers: "
+            + ", ".join(f"{t.name} {'runs' if t.is_alive() else 'STOPPED'}" for t in self._threads),
+        ]
+        out += [f"Problem: {x}" for x in self._recent_errors]
+        for lesson in self.store.lessons()[:6]:
+            n = lesson["id"]
+            minutes = (datetime.now(UTC) - datetime.fromisoformat(lesson["updated"])).total_seconds() / 60
+            lines = rows("SELECT source, COUNT(*) AS n FROM cues WHERE lesson_id = ? GROUP BY source", n)
+            sound = rows("SELECT COUNT(*) AS n, COALESCE(MAX(attempts), 0) AS tries FROM audio WHERE lesson_id = ?", n)[
+                0
+            ]
+            shots = rows("SELECT COUNT(*) AS n, COALESCE(SUM(ocr_done), 0) AS read FROM frames WHERE lesson_id = ?", n)[
+                0
+            ]
+            seen = sum(b - a for a, b in self.store.watched(n))
+            heard = ", ".join(f"{r['source']} {r['n']}" for r in lines)
+            out.append(
+                f"Lesson {n} ({lesson['platform']}): {lesson['state']} for {minutes:.0f} min,"
+                f" watched {seen:.0f} of {lesson['duration'] or 0:.0f} s,"
+                f" lines {heard or 'none'},"
+                f" sound waiting {sound['n']} (tries {sound['tries']}),"
+                f" screenshots read {shots['read']} of {shots['n']},"
+                f" note {lesson['engine'] or 'none'}. {lesson['message']}"
+            )
+        return "\n".join(out).replace(str(Path.home()), "~")
+
     def status(self) -> dict[str, Any]:
         def options(group: str) -> list[dict[str, Any]]:
             out = []
@@ -427,7 +525,7 @@ class Pipeline:
                 out.append({"name": name, "available": ok, "message": message})
             return out
 
-        waiting = self.store.rows("SELECT COUNT(*) AS n FROM audio WHERE attempts < 3")[0]["n"]
+        waiting = self.store.rows(f"SELECT COUNT(*) AS n FROM audio WHERE {WAITING}")[0]["n"]  # noqa: S608
         return {
             "paused": self.paused,
             "activity": self.activity,

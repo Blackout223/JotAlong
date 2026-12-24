@@ -367,3 +367,82 @@ def test_a_note_is_not_lost_when_saving_it_elsewhere_breaks(app, monkeypatch):
     app.pipeline.drain()
     row = app.store.lessons()[0]
     assert row["state"] == "done" and row["message"].startswith("Not exported")
+
+
+def talk(app):
+    from jotalong_core.models import Cue
+
+    lesson = app.lesson()
+    app.store.add_cues(lesson, [Cue(i * 6, i * 6 + 5, t) for i, t in enumerate(TALK)])
+    return lesson
+
+
+def test_a_screenshot_that_never_gets_read_does_not_hold_back_the_note(app, monkeypatch):
+    import threading
+
+    from jotalong_core import pipeline as module
+
+    stuck = threading.Event()
+
+    class Ocr:
+        def read(self, _path):
+            stuck.wait(20)
+            return []
+
+    pick = module.plugins.pick
+    monkeypatch.setattr(module.plugins, "pick", lambda group, name: Ocr if group == "ocr" else pick(group, name))
+    monkeypatch.setitem(module.PATIENCE, False, 1)
+    lesson = talk(app)
+    app.pipeline.add_frame(lesson, 5, picture(), "manual")
+    app.pipeline.start()
+    app.pipeline.request_note(lesson)
+    for _ in range(100):
+        if app.store.note(lesson) and app.store.lesson(lesson).state == "done":
+            break
+        time.sleep(0.1)
+    row = app.store.lessons()[0]
+    assert row["state"] == "done" and "completes itself" in row["message"]
+    first = app.store.note(lesson)
+    app.store.run("UPDATE notes SET engine = 'early'")
+    stuck.set()
+    for _ in range(100):
+        if app.store.note(lesson)["engine"] != "early" and app.store.lesson(lesson).state == "done":
+            break
+        time.sleep(0.1)
+    app.pipeline.stop()
+    assert app.store.note(lesson)["engine"] == first["engine"], "written again once everything was read"
+    assert app.store.lessons()[0]["message"] == ""
+
+
+def test_sound_that_stops_the_app_twice_is_given_up(make_app, monkeypatch):
+    """A speech engine can bring the whole program down. It must not do so at every start."""
+    app = make_app()
+    lesson = talk(app)
+    app.store.run("INSERT INTO audio (lesson_id, t, rate, path) VALUES (?, 0, 1, 'x.wav')", lesson)
+    seen = []
+
+    class Crash(BaseException):
+        pass
+
+    class Engine:
+        def transcribe(self, *_):
+            seen.append(app.pipeline._careful)
+            raise Crash
+
+    for _ in range(3):
+        monkeypatch.setattr(app.pipeline, "transcriber", Engine)
+        monkeypatch.setattr(app.pipeline, "_loop", lambda *_: None)
+        app.pipeline.start()
+        try:
+            app.pipeline._read_next()
+        except Crash:
+            app = make_app()
+    assert seen == [False, True], "the second time on the processor only, and no third time"
+
+
+def test_the_report_holds_nothing_from_a_lesson(client):
+    lesson = client.post("/api/capture/lesson", json={**LESSON, "title": "Secret title", "course": "Secret course"})
+    client.post(f"/api/capture/{lesson.json()['id']}/cues", json=cues())
+    text = client.get("/api/report").text
+    assert "watching for 0 min" in text and "track" in text and "jotalong-notes runs" in text
+    assert "Secret" not in text and "learn.test" not in text and TALK[0][:20] not in text

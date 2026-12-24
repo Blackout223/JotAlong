@@ -39,6 +39,7 @@ class WhisperTranscriber:
 
     def __init__(self, settings: dict[str, Any]) -> None:
         self.model = settings.get("whisper_model") or "base"
+        self.processor_only = bool(settings.get("processor_only"))
 
     @staticmethod
     def available() -> tuple[bool, str]:
@@ -48,7 +49,7 @@ class WhisperTranscriber:
     def transcribe(self, wav_path: str, language: str) -> list[Cue]:
         global _processor_only
         sound = _samples(wav_path)
-        if not _processor_only:
+        if not (_processor_only or self.processor_only):
             try:
                 return self._listen(_model(self.model), sound, language)
             except RuntimeError as error:

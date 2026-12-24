@@ -209,6 +209,10 @@ def create_app(
     def status() -> dict[str, Any]:
         return {"version": __version__, "edition": edition, **pipeline.status()}
 
+    @app.get("/api/report")
+    def report() -> PlainTextResponse:
+        return PlainTextResponse(pipeline.report(edition))
+
     @app.post("/api/pause")
     def pause(paused: Annotated[bool, Body(embed=True)]) -> dict[str, bool]:
         pipeline.paused = paused

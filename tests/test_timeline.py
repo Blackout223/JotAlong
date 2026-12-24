@@ -1,7 +1,14 @@
 from auto_captions import rolling_vtt
 from jotalong_core.models import Cue
 from jotalong_core.speech.vosk import split_on_pauses
-from jotalong_core.timeline import merge_ranges, merge_sources, only_watched, parse_subtitles, to_sentences
+from jotalong_core.timeline import (
+    merge_ranges,
+    merge_rolling,
+    merge_sources,
+    only_watched,
+    parse_subtitles,
+    to_sentences,
+)
 
 
 def test_rolling_captions_are_unrolled():
@@ -65,3 +72,8 @@ def test_speech_without_punctuation_splits_on_pauses():
     words = [("pods", 0, 0.4), ("restart", 0.45, 0.9), ("services", 1.6, 2), ("route", 2.1, 2.5)]
     cues = split_on_pauses([{"word": w, "start": a, "end": b} for w, a, b in words])
     assert [c.text for c in cues] == ["pods restart", "services route"]
+
+
+def test_rolling_captions_with_signs_and_curly_apostrophes():
+    cues = [Cue(0, 3, "that’s the cost & time we need"), Cue(2, 6, "cost & time we need and it’s fine")]
+    assert " ".join(c.text for c in merge_rolling(cues)) == "that’s the cost & time we need and it’s fine"

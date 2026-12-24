@@ -5,11 +5,14 @@ const $ = (id) => document.getElementById(id);
 const view = $("view");
 
 // The access token arrives once in the address, then lives in this browser only.
-const given = location.hash.match(/^#token=([\w-]+)$/);
-if (given) {
+function takeKey(address) {
+  const given = address.match(/#token=([\w-]+)\s*$/);
+  if (!given) return false;
   localStorage.setItem("jotalong-token", given[1]);
   history.replaceState(null, "", "#/");
+  return true;
 }
+takeKey(location.hash);
 
 /** Build an element: h("p", { className: "meta" }, "text", child) */
 function h(tag, props = {}, ...children) {
@@ -20,6 +23,10 @@ function h(tag, props = {}, ...children) {
   }
   node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
   return node;
+}
+
+class NoKey extends Error {
+  message = "This browser does not have the key to your notes.";
 }
 
 async function api(method, path, body) {
@@ -40,6 +47,7 @@ async function api(method, path, body) {
   const isJson = response.headers.get("content-type")?.includes("json");
   const data = isJson ? JSON.parse(text) : text;
   if (response.ok) return data;
+  if (response.status === 401) throw new NoKey();
   throw new Error(typeof data.detail === "string" ? data.detail : "That did not work.");
 }
 
@@ -144,6 +152,9 @@ $("search").onsubmit = (event) => {
 
 // Home
 
+const confirmed = (note) =>
+  !note?.edited || confirm("You edited this note. Writing it again replaces your changes. Continue?");
+
 async function home(lessons) {
   const installed = document.documentElement.dataset.jotalongExtension;
   const watching = lessons.find((l) => l.state === "watching");
@@ -159,6 +170,7 @@ async function home(lessons) {
             `. ${transcript.length} lines of transcript, ${frames.length} screenshots.`),
         h("div", { className: "bar" },
           button("Write the note now", async () => {
+            if (!confirmed(watching)) return;
             await api("POST", `lessons/${watching.id}/write`);
             await route();
           }, "primary"),
@@ -246,7 +258,7 @@ async function lessonPage(id, tab = "note") {
   const body = h("div", { className: tab === "note" ? "note" : "" });
 
   const write = button(note ? "Write again" : "Write note", async () => {
-    if (note?.edited && !confirm("You edited this note. Writing it again replaces your changes. Continue?")) return;
+    if (!confirmed(note)) return;
     await api("POST", `lessons/${id}/write`);
     await reload();
   }, note ? "" : "primary");
@@ -341,9 +353,13 @@ function details(lesson, body) {
     h("form", {
       onsubmit: async (event) => {
         event.preventDefault();
-        await api("PATCH", `lessons/${lesson.id}`, {
-          title: title.value, course: course.value, number: number.value === "" ? null : Number(number.value),
-        });
+        try {
+          await api("PATCH", `lessons/${lesson.id}`, {
+            title: title.value, course: course.value, number: number.value === "" ? null : Number(number.value),
+          });
+        } catch (error) {
+          return toast(error.message);
+        }
         toast("Saved. Choose Save to notes app to rename the exported note.");
         await route();
       },
@@ -602,6 +618,35 @@ async function settingsPage() {
   view.replaceChildren(h("h1", {}, "Settings"), connectCard(document.documentElement.dataset.jotalongExtension), form);
 }
 
+let tried = false; // a key was entered, and it did not fit
+
+/** Shown when the dashboard was opened without its key, for example by typing the address into another browser. */
+function keyPage() {
+  const address = h("input", { id: "key-address", type: "password", autocomplete: "off", required: true });
+  const wrong = h("p", { role: "alert", className: "problem" },
+    tried ? "That key does not fit. Copy the address from the start window that is open now." : "");
+  tried = false;
+  view.replaceChildren(
+    h("h1", {}, "Open your notes in this browser"),
+    h("p", { className: "lead" }, "JotAlong is running. This browser only needs the key to your notes, once."),
+    h("ol", {},
+      h("li", {}, "Find the JotAlong start window, the one with text in it."),
+      h("li", {}, "Copy the whole line that starts with ", h("code", {}, `${location.origin}/#token=`), "."),
+      h("li", {}, "Paste it here.")),
+    h("form", {
+      onsubmit: (event) => {
+        event.preventDefault();
+        tried = takeKey(address.value);
+        if (tried) route();
+        else wrong.textContent = "That is not the whole address. It must include #token= and everything after it.";
+      },
+    },
+    field("Address from the start window", address, "It is the key to your notes, so do not share it."),
+    wrong,
+    h("div", { className: "bar" }, h("button", { className: "primary" }, "Open my notes"))));
+  address.focus();
+}
+
 // Routing
 
 let latest = 0;
@@ -619,16 +664,19 @@ async function route() {
     else if (page === "settings") await settingsPage();
     else await home(lessons);
   } catch (error) {
+    if (mine !== latest) return;
+    if (error instanceof NoKey) return keyPage();
     view.replaceChildren(h("h1", {}, "Something is in the way"), h("p", { className: "lead" }, error.message));
   }
 }
 
 window.addEventListener("hashchange", () => {
+  takeKey(location.hash); // pasted into a tab that already shows the dashboard, which does not load it again
   route();
   view.focus();
   window.scrollTo(0, 0);
 });
 setInterval(() => {
-  if (!document.hidden && (location.hash === "#/" || !location.hash)) route();
+  if (!document.hidden && !$("key-address") && (location.hash === "#/" || !location.hash)) route();
 }, 4000);
 route();

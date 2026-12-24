@@ -289,3 +289,32 @@ def test_captured_text_cannot_inject_markup():
 def test_anki_cards():
     note = Note("t", "rules", flashcards=[Question("What is\ta Pod?", "A unit\nof work"), Question("No answer")])
     assert anki(note, "K8s & co").splitlines()[-1] == "What is a Pod?\tA unit of work"
+
+
+def test_logseq_inline_code_does_not_glue_the_note_together():
+    assert (
+        outline("## A\n\nUse `ls`.\n\n- x\n\nMore `ps` here")
+        == "\t- ## A\n\t\t- Use `ls`.\n\t\t- x\n\t\t- More `ps` here"
+    )
+
+
+def test_a_picture_of_a_deleted_lesson_is_not_shown_in_a_new_one(ready):
+    """Lesson and screenshot numbers are used again after a delete, but the exported files are still there."""
+    app, lesson = ready
+    text = Path(app.pipeline.export(lesson).target).read_text("utf-8")
+    old = next((app.home / "notes").rglob("*.jpg"))
+    before = old.read_bytes()
+    Image.new("RGB", (64, 36), "red").save(app.store.lesson_dir(lesson) / "x.jpg")
+    after = Path(app.pipeline.export(lesson).target).read_text("utf-8")
+    pictures = {p.name for p in (app.home / "notes").rglob("*.jpg")}
+    assert old.read_bytes() == before and len(pictures) == 2
+    assert old.name in text and old.name not in after and any(p in after for p in pictures - {old.name})
+    app.pipeline.export(lesson)
+    assert len(list((app.home / "notes").rglob("*.jpg"))) == 2
+
+
+def test_brackets_in_an_address_do_not_break_its_link():
+    from jotalong_core.render import stamp_link
+
+    lesson = Lesson(1, "k", "https://x.test/a(1)", "T", time_link="https://x.test/a(1)#jotalong-t={t}")
+    assert stamp_link(lesson, 5) == "[00:05](https://x.test/a%281%29#jotalong-t=5)"

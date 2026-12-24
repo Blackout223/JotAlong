@@ -7,7 +7,7 @@ const DEFAULTS = { server: "http://127.0.0.1:47600", token: "" };
 
 const config = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get(["server", "token"])) });
 
-/** @returns {Promise<any>} the answer, or { error } with one of: offline, unpaired, paused, gone, refused */
+/** @returns {Promise<any>} the answer, or { error } with one of: offline, unpaired, paused, gone, invalid, refused */
 async function api(method, path, body, type = "application/json") {
   const { server, token } = await config();
   if (!token) return { error: "unpaired" };
@@ -22,7 +22,7 @@ async function api(method, path, body, type = "application/json") {
     return { error: "offline" };
   }
   if (response.ok) return response.json();
-  return { error: { 401: "unpaired", 404: "gone", 409: "paused" }[response.status] || "refused" };
+  return { error: { 401: "unpaired", 404: "gone", 409: "paused", 413: "invalid", 422: "invalid" }[response.status] || "refused" };
 }
 
 const BADGES = {
@@ -152,7 +152,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === "pause") {
     const status = await api("GET", "status");
     if (!status.error) await api("POST", "pause", { paused: !status.paused });
-    if (tab) badge(tab.id, status.paused ? "recording" : "paused");
+    if (tab) badge(tab.id, status.paused ? "" : "paused"); // a lesson that is playing sets its own sign again
   } else if (tab) {
     const answer = await chrome.tabs.sendMessage(tab.id, { type: "act", action: command }).catch(() => null);
     if (!answer || answer.error) return;

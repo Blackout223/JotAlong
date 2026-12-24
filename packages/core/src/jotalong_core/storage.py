@@ -7,7 +7,8 @@ import re
 import shutil
 import sqlite3
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -128,6 +129,18 @@ class Store:
     def run(self, sql: str, *args: Any) -> sqlite3.Cursor:
         with self._write:
             return self.db.execute(sql, args)
+
+    @contextmanager
+    def together(self) -> Iterator[sqlite3.Connection]:
+        """Several changes, all or none. A change left half done would keep everyone else from writing."""
+        with self._write:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self.db
+            except BaseException:
+                self.db.execute("ROLLBACK")
+                raise
+            self.db.execute("COMMIT")
 
     def rows(self, sql: str, *args: Any) -> list[dict[str, Any]]:
         return [dict(r) for r in self.db.execute(sql, args).fetchall()]
@@ -304,15 +317,13 @@ class Store:
     # Captured material
 
     def add_cues(self, lesson_id: int, cues: Iterable[Cue]) -> int:
-        with self._write:
-            before = self.db.total_changes
-            self.db.execute("BEGIN")
-            self.db.executemany(
+        with self.together() as db:
+            before = db.total_changes
+            db.executemany(
                 'INSERT OR IGNORE INTO cues (lesson_id, source, start, "end", text) VALUES (?,?,?,?,?)',
                 [(lesson_id, c.source, round(c.start, 2), round(c.end, 2), c.text) for c in cues],
             )
-            self.db.execute("COMMIT")
-            return self.db.total_changes - before
+            return db.total_changes - before
 
     def cues(self, lesson_id: int) -> list[Cue]:
         rows = self.rows(
@@ -321,15 +332,13 @@ class Store:
         return [Cue(**r) for r in rows]
 
     def add_watched(self, lesson_id: int, ranges: list[tuple[float, float]]) -> None:
-        with self._write:
+        with self.together() as db:
             merged = merge_ranges(self.watched(lesson_id) + list(ranges), gap=1.5)
-            self.db.execute("BEGIN")
-            self.db.execute("DELETE FROM watched WHERE lesson_id = ?", (lesson_id,))
-            self.db.executemany(
+            db.execute("DELETE FROM watched WHERE lesson_id = ?", (lesson_id,))
+            db.executemany(
                 'INSERT INTO watched (lesson_id, start, "end") VALUES (?,?,?)',
                 [(lesson_id, a, b) for a, b in merged],
             )
-            self.db.execute("COMMIT")
 
     def watched(self, lesson_id: int) -> list[tuple[float, float]]:
         rows = self.rows('SELECT start, "end" FROM watched WHERE lesson_id = ? ORDER BY start', lesson_id)
@@ -452,8 +461,7 @@ class Store:
     # Search
 
     def index(self, lesson_id: int, markdown: str) -> None:
-        with self._write:
-            self.db.execute("BEGIN")
+        with self.together():
             self.db.execute("DELETE FROM search WHERE lesson_id = ?", (lesson_id,))
             self.db.execute("INSERT INTO search VALUES (?, ?, 'note', NULL)", (markdown, lesson_id))
             self.db.executemany(
@@ -470,7 +478,6 @@ class Store:
                 "INSERT INTO search VALUES (?, ?, 'screen', ?)",
                 [(f.text, lesson_id, f.t) for f in self.frames(lesson_id) if f.text],
             )
-            self.db.execute("COMMIT")
 
     def find(self, query: str, limit: int = 40) -> list[dict[str, Any]]:
         terms = re.findall(r"\w+", query)

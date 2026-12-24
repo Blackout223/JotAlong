@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import filecmp
 import hashlib
 import re
 import shutil
@@ -287,6 +288,9 @@ class FileExporter:
                 f"{fill_template('{course}', bundle.lesson)[0][:40]}-{shot.path.split('/')[0]}-{shot.id}{source.suffix}"
             )
             target = _ready(self.attachments(bundle) / safe_name(name).replace(" ", "-"))
+            if target.exists() and not filecmp.cmp(source, target, shallow=False):
+                # Numbers are used again after a lesson was deleted, so this picture belongs to an older note.
+                target = target.with_stem(f"{target.stem}-{hashlib.sha256(source.read_bytes()).hexdigest()[:8]}")
             if not target.exists():
                 shutil.copyfile(source, target)
             return self.image(match.group(1), target, path)

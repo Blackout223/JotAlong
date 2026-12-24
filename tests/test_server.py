@@ -299,3 +299,71 @@ def test_a_requested_note_is_not_forgotten_when_the_video_plays_on(client):
     client.post("/api/capture/lesson", json=LESSON)
     client.post(f"/api/capture/{lesson}/progress", json={"ranges": [[0, 60]]})
     assert client.get("/api/lessons").json()[0]["state"] == "queued"
+
+
+def test_a_change_that_fails_does_not_block_the_others(app):
+    """Deleting a lesson while its sound is turned into text used to stop all writing until a restart."""
+    import sqlite3
+    import threading
+
+    from jotalong_core.models import Cue
+
+    with pytest.raises(sqlite3.IntegrityError):
+        app.store.add_cues(99, [Cue(0, 1, "This lesson was deleted")])
+    done = []
+    other = threading.Thread(target=lambda: done.append(app.lesson()))
+    other.start()
+    other.join(timeout=5)
+    assert done, "another part of the app can still write"
+
+
+def test_an_edit_made_while_the_note_is_written_again_is_kept(app, monkeypatch):
+    from jotalong_basic.engine import RulesEngine
+    from jotalong_core.models import Cue
+
+    lesson = app.lesson()
+    app.store.add_cues(lesson, [Cue(i * 6, i * 6 + 5, t) for i, t in enumerate(TALK)])
+    app.pipeline.request_note(lesson)
+    app.pipeline.drain()
+    generate = RulesEngine.generate
+
+    def slow(self, data, progress=None):
+        app.store.edit_note(lesson, "# My own words")
+        return generate(self, data, progress)
+
+    monkeypatch.setattr(RulesEngine, "generate", slow)
+    app.pipeline.request_note(lesson)
+    app.pipeline.drain()
+    assert app.store.note(lesson)["markdown"] == "# My own words"
+    row = app.store.lessons()[0]
+    assert (row["state"], row["message"][:20]) == ("done", "You edited this note")
+
+
+def test_sound_that_arrives_after_the_note_is_still_used(client):
+    lesson = client.post("/api/capture/lesson", json=LESSON).json()["id"]
+    client.post(f"/api/capture/{lesson}/cues", json=cues())
+    client.post(f"/api/capture/{lesson}/finish")
+    until(client, lesson, "done")
+    client.pipeline.stop()
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", ""))
+        wav.writeframes(b"\0\0" * 16000)
+    client.post(f"/api/capture/{lesson}/audio?t=100", content=buffer.getvalue())
+    assert client.get("/api/lessons").json()[0]["state"] == "watching"
+
+
+def test_a_note_is_not_lost_when_saving_it_elsewhere_breaks(app, monkeypatch):
+    from jotalong_core.models import Cue
+
+    lesson = app.lesson()
+    app.store.add_cues(lesson, [Cue(i * 6, i * 6 + 5, t) for i, t in enumerate(TALK)])
+
+    def broken(*_args, **_kwargs):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "not text")
+
+    monkeypatch.setattr(app.pipeline, "export", broken)
+    app.pipeline.request_note(lesson)
+    app.pipeline.drain()
+    row = app.store.lessons()[0]
+    assert row["state"] == "done" and row["message"].startswith("Not exported")

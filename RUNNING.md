@@ -55,7 +55,7 @@ than 8 GB of memory. [Hardware](docs/hardware.md) lists smaller ones. When the d
 screenshots**.
 
 The first start takes longer, because it downloads what it needs. When it is ready, the dashboard opens in your browser. If it
-opens in another browser, copy the whole address from the window into Chrome, Edge or Brave.
+opens in another browser, copy the whole address from the window, including everything after `#token=`, into Chrome, Edge or Brave.
 
 Leave the window open while you watch. Closing it stops JotAlong.
 
@@ -134,6 +134,7 @@ read commands from the screen there, install [Homebrew](https://brew.sh) and run
 | --- | --- |
 | The start window closes or shows an error | Start the file again. If the error stays, [report it](https://github.com/Blackout223/JotAlong/issues) with the last lines |
 | "The package or workspace is not found" after a command | The terminal is in the wrong folder. It must be in the `jotalong` folder |
+| "Open your notes in this browser" | Copy the whole address from the start window, including everything after `#token=`, and paste it into the box |
 | A red ! on the JotAlong button | Start JotAlong, open the dashboard and press **Connect** |
 | "No captions" | Turn captions on in the player, or use **Listen to this tab** |
 | No screenshots | The site protects its picture. Notes from captions still work |

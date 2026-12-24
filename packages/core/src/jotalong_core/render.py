@@ -29,9 +29,14 @@ def fence(code: str, lang: str = "") -> str:
 SOURCES = {"screen": "Read from the screen", "said": "Heard in the audio, so check the spelling"}
 
 
+def address(url: str) -> str:
+    """A bracket in an address would end the Markdown link too early."""
+    return url.replace("(", "%28").replace(")", "%29").replace(" ", "%20")
+
+
 def stamp_link(lesson: Lesson, t: float) -> str:
     """A time in the video, as a link when the site can open one."""
-    link = lesson.time_link
+    link = address(lesson.time_link)
     return f"[{stamp(t)}]({link.replace('{t}', str(int(t)))})" if link else stamp(t)
 
 
@@ -120,7 +125,7 @@ class Renderer:
 
     def header(self) -> str:
         lesson, note = self.lesson, self.note
-        facts = [f"[Watch the lesson]({lesson.url})" if lesson.url.startswith("http") else esc(lesson.url)]
+        facts = [f"[Watch the lesson]({address(lesson.url)})" if lesson.url.startswith("http") else esc(lesson.url)]
         if lesson.course:
             facts.append(esc(lesson.course))
         if lesson.duration:

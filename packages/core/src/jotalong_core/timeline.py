@@ -28,7 +28,8 @@ def clean_text(text: str) -> str:
 
 
 def _words(text: str) -> list[str]:
-    return re.findall(r"[\w'./+-]+", text.lower())
+    """The words as they compare, one for each word of the text."""
+    return [re.sub(r"^[^\w'./+-]+|[^\w'./+-]+$", "", w) or w for w in text.lower().split()]
 
 
 def _overlap(a: list[str], b: list[str]) -> int:

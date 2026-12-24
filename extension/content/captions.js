@@ -18,6 +18,9 @@ globalThis.JotAlong = JotAlong;
     );
   };
 
+  // YouTube shows this in place of a caption when captions are turned on.
+  const HINT = /\bclick\b.{0,8}\bfor settings$/i;
+
   class Captions {
     /** @param {(source: "track" | "dom", cues: {start: number, end: number, text: string}[]) => void} emit */
     constructor(video, selector, language, emit, isAd = () => false) {
@@ -63,7 +66,7 @@ globalThis.JotAlong = JotAlong;
       const parts = [...document.querySelectorAll(this.selector)].map((e) => e.textContent.trim()).filter(Boolean);
       const text = parts.join(" ").replace(/\s+/g, " ");
       const now = this.video.currentTime;
-      if (!text) return this.flush(now);
+      if (!text || HINT.test(text)) return this.flush(now);
       this.lastSeen = Date.now();
       if (!this.line) {
         this.line = { start: now, end: now, text };

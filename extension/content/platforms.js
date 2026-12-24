@@ -30,10 +30,14 @@ globalThis.JotAlong = JotAlong;
     return match ? { number: Number(match[1]), title: match[2].trim() } : { title };
   };
 
+  /** Some sites keep the page in the part after #, such as "#/lesson/3". */
+  const isRoute = (hash) => /^#!?\//.test(hash);
+
   const strip = (url, keep = []) => {
     const u = new URL(url);
     const query = new URLSearchParams([...u.searchParams].filter(([k]) => keep.includes(k)));
-    return `${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${query.size ? `?${query}` : ""}`;
+    const page = `${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${query.size ? `?${query}` : ""}`;
+    return page + (isRoute(u.hash) ? u.hash : "");
   };
 
   const withParam = (url, name, suffix = "") => {
@@ -129,6 +133,12 @@ globalThis.JotAlong = JotAlong;
     return own ? `${own}, ${GENERIC_CAPTIONS}` : GENERIC_CAPTIONS;
   };
 
+  /** What stays the same when a lesson is opened again. */
+  JotAlong.keyFor = (url) =>
+    (
+      JotAlong.platformFor(url)?.key?.(url) || strip(url, ["v", "id", "lesson", "lecture", "video", "item"])
+    ).slice(0, 600);
+
   /** Name the lesson shown on this page. Runs in the top frame, even when the player is in an iframe. */
   JotAlong.describe = (doc, url) => {
     const platform = JotAlong.platformFor(url);
@@ -144,16 +154,17 @@ globalThis.JotAlong = JotAlong;
     const tab = doc.title.replace(/^\(\d+\)\s*/, "").trim();
     const [first, ...rest] = tab.split(/\s+[|–—]\s+|\s+-\s+(?=[^-]+$)/);
     const title = found.title ? { title: found.title, number: found.number } : splitNumber(first || meta || site);
-    const own = url.split("#")[0];
+    const route = isRoute(new URL(url).hash);
+    const own = route ? url : url.split("#")[0];
     return {
-      key: (platform?.key?.(url) || strip(url, ["v", "id", "lesson", "lecture", "video", "item"])).slice(0, 600),
+      key: JotAlong.keyFor(url),
       url: own,
       title: title.title.slice(0, 400),
       number: found.number ?? title.number ?? null,
       course: (found.course || rest.find((r) => r.trim().length > 2) || site).slice(0, 300),
       platform: platform?.name || "generic",
       // The extension itself understands #jotalong-t, which gives every other site working time links.
-      time_link: platform?.timeLink?.(url) || `${own}#jotalong-t={t}`,
+      time_link: platform?.timeLink?.(url) || (route ? "" : `${own}#jotalong-t={t}`),
     };
   };
 })();

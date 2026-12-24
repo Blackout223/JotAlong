@@ -10,6 +10,9 @@ globalThis.JotAlong = JotAlong;
 (() => {
   const SEND_EVERY = 4; // ticks, about seconds
   const MAX_WAITING = 20000;
+  const RETRY = 10000; // milliseconds
+  const LONGEST = 7 * 86400; // seconds that the desktop app accepts
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const ask = async (message) => {
     try {
@@ -30,12 +33,16 @@ globalThis.JotAlong = JotAlong;
       this.last = null;
       this.ticks = 0;
       this.sending = false;
+      this.loaded = { src: video.currentSrc, duration: video.duration, since: 0 };
       this.counts = { cues: 0, frames: 0 };
       this.captions = new JotAlong.Captions(
         video,
         JotAlong.captionSelector(info.url),
         document.documentElement.lang,
-        (source, cues) => {
+        (source, found) => {
+          const cues = found
+            .filter((cue) => cue.end > 0 && cue.end < LONGEST)
+            .map(({ start, end, text }) => ({ start: Math.max(0, start), end, text: text.slice(0, 4000) }));
           this.counts.cues += cues.length;
           this.cues.push(...cues.map((cue) => ({ ...cue, source })));
           this.cues.splice(0, this.cues.length - MAX_WAITING);
@@ -70,8 +77,15 @@ globalThis.JotAlong = JotAlong;
         this.status = "recording";
         this.tellPosition();
       } else {
-        this.status = answer.error;
+        this.status = answer.error === "invalid" ? "refused" : answer.error;
       }
+    }
+
+    /** Remember what the player shows, and when that last changed. */
+    noteSource() {
+      const { currentSrc: src, duration } = this.video;
+      if (src !== this.loaded.src) this.loaded = { src, duration, since: Date.now() };
+      this.loaded.duration = duration;
     }
 
     get playing() {
@@ -161,7 +175,7 @@ globalThis.JotAlong = JotAlong;
           this.cues = this.cues.filter((c) => !done.has(c));
         }
         if (this.ranges.length) {
-          const ranges = this.ranges.map((r) => [...r]);
+          const ranges = this.ranges.slice(0, 500).map((r) => [...r]);
           if (!this.accepted(await ask({ type: "progress", lesson: this.id, ranges }))) return;
           this.ranges = this.ranges.filter((r, i) => !ranges[i] || r[1] !== ranges[i][1]);
         }
@@ -171,7 +185,8 @@ globalThis.JotAlong = JotAlong;
     }
 
     accepted(answer) {
-      if (!answer.error) {
+      // Something the app can never accept is dropped, or everything after it would wait forever.
+      if (!answer.error || answer.error === "invalid") {
         this.status = "recording";
         return true;
       }
@@ -217,11 +232,29 @@ globalThis.JotAlong = JotAlong;
     async finish() {
       this.follow();
       this.stop();
-      for (let i = 0; i < 30 && (this.cues.length || this.ranges.length); i++) {
+      if (!(await this.handOver())) this.keepTrying();
+    }
+
+    /** Send what is left and ask for the note. Returns false when the desktop app does not answer. */
+    async handOver() {
+      for (let i = 0; i < 50 && (this.sending || this.cues.length || this.ranges.length); i++) {
+        if (this.sending) {
+          await sleep(100);
+          continue;
+        }
         await this.send();
         if (this.status !== "recording") break;
       }
-      if (this.id) await ask({ type: "finish", lesson: this.id });
+      if (this.status === "offline") return false;
+      return !this.id || (await ask({ type: "finish", lesson: this.id })).error !== "offline";
+    }
+
+    /** The app may be starting again. Try for ten minutes, without holding up the next lesson. */
+    async keepTrying() {
+      for (let i = 0; i < 60; i++) {
+        await sleep(RETRY);
+        if (await this.handOver()) return;
+      }
     }
 
     stop() {

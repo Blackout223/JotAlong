@@ -4,6 +4,7 @@
 (() => {
   const MIN_SECONDS = 45; // shorter clips are previews, adverts and background loops
   const { ask } = JotAlong;
+  const top = window === window.top;
   let session = null;
   let finishedKey = null;
   let switching = null;
@@ -39,6 +40,15 @@
     session = new JotAlong.Session(video, info, JotAlong.platformFor(location.href));
   };
 
+  /** The page moved to another lesson. It may keep the player, so wait until that has loaded something new. */
+  const moveOn = async () => {
+    const { video, loaded } = session;
+    // Some sites load the next video a moment before they change the address.
+    const already = Date.now() - loaded.since < 5000;
+    switching = { video, src: already ? null : loaded.src, duration: loaded.duration, since: Date.now() };
+    await end();
+  };
+
   const end = async () => {
     const ending = session;
     session = null;
@@ -60,14 +70,15 @@
       return;
     }
     if (!session.video.isConnected) return end();
+    // Look before anything of the next lesson is filed under this one.
+    if (top && JotAlong.keyFor(location.href) !== session.info.key) return moveOn();
+    session.noteSource();
     await session.tick();
     if (session && session.ticks % 5 === 0) {
       const info = await describe();
       if (!session) return;
       if (info.key !== session.info.key) {
-        const { video } = session;
-        switching = { video, src: video.currentSrc, duration: video.duration, since: Date.now() };
-        await end();
+        await moveOn();
       } else if (info.title !== session.info.title || info.course !== session.info.course) {
         await session.rename(info);
       }
@@ -85,6 +96,7 @@
   };
 
   const wake = () => {
+    finishedKey = null; // something plays again, so keep looking
     timer ||= setInterval(run, 1000);
   };
 

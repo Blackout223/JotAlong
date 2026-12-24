@@ -22,12 +22,17 @@ let paused = false;
 
 async function refresh() {
   const status = await send({ type: "status" });
-  const lesson = await chrome.tabs.sendMessage(tab.id, { type: "session" }).catch(() => null);
+  let old = false; // a page that was open before the extension was added, or before it was updated
+  const lesson = await chrome.tabs.sendMessage(tab.id, { type: "session" }).catch(() => {
+    old = /^https?:\/\/(?!127\.0\.0\.1|localhost)/.test(tab.url || "");
+    return null;
+  });
   paused = Boolean(status.paused);
   $("pause").hidden = Boolean(status.error);
   $("pause").textContent = paused ? "Resume note-taking" : "Pause note-taking";
   $("lesson").hidden = !lesson;
   if (status.error || paused) $("state").textContent = STATES[status.error] || STATES.paused;
+  else if (old) $("state").textContent = "Reload this page once, so that JotAlong can see its videos.";
   else if (!lesson) $("state").textContent = "No lesson is playing here. Start a video and notes begin by themselves.";
   else $("state").textContent = STATES[lesson.status] || (lesson.playing ? "Taking notes" : "Waiting while the video is paused");
   if (!lesson) return;

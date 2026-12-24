@@ -66,3 +66,12 @@ test("a site that changed its page still gets a name", () => {
   const info = describe(broken, "https://www.coursera.org/learn/k8s/lecture/x");
   assert.deepEqual([info.title, info.number, info.platform], ["Volumes", 5, "coursera"]);
 });
+
+test("lessons in the part after # are told apart", () => {
+  const one = describe(page("One"), "https://lms.example/app#/lesson/1");
+  const two = describe(page("Two"), "https://lms.example/app#/lesson/2");
+  assert.notEqual(one.key, two.key);
+  assert.equal(two.url, "https://lms.example/app#/lesson/2");
+  assert.equal(two.time_link, "");
+  assert.equal(describe(page("One"), "https://lms.example/app#top").key, "lms.example/app");
+});

@@ -80,6 +80,9 @@ class Pipeline:
             rate,
             f"{lesson_id}/{path.name}",
         )
+        # The last words are heard a moment after the video ended, when its note may be written already.
+        if self.store.lesson(lesson_id).state not in ("watching", "queued"):
+            self.store.set_state(lesson_id, "watching")
         self._wake.set()
 
     def request_note(self, lesson_id: int) -> None:
@@ -253,9 +256,13 @@ class Pipeline:
         def progress(done: int, total: int) -> None:
             self.activity = f"Writing notes, part {done} of {total}"
 
+        before = self.store.note(lesson_id)
         note = engine.generate(data, progress)
         if self.store.lesson(lesson_id) is None:
             return  # deleted meanwhile
+        if _edited_since(before, self.store.note(lesson_id)):
+            self._settle(lesson_id, "done", "You edited this note while it was written again, so yours was kept.")
+            return
         templates = load_templates(self.store.home)
         template = templates.get(settings["template"], BUILT_IN["study"])
         markdown = Renderer(data, note, template, settings["max_screenshots"]).render()
@@ -267,6 +274,9 @@ class Pipeline:
             self._settle(lesson_id, "done", f"Not exported: {error}")
         except OSError as error:
             self._settle(lesson_id, "done", f"Not exported: {error.strerror or 'the file could not be saved'}")
+        except Exception as error:  # noqa: BLE001 - the note itself is written and safe
+            log.warning("export of lesson %s failed: %s", lesson_id, type(error).__name__)
+            self._settle(lesson_id, "done", f"Not exported: unexpected {type(error).__name__}")
         self.course_changed(self.store.course_of(lesson_id))
 
     # Course guides
@@ -319,6 +329,8 @@ class Pipeline:
         elif old["ai"] and self.allow_ai:
             guide.restore_ai(old["ai"])
         markdown = GuideRenderer(guide).render()
+        if _edited_since(old, self.store.guide(course_id)):
+            return "You edited this guide while it was written again, so yours was kept."
         self.store.save_guide(course_id, guide.engine, guide.ai_part() if guide.engine != "rules" else None, markdown)
         try:
             return self.export_guide(course_id).message
@@ -426,6 +438,11 @@ class Pipeline:
                 {"name": t.name, "description": t.description} for t in load_templates(self.store.home).values()
             ],
         }
+
+
+def _edited_since(before: dict[str, Any] | None, after: dict[str, Any] | None) -> bool:
+    """True when the person changed the text while a new one was being written, which can take a model minutes."""
+    return bool(after and after["edited"] and (before is None or after["markdown"] != before["markdown"]))
 
 
 class NoteError(Exception):

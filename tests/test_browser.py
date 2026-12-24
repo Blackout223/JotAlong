@@ -197,6 +197,49 @@ def test_next_lesson_on_a_single_page_site(browser, live, course):
     assert [x["text"] for x in second] == ["A volume is a folder that outlives its container."]
 
 
+def test_next_lesson_that_loads_before_the_address_changes(browser, live, course):
+    """The start of the next lesson must not be lost, and must not end up in the last one."""
+    port, pages = course
+    said = "".join(f"\n00:0{i}.000 --> 00:0{i}.900\nVolume line {i}.\n" for i in range(1, 9))
+    pages["/two.vtt"] = ("text/vtt", f"WEBVTT\n{said}".encode())
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/learn/4")
+    play(page, 1)
+    wait_for(lambda: get(live, "lessons") and get(live, "lessons/1")["transcript"])
+    page.evaluate("""() => {
+      const v = document.querySelector("video");
+      v.innerHTML = '<track kind="subtitles" srclang="en" src="/two.vtt">';
+      v.src = "/lesson.webm?second";
+      v.play();
+      setTimeout(() => {
+        history.pushState(null, "", "/learn/5");
+        document.title = "5. Volumes | Kubernetes for Developers";
+      }, 300);
+    }""")
+    wait_for(lambda: len(get(live, "lessons")) == 2, 6, "the second lesson, soon after it began")
+    time.sleep(5)
+    assert "Volume line" not in str(get(live, "lessons/1")["transcript"])
+    assert get(live, "lessons/2")["transcript"][0]["text"].startswith("Volume line 1")
+
+
+def test_a_lesson_that_ends_while_the_app_is_off_is_handed_over_later(browser, live, course):
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page)
+    wait_for(lambda: get(live, "lessons"))
+    worker.evaluate("chrome.storage.local.set({ server: 'http://127.0.0.1:9' })")  # nothing listens there
+    page.evaluate("document.querySelector('video').currentTime = 205")
+    page.wait_for_function("document.querySelector('video').ended")
+    time.sleep(1)
+    assert get(live, "lessons")[0]["state"] == "watching"
+    worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
+    wait_for(lambda: get(live, "lessons")[0]["state"] in ("done", "failed"), 60, "the end of the lesson")
+
+
 def test_captions_drawn_by_the_player(browser, live, course):
     port, pages = course
     pages["/drawn"] = (
@@ -367,6 +410,32 @@ def test_an_open_lesson_page_shows_the_note_when_it_is_written(browser, live, co
     dashboard.goto(f"{live[0]}/#/lesson/{lesson}")
     dashboard.wait_for_selector("text=Watching.")
     dashboard.wait_for_selector("h2:has-text('Key concepts')", timeout=90000)
+
+
+def test_a_browser_without_the_key_is_told_how_to_get_in(browser, live):
+    context, _ = browser()
+    page = context.new_page()
+    page.goto(live[0])
+    page.wait_for_selector("h1:has-text('Open your notes in this browser')")
+    page.fill("#key-address", live[0])
+    page.click("text=Open my notes")
+    page.wait_for_selector("text=That is not the whole address")
+    page.wait_for_timeout(4500)  # the page refreshes itself every four seconds, which must not empty the field
+    assert page.input_value("#key-address") == live[0]
+    page.fill("#key-address", f" {live[0]}/#token=wrong ")
+    page.click("text=Open my notes")
+    page.wait_for_selector("text=That key does not fit")
+    page.fill("#key-address", f"{live[0]}/#token={live[1]}\n")
+    page.click("text=Open my notes")
+    page.wait_for_selector("#connect-extension")
+
+    page.evaluate("localStorage.clear()")
+    page.reload()
+    page.wait_for_selector("#key-address")
+    page.goto(f"{live[0]}/#token={live[1]}")  # the same tab, so only the part after # changes
+    page.click("#connect-extension")
+    page.wait_for_selector("text=Connected. Play a lesson to begin.")
+    assert live[1] not in page.url
 
 
 def test_settings_say_what_works(browser, live, tmp_path):

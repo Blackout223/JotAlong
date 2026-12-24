@@ -44,9 +44,7 @@ def outline(text: str) -> str:
     """Rewrite Markdown as nested bullets, because everything in Logseq is a block."""
     out: list[str] = []
     level = 0
-    chunks = re.split(r"\n\s*\n(?=(?:[^`]*```[^`]*```)*[^`]*\Z)", text.strip())
-    for chunk in chunks:
-        lines = chunk.split("\n")
+    for lines in _chunks(text.strip()):
         if heading := re.match(r"(#+) ", lines[0]):
             level = len(heading.group(1)) - 1
             _block(out, level, lines)
@@ -58,6 +56,23 @@ def outline(text: str) -> str:
         else:
             _block(out, level, lines)
     return "\n".join(out)
+
+
+def _chunks(text: str) -> list[list[str]]:
+    """Paragraphs, lists and headings. An empty line inside code does not end a chunk."""
+    out: list[list[str]] = [[]]
+    fence = ""
+    for line in text.split("\n"):
+        ticks = re.match(r"\s*(`{3,})", line)
+        if ticks and not fence:
+            fence = ticks[1]
+        elif fence and line.strip() == fence:
+            fence = ""
+        if line.strip() or fence:
+            out[-1].append(line)
+        elif out[-1]:
+            out.append([])
+    return [chunk for chunk in out if chunk]
 
 
 def _block(out: list[str], level: int, lines: list[str]) -> None:

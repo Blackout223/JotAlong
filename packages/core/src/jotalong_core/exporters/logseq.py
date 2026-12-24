@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .base import Bundle, FileExporter, fill_template, plain_callouts
+from .base import Bundle, FileExporter, fill_template, note_template, plain_callouts
 
 
 class LogseqExporter(FileExporter):
@@ -24,7 +24,7 @@ class LogseqExporter(FileExporter):
 
     def note_path(self, bundle: Bundle) -> Path:
         # Logseq keeps pages flat and shows "a___b" as the page b inside a.
-        parts = fill_template(self.settings["path_template"], bundle.lesson)
+        parts = fill_template(note_template(self.settings["path_template"]), bundle.lesson)
         return self.root() / "pages" / ("___".join(parts) + ".md")
 
     def attachments(self, bundle: Bundle) -> Path:

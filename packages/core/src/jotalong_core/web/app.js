@@ -536,7 +536,7 @@ async function settingsPage() {
     h("legend", {}, "Where notes go"),
     field("Notes app", destination),
     ...groups.map(([, node]) => node),
-    field("Name of each note", text("path_template"), "You can use {course}, {lesson}, {title}, {platform} and {date}. A slash makes a folder."),
+    field("Name of each note", text("path_template"), "To save into a folder, new or existing, put it first: Study/Security+/{title}. You can use {course}, {lesson}, {title}, {platform} and {date}."),
     field("Folder for screenshots", text("attachments_template")),
     test("destination", "Save and test this destination")),
   h("fieldset", {},

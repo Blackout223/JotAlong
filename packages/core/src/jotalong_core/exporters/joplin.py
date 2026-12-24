@@ -21,6 +21,7 @@ from .base import (
     Result,
     digest,
     fill_template,
+    note_template,
     plain_callouts,
 )
 
@@ -96,7 +97,7 @@ class JoplinExporter:
         # Joplin accepts an id chosen by us, so the same lesson can never become two notes.
         # The old name of the app stays in here, or every note would be created a second time.
         note_id = hashlib.md5(f"autonotes:{lesson.key}".encode(), usedforsecurity=False).hexdigest()
-        *folders, title = fill_template(self.template, lesson)
+        *folders, title = fill_template(note_template(self.template), lesson)
 
         def frame(match: re.Match[str]) -> str:
             shot = bundle.frames.get(int(match.group(2)))

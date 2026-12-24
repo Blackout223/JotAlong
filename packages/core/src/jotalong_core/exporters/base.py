@@ -64,8 +64,16 @@ def safe_name(text: str) -> str:
     return text or "Untitled"
 
 
-def fill_template(template: str, lesson: Lesson) -> list[str]:
-    """Path parts for a lesson. A value can never add a folder of its own or climb out of the root."""
+def note_template(template: str) -> str:
+    """People may enter only a folder, such as "Study/Security+". Every note still needs a name of its own."""
+    return template if re.search(r"\{(?:title|lesson)\}", template) else template.rstrip("/\\ ") + "/{title}"
+
+
+def fill_template(template: str, lesson: Lesson, root: Path | None = None) -> list[str]:
+    """Path parts for a lesson. A value can never add a folder of its own or climb out of the root.
+
+    A folder that exists under `root` keeps its exact name, even with signs that JotAlong would not use itself.
+    """
     number = f"Lesson {lesson.number:02d}" if lesson.number is not None else ""
     values = {
         "course": safe_name(lesson.course or "Unsorted"),
@@ -76,6 +84,10 @@ def fill_template(template: str, lesson: Lesson) -> list[str]:
     }
     parts = []
     for part in template.replace("\\", "/").split("/"):
+        folder = part.strip()
+        if root and folder.strip(".") and "{" not in folder and root.joinpath(*parts, folder).is_dir():
+            parts.append(folder)
+            continue
         filled = re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), ""), part)
         filled = re.sub(r"^[\s\-–.]+|[\s\-–]+$", "", filled)  # "{lesson} - {title}" without a number
         if filled and filled not in (".", ".."):
@@ -179,11 +191,12 @@ class FileExporter:
         raise NotImplementedError
 
     def note_path(self, bundle: Bundle) -> Path:
-        *folders, name = fill_template(self.settings["path_template"], bundle.lesson)
+        *folders, name = fill_template(note_template(self.settings["path_template"]), bundle.lesson, self.root())
         return self.root().joinpath(*folders, f"{name}.md")
 
     def attachments(self, bundle: Bundle) -> Path:
-        return self.root().joinpath(*fill_template(self.settings["attachments_template"], bundle.lesson))
+        root = self.root()
+        return root.joinpath(*fill_template(self.settings["attachments_template"], bundle.lesson, root))
 
     def image(self, caption: str, file: Path, note: Path) -> str:
         raise NotImplementedError

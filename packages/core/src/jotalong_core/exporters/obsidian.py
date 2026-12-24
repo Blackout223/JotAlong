@@ -46,17 +46,29 @@ class ObsidianExporter(FileExporter):
     def check(self) -> tuple[bool, str]:
         if not self.settings["obsidian_vault"]:
             return False, "Choose your Obsidian vault in settings."
+        inside = next((p for p in self.root().parents if (p / ".obsidian").is_dir()), None)
+        if inside and not (self.root() / ".obsidian").is_dir():
+            folder = self.root().relative_to(inside).as_posix()
+            return False, (
+                f"That is a folder inside your vault. Enter {inside} as the vault,"
+                f" and {folder}/{{title}} as the name of each note."
+            )
         if not (self.root() / ".obsidian").is_dir():
             return False, "That folder is not an Obsidian vault. Pick the folder that Obsidian opens."
         return True, ""
 
     def image(self, caption: str, file: Path, note: Path) -> str:
-        return f"![[{file.relative_to(self.root()).as_posix()}|{caption}]]"
+        return f"![[{self._link(file)}|{caption}]]"
+
+    def _link(self, file: Path, name: str = "") -> str:
+        """The path in the vault, or only the name if the path holds a sign that ends a link. Obsidian finds both."""
+        path = file.relative_to(self.root()).as_posix()
+        return (name or file.name) if re.search(r"[#^|\[\]]", path) else path
 
     def lesson_link(self, text: str, name: str, target: Path | None, note: Path) -> str:
         """With the path, because every course can have a lesson called Introduction."""
         if target and target.is_relative_to(self.root()):
-            name = target.relative_to(self.root()).with_suffix("").as_posix()
+            name = self._link(target.with_name(target.stem), target.stem)
         shown = re.sub(r"\\(.)", r"\1", text).translate(str.maketrans("[]|", "()/"))
         return f"[[{name}|{shown}]]" if name else text
 

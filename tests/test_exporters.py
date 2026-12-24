@@ -147,6 +147,25 @@ def test_obsidian(ready):
     assert result.open_url.startswith("obsidian://open?vault=My%20Vault&file=Courses%2FAWS")
 
 
+def test_an_existing_obsidian_folder_keeps_its_name_and_its_notes(ready):
+    app, lesson = ready
+    vault, folder = app.home / "Vault", "Study/#Security+ [2026]"
+    (vault / ".obsidian").mkdir(parents=True)
+    (vault / folder).mkdir(parents=True)
+    mine = vault / folder / "IAM users roles.md"
+    mine.write_text("mine")
+    app.config.update({"destination": "obsidian", "obsidian_vault": str(vault)})
+    app.config.update({"path_template": folder, "attachments_template": f"{folder}/Pictures"})
+    note = Path(app.pipeline.export(lesson).target)
+    assert note == vault / folder / "IAM users roles (2).md", "a folder alone is enough, and the title is added"
+    assert mine.read_text() == "mine"
+    embed = re.search(r"!\[\[(.+?)\|", note.read_text("utf-8"))[1]
+    assert (vault / folder / "Pictures" / embed).is_file(), "no path, because # and [ would end the link"
+    app.config.update({"obsidian_vault": str(vault / folder)})
+    with pytest.raises(ExportError, match="inside your vault"):
+        app.pipeline.export(lesson)
+
+
 def test_logseq(ready):
     app, lesson = ready
     graph = app.home / "graph"

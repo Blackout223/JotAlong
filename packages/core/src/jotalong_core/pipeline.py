@@ -17,7 +17,7 @@ from typing import Any
 from . import plugins
 from .config import Config
 from .course import build_guide
-from .exporters.base import Bundle, ExportError, Result, fill_template
+from .exporters.base import Bundle, ExportError, Result, fill_template, note_template
 from .guide import GuideRenderer
 from .media import changed, is_blank, open_image, signature
 from .models import Cue, Lesson
@@ -364,7 +364,7 @@ class Pipeline:
         if target.endswith(".md"):
             return Path(target).stem
         found = self.store.lesson(lesson_id)
-        return fill_template(self.config["path_template"], found)[-1] if found else ""
+        return fill_template(note_template(self.config["path_template"]), found)[-1] if found else ""
 
     def export(self, lesson_id: int, destination: str = "", force: bool = False) -> Result:
         settings = self.config.all()

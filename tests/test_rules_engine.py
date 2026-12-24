@@ -307,6 +307,24 @@ def test_points_of_a_slide_are_read_with_their_depth():
     ]
 
 
+def test_dashes_at_the_same_edge_as_the_bullets_are_deeper():
+    """The boxes of a real slide, with other words. Its "■" were not read, and "–" starts just as far left."""
+    boxes = [("A lure that people cannot resist", 38, 140, 55), ("–Often a free USB stick", 42, 195, 50)]
+    boxes += [
+        ("-Works well on the curious", 44, 246, 42),
+        ("Don't be tempted", 40, 310, 48),
+        ("-Check theURL", 44, 365, 43),
+    ]
+    lines = [OcrLine("Baiting", 40, 23, 198, 65), *(OcrLine(t, x, y, len(t) * 20, h) for t, x, y, h in boxes)]
+    assert read_slide(Frame(1, 1, "", lines=[*lines, *WEB_PAGE])).points == [
+        (0, "A lure that people cannot resist"),
+        (1, "Often a free USB stick"),
+        (1, "Works well on the curious"),
+        (0, "Don't be tempted"),
+        (1, "Check the URL"),
+    ]
+
+
 def test_a_name_in_lower_case_is_a_point_of_its_own():
     read = read_slide(slide(5, "Deployments", ["Keep the number of Pods", "Rolling updates", "maxUnavailable"]))
     assert [text for _, text in read.points] == ["Keep the number of Pods", "Rolling updates", "maxUnavailable"]

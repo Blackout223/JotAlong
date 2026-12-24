@@ -5,7 +5,7 @@ course: "Cyber Security Essentials"
 lesson: 1
 source: "https://course.example/cyber-security-essentials-1"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - multi-factor-authentication
@@ -19,7 +19,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -29,7 +29,7 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 
 ## Important takeaways
 
-- Always turn on multi-factor authentication, because a stolen password alone is then not enough. ([00:37](https://course.example/cyber-security-essentials-1?t=37))
+- Always turn on multi-factor authentication, because a stolen password alone is then not enough ([00:37](https://course.example/cyber-security-essentials-1?t=37))
 
 ## Key concepts
 
@@ -45,13 +45,18 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 
 *[00:00](https://course.example/cyber-security-essentials-1?t=0) to 00:49*
 
+*On the slide at [00:31](https://course.example/cyber-security-essentials-1?t=31):*
+
+- Multi-factor authentication
+- Least privilege
+
 ![Screenshot at 00:01](Attachments/Cyber-Security-Essentials-1-1.jpg)
 
 ![Screenshot at 00:31](Attachments/Cyber-Security-Essentials-1-2.jpg)
 
 ## Practical examples
 
-- For example, an email that looks like it comes from your bank can lead to a fake login page. ([00:22](https://course.example/cyber-security-essentials-1?t=22))
+- An email that looks like it comes from your bank can lead to a fake login page ([00:22](https://course.example/cyber-security-essentials-1?t=22))
 
 ## Revision questions
 
@@ -75,7 +80,7 @@ Main terms: Multi-factor authentication, passwords, vulnerability.
 >
 > Least privilege is the rule that every person and program gets only the access it needs. ([00:43](https://course.example/cyber-security-essentials-1?t=43))
 
-> **Fill in the gap: Always turn on _____, because a stolen password alone is then not enough.**
+> **Fill in the gap: Always turn on _____, because a stolen password alone is then not enough**
 >
 > Multi-factor authentication ([00:37](https://course.example/cyber-security-essentials-1?t=37))
 

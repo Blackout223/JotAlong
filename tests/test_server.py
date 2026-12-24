@@ -250,6 +250,17 @@ def test_a_lesson_left_open_gets_its_note(app):
     assert app.store.note(lesson)
 
 
+def test_a_note_says_when_captions_stopped(app):
+    from jotalong_core.models import Cue
+
+    lesson = app.lesson(duration=391)
+    app.store.add_cues(lesson, [Cue(i * 6, i * 6 + 5, t) for i, t in enumerate(TALK)])
+    app.store.add_watched(lesson, [(0, 391)])
+    app.pipeline.request_note(lesson)
+    app.pipeline.drain()
+    assert "No captions or speech arrived for" in app.store.note(lesson)["markdown"]
+
+
 def test_own_template(app):
     from jotalong_core.models import Cue
 

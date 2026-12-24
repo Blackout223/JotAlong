@@ -8,6 +8,7 @@ from jotalong_core.timeline import (
     only_watched,
     parse_subtitles,
     to_sentences,
+    without_words,
 )
 
 
@@ -77,3 +78,18 @@ def test_speech_without_punctuation_splits_on_pauses():
 def test_rolling_captions_with_signs_and_curly_apostrophes():
     cues = [Cue(0, 3, "that’s the cost & time we need"), Cue(2, 6, "cost & time we need and it’s fine")]
     assert " ".join(c.text for c in merge_rolling(cues)) == "that’s the cost & time we need and it’s fine"
+
+
+def test_stretches_without_words_are_found():
+    cues = [Cue(t, t + 5, "Some words") for t in range(0, 80, 6)]
+    assert without_words(cues, [(0, 390)], 391) == [(83, 390)]
+    assert without_words(cues, [], 391) == [(83, 391)]
+    assert without_words(cues, [(0, 85)], 391) == []  # the rest was not watched, and the note says that already
+    assert without_words([*cues, Cue(130, 135, "after a pause")], [(0, 140)], 391) == []
+    assert without_words(cues, [], None) == []
+
+
+def test_a_caption_that_never_ends_hides_nothing():
+    drawn = [Cue(t, t + 5, f"Sentence number {t}", "dom") for t in range(0, 300, 6)]
+    merged = merge_sources([Cue(0, 390, "Phishing", "track"), *drawn])
+    assert merged[-1].text == "Sentence number 294"

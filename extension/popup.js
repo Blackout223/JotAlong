@@ -47,6 +47,7 @@ async function refresh() {
   $("listen").hidden = lesson.captions || !lesson.speech_ready;
   $("listen").textContent = here ? "Stop listening" : "Listen to this tab";
   $("listen-help").hidden = lesson.captions || here;
+  if (lesson.stopped && !here) $("state").textContent = "Captions stopped. Turn them on again and keep this tab in view.";
   if (!lesson.speech_ready) {
     $("listen-help").textContent =
       "This video shows no captions. Turn them on in the player, or start JotAlong again and answer y when it asks about videos without captions.";

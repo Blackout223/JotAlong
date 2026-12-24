@@ -27,6 +27,7 @@ from .models import Cue, Lesson
 from .render import Renderer
 from .storage import Store
 from .templates import BUILT_IN, load_templates
+from .timeline import stamp, without_words
 
 log = logging.getLogger(__name__)
 
@@ -329,6 +330,13 @@ class Pipeline:
 
         before = self.store.note(lesson_id)
         note = engine.generate(data, progress)
+        if data.cues and (missing := without_words(data.cues, data.watched, data.lesson.duration)):
+            parts = ", ".join(f"{stamp(a)} to {stamp(b)}" for a, b in missing[:5])
+            note.warnings.insert(
+                0,
+                f"No captions or speech arrived for {parts}, so this note leaves out what was said there. If somebody"
+                " was talking, play that part again with captions showing and the video's tab in view.",
+            )
         if self.store.lesson(lesson_id) is None:
             return  # deleted meanwhile
         if _edited_since(before, self.store.note(lesson_id)):

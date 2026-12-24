@@ -37,6 +37,15 @@ JotAlong comes in two versions. Both take notes by themselves, and all four feat
 
 **Not sure? Start without AI.** You can switch at any time, and your lessons and settings stay.
 
+### What a note with AI looks like
+
+Part of a note that the AI model wrote from a real YouTube video on phishing. Each point links to its moment in the video:
+
+![A note with AI: three points about phishing in new words, with times, above the slide they belong to](docs/images/ai-note.png)
+
+*The slide is from [Phishing, CompTIA Security+ SY0-701 2.2](https://www.youtube.com/watch?v=9SD6DRCKZFU) by Professor Messer,
+© Messer Studios, LLC.*
+
 [See the same lesson written both ways](docs/examples.md#what-ai-adds) · [Compare every feature](docs/core-features.md)
 
 ## Start in four steps

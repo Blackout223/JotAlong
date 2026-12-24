@@ -5,7 +5,7 @@ course: "Kubernetes for Developers"
 lesson: 3
 source: "https://course.example/kubernetes-for-developers-3"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - service
@@ -21,7 +21,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -31,7 +31,7 @@ Main terms: Service, Ingress, Pods, Deployment, traffic.
 
 ## Important takeaways
 
-- Remember that an Ingress does nothing until an Ingress controller is installed. ([00:26](https://course.example/kubernetes-for-developers-3?t=26))
+- An Ingress does nothing until an Ingress controller is installed ([00:26](https://course.example/kubernetes-for-developers-3?t=26))
 
 ## Key concepts
 
@@ -45,7 +45,7 @@ Main terms: Service, Ingress, Pods, Deployment, traffic.
 
 *[00:00](https://course.example/kubernetes-for-developers-3?t=0) to 00:45*
 
-- Users first reach the Ingress, the Ingress picks a Service, and the Service forwards the request to one of the Pods. ([00:12](https://course.example/kubernetes-for-developers-3?t=12))
+- Users first reach the Ingress, the Ingress picks a Service, and the Service forwards the request to one of the Pods ([00:12](https://course.example/kubernetes-for-developers-3?t=12))
 
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-7-21.jpg)
 
@@ -53,7 +53,7 @@ Main terms: Service, Ingress, Pods, Deployment, traffic.
 
 ## Practical examples
 
-- For example, an online shop can send the path slash cart to a different Service than the front page. ([00:31](https://course.example/kubernetes-for-developers-3?t=31))
+- An online shop can send the path slash cart to a different Service than the front page ([00:31](https://course.example/kubernetes-for-developers-3?t=31))
 
 ## How the ideas connect
 

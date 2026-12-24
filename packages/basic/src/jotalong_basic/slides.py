@@ -18,6 +18,8 @@ MAX_POINTS = 14
 
 # "-Often" is a bullet. "-f" and "--force" are options, and "- name: web" is YAML, which is_code sorts out.
 _BULLET = re.compile(r"^\s*(?:[\ue000-\uf8ff■▪□●•◦○‣⁃►▶➢➤✓✔*·»]\s*|[-–—]\s*(?=[A-Z0-9\"'“])|[-–—]\s+)(?=\S*\w)")
+_DASH = re.compile(r"^\s*[-–—]")
+_GLUED = re.compile(r"\b(the|an?|your|this)(?=[A-Z]{2,}\b)")  # "Check theURL": a gap that was not read
 _SMALL_PRINT = re.compile(
     r"©|\(c\) ?\d{4}|copyright|all rights reserved|^\W*(?:https?:|www\.)|^\W*\d+\W*$"
     r"|^(?:lesson|module|chapter|part|section|unit|lecture|slide|page) \d+$",
@@ -129,8 +131,13 @@ def _levels(body: list[OcrLine], marked: list[OcrLine]) -> list[tuple[int, str]]
     if first.x < edges[0][0] - first.h * 0.6:
         edges.insert(0, (first.x, first.h))  # none of the bullets of this depth was read
 
+    # Some slides put "■" and "–" at the same left edge. Then the dash alone says that a point sits deeper.
+    by_dash = len(edges) == 1 and not _DASH.match(body[0].text)
+
     def depth(line: OcrLine) -> int:
         """Without its bullet, a line starts where the bullet was or where the words are."""
+        if by_dash:
+            return int(bool(_DASH.match(line.text)))
         away = [
             (min(abs(line.x - x), abs(line.x - x - 0.9 * h)) + 1.5 * abs(line.h - h)) / line.h
             + 0.3 * (line.x < x - 0.15 * h)  # no line starts left of its own depth
@@ -142,7 +149,7 @@ def _levels(body: list[OcrLine], marked: list[OcrLine]) -> list[tuple[int, str]]
     full = max(x.x + x.w for x in body)
     end = 0.0  # how far the line above went: only a full line goes on below
     for line in body:
-        text = _BULLET.sub("", line.text).strip()
+        text = _GLUED.sub(r"\1 ", _BULLET.sub("", line.text).strip())
         if not any(c.isalpha() for c in text):
             continue
         goes_on = end > 0.7 * full and re.match(r"[a-z]+(?![\w.])", text)

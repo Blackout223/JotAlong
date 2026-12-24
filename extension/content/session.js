@@ -176,7 +176,7 @@ globalThis.JotAlong = JotAlong;
         }
         if (this.ranges.length) {
           const ranges = this.ranges.slice(0, 500).map((r) => [...r]);
-          if (!this.accepted(await ask({ type: "progress", lesson: this.id, ranges }))) return;
+          if (!this.accepted(await ask({ type: "progress", lesson: this.id, ranges, silent: this.captions.stopped }))) return;
           this.ranges = this.ranges.filter((r, i) => !ranges[i] || r[1] !== ranges[i][1]);
         }
       } finally {
@@ -223,6 +223,7 @@ globalThis.JotAlong = JotAlong;
         playing: this.playing,
         status: this.status,
         captions: this.captions.working,
+        stopped: this.captions.stopped,
         speech_ready: Boolean(this.settings.speech_ready),
         lesson: this.id,
         ...this.counts,

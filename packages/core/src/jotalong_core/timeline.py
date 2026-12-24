@@ -87,7 +87,8 @@ def merge_sources(cues: list[Cue]) -> list[Cue]:
     result: list[Cue] = []
     for source in SOURCE_ORDER:
         own = drop_replays(merge_rolling([c for c in cues if c.source == source]))
-        covered = merge_ranges([(c.start, c.end) for c in result], gap=2.5)
+        # A few words that claim to last for minutes must not hide what another source heard meanwhile.
+        covered = merge_ranges([(c.start, min(c.end, c.start + 8 + len(c.text.split()))) for c in result], gap=2.5)
         result += [c for c in own if not any(a <= (c.start + c.end) / 2 <= b for a, b in covered)]
         result.sort(key=lambda c: c.start)
     return result
@@ -101,6 +102,21 @@ def merge_ranges(ranges: list[tuple[float, float]], gap: float = 0.0) -> list[tu
         else:
             out.append([a, b])
     return [(a, b) for a, b in out]
+
+
+def without_words(
+    cues: list[Cue], watched: list[tuple[float, float]], duration: float | None, least: float = 60.0
+) -> list[tuple[float, float]]:
+    """Long stretches that were played, but without any words. If it is unknown what was played, that is all."""
+    played = merge_ranges(watched, gap=5) or ([(0.0, duration)] if duration else [])
+    heard = merge_ranges([(c.start, c.end) for c in cues], gap=least)
+    out = []
+    for start, end in played:
+        for a, b in [*heard, (end, end)]:
+            if min(a, end) - start >= least:
+                out.append((start, min(a, end)))
+            start = max(start, b)
+    return out
 
 
 def only_watched(cues: list[Cue], watched: list[tuple[float, float]], pad: float = 5.0) -> list[Cue]:

@@ -5,7 +5,7 @@ course: "Kubernetes for Developers"
 lesson: 2
 source: "https://course.example/kubernetes-for-developers-2"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - pods
@@ -21,7 +21,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -33,11 +33,11 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 ## Important takeaways
 
-- You should never create Pods directly in production, because nothing will restart them if the node dies. ([00:47](https://course.example/kubernetes-for-developers-2?t=47))
-- The most important setting here is maxUnavailable, which limits how many Pods can be down during the update. ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
-- Remember that labels are how everything in Kubernetes finds everything else. ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
-- To summarize, use Deployments to manage Pods and use Services to reach them. ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
-- Always set resource requests and limits on your containers, because the scheduler depends on them. ([03:29](https://course.example/kubernetes-for-developers-2?t=209))
+- Never create Pods directly in production, because nothing will restart them if the node dies ([00:47](https://course.example/kubernetes-for-developers-2?t=47))
+- The most important setting here is maxUnavailable, which limits how many Pods can be down during the update ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
+- Labels are how everything in Kubernetes finds everything else ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
+- To summarize, use Deployments to manage Pods and use Services to reach them ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
+- Always set resource requests and limits on your containers, because the scheduler depends on them ([03:29](https://course.example/kubernetes-for-developers-2?t=209))
 
 ## Key concepts
 
@@ -54,8 +54,18 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 *[00:00](https://course.example/kubernetes-for-developers-2?t=0) to 01:07*
 
-- Pods are ephemeral, which means that Kubernetes can replace them at any time. ([00:41](https://course.example/kubernetes-for-developers-2?t=41))
-- If you created that Pod by hand, the checkout stays down until somebody wakes up and starts it again. ([01:00](https://course.example/kubernetes-for-developers-2?t=60))
+*On the slide at [00:22](https://course.example/kubernetes-for-developers-2?t=22):*
+
+- What is a Pod?
+    - Smallest deployable unit
+    - One or more containers
+    - Shared network
+    - Ephemeral
+
+*Also said:*
+
+- Pods are ephemeral, which means that Kubernetes can replace them at any time ([00:41](https://course.example/kubernetes-for-developers-2?t=41))
+- If you created that Pod by hand, the checkout stays down until somebody wakes up and starts it again ([01:00](https://course.example/kubernetes-for-developers-2?t=60))
 
 ![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-6-13.jpg)
 
@@ -65,8 +75,16 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 *[01:07](https://course.example/kubernetes-for-developers-2?t=67) to 01:44*
 
-- The Deployment creates a ReplicaSet, and the ReplicaSet is responsible for creating the Pods. ([01:18](https://course.example/kubernetes-for-developers-2?t=78))
-- When you change the image of a Deployment, Kubernetes performs a rolling update. ([01:24](https://course.example/kubernetes-for-developers-2?t=84))
+*On the slide at [01:08](https://course.example/kubernetes-for-developers-2?t=68):*
+
+- Keep N Pods running
+- Deployment > ReplicaSet > Pod
+- Rolling updates
+- maxUnavailable
+
+*Also said:*
+
+- When you change the image of a Deployment, Kubernetes performs a rolling update ([01:24](https://course.example/kubernetes-for-developers-2?t=84))
 
 ![Screenshot at 01:08](Attachments/Kubernetes-for-Developers-6-15.jpg)
 
@@ -74,8 +92,8 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 *[01:45](https://course.example/kubernetes-for-developers-2?t=105) to 02:29*
 
-- kubectl get pods shows us the three Pods that are starting up. ([02:11](https://course.example/kubernetes-for-developers-2?t=131))
-- To release a new version we use kubectl set image, and then we watch the rollout status. ([02:17](https://course.example/kubernetes-for-developers-2?t=137))
+- kubectl get pods shows us the three Pods that are starting up ([02:11](https://course.example/kubernetes-for-developers-2?t=131))
+- To release a new version we use kubectl set image, and then we watch the rollout status ([02:17](https://course.example/kubernetes-for-developers-2?t=137))
 
 ![Screenshot at 01:46](Attachments/Kubernetes-for-Developers-6-16.jpg)
 
@@ -87,8 +105,24 @@ Topics, in order: Deployments and Services; Deployments; Kubectl and image; Serv
 
 *[02:30](https://course.example/kubernetes-for-developers-2?t=150) to 03:40*
 
-- Remember, Pods come and go, and each new Pod gets a new IP address. ([02:39](https://course.example/kubernetes-for-developers-2?t=159))
-- The Service uses a label selector to find the Pods, and it load balances the traffic between them. ([02:45](https://course.example/kubernetes-for-developers-2?t=165))
+*On the slide at [02:31](https://course.example/kubernetes-for-developers-2?t=151):*
+
+- Stable address for Pods
+- ClusterlP (default)
+- NodePort
+- LoadBalancer
+
+*On the slide at [03:24](https://course.example/kubernetes-for-developers-2?t=204):*
+
+- Recap
+    - Deployments manage Pods
+    - Services expose Pods
+    - Set requests and limits
+
+*Also said:*
+
+- The Service uses a label selector to find the Pods, and it load balances the traffic between them ([02:45](https://course.example/kubernetes-for-developers-2?t=165))
+- There are three common types of Service: ClusterIP, NodePort and LoadBalancer ([02:52](https://course.example/kubernetes-for-developers-2?t=172))
 
 ![Screenshot at 02:31](Attachments/Kubernetes-for-Developers-6-19.jpg)
 
@@ -193,8 +227,8 @@ spec:
 
 ## Practical examples
 
-- For example, imagine you run an online shop and the checkout Pod crashes at midnight. If you created that Pod by hand, the checkout stays down until somebody wakes up and starts it again. ([00:53](https://course.example/kubernetes-for-developers-2?t=53))
-- In the real world, a web shop would expose the frontend with a LoadBalancer and keep the database on ClusterIP. ([03:15](https://course.example/kubernetes-for-developers-2?t=195))
+- Imagine you run an online shop and the checkout Pod crashes at midnight. If you created that Pod by hand, the checkout stays down until somebody wakes up and starts it again. ([00:53](https://course.example/kubernetes-for-developers-2?t=53))
+- In the real world, a web shop would expose the frontend with a LoadBalancer and keep the database on ClusterIP ([03:15](https://course.example/kubernetes-for-developers-2?t=195))
 
 ## How the ideas connect
 
@@ -235,19 +269,19 @@ spec:
 >
 > kubectl get pods shows us the three Pods that are starting up. ([02:11](https://course.example/kubernetes-for-developers-2?t=131))
 
-> **Fill in the gap: You should never create _____ directly in production, because nothing will restart them if the node dies.**
+> **Fill in the gap: Never create _____ directly in production, because nothing will restart them if the node dies**
 >
 > Pods ([00:47](https://course.example/kubernetes-for-developers-2?t=47))
 
-> **Fill in the gap: The most important setting here is _____, which limits how many Pods can be down during the update.**
+> **Fill in the gap: The most important setting here is _____, which limits how many Pods can be down during the update**
 >
 > maxUnavailable ([01:37](https://course.example/kubernetes-for-developers-2?t=97))
 
-> **Fill in the gap: Remember that _____ are how everything in Kubernetes finds everything else.**
+> **Fill in the gap: _____ are how everything in Kubernetes finds everything else**
 >
 > labels ([02:01](https://course.example/kubernetes-for-developers-2?t=121))
 
-> **Fill in the gap: To summarize, use Deployments to manage Pods and use _____ to reach them.**
+> **Fill in the gap: To summarize, use Deployments to manage Pods and use _____ to reach them**
 >
 > Services ([03:23](https://course.example/kubernetes-for-developers-2?t=203))
 

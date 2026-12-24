@@ -5,7 +5,7 @@ course: "AWS for Beginners"
 lesson: 1
 source: "https://course.example/aws-for-beginners-1"
 platform: generic
-created: 2026-12-23
+created: 2026-12-24
 tags:
   - jotalong
   - eks
@@ -19,7 +19,7 @@ tags:
 
 > **About this note**
 >
-> Built by rules, without AI. Sentences are the instructor's own words, lightly cleaned.
+> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
 
 ## Overview
 
@@ -29,7 +29,7 @@ Main terms: EKS, cluster, script.
 
 ## Important takeaways
 
-- Always delete a test cluster when you are done, because you pay for every hour that it runs. ([00:29](https://course.example/aws-for-beginners-1?t=29))
+- Always delete a test cluster when you are done, because you pay for every hour that it runs ([00:29](https://course.example/aws-for-beginners-1?t=29))
 
 ## Key concepts
 
@@ -42,6 +42,11 @@ Main terms: EKS, cluster, script.
 ### Containers on AWS
 
 *[00:00](https://course.example/aws-for-beginners-1?t=0) to 00:36*
+
+*On the slide at [00:01](https://course.example/aws-for-beginners-1?t=1):*
+
+- EKS runs Kubernetes for you
+- Pods run on worker nodes
 
 ![Screenshot at 00:01](Attachments/AWS-for-Beginners-8-22.jpg)
 
@@ -109,7 +114,7 @@ kubectl rollout status deployment/web
 >
 > The script connects kubectl to the cluster, applies the manifest and waits for the rollout. ([00:23](https://course.example/aws-for-beginners-1?t=23))
 
-> **Fill in the gap: Always delete a test _____ when you are done, because you pay for every hour that it runs.**
+> **Fill in the gap: Always delete a test _____ when you are done, because you pay for every hour that it runs**
 >
 > cluster ([00:29](https://course.example/aws-for-beginners-1?t=29))
 

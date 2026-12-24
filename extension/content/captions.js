@@ -38,6 +38,11 @@ globalThis.JotAlong = JotAlong;
       return Date.now() - this.lastSeen < 30000;
     }
 
+    /** True when captions came in earlier and then stopped, for example because they were turned off. */
+    get stopped() {
+      return this.lastSeen > 0 && !this.video.paused && Date.now() - this.lastSeen > 45000;
+    }
+
     /** Called every second. Text tracks load late and change with the language, so keep looking. */
     poll() {
       const track = pickTrack(this.video, this.language);

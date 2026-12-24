@@ -129,6 +129,7 @@ everything, delete the folder shown at the end of the settings page.
 | --- | --- |
 | Red ! on the button | JotAlong is not running, or the browser is not connected. Open the dashboard |
 | "No captions" | Turn captions on in the player, or use **Listen to this tab** |
+| "CC?" on the toolbar button, or a note that says no captions arrived for a part | Captions stopped during the video. Turn them on, keep the video's tab in view and play that part again |
 | No screenshots, or a warning about them | The site protects its picture. Notes from captions still work |
 | A command has a wrong character | It was read from the picture, and `l`, `1`, `O` and `0` can be confused. Check it against the screenshot |
 | Commands are missing | Start with `--extra ocr` |

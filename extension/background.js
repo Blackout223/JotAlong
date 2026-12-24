@@ -27,6 +27,7 @@ async function api(method, path, body, type = "application/json") {
 
 const BADGES = {
   recording: ["●", "#2f7d4f"],
+  silent: ["CC?", "#8a6d1f"], // captions came in before, and stopped
   paused: ["❚❚", "#8a6d1f"],
   offline: ["!", "#a33a2a"],
   unpaired: ["!", "#a33a2a"],
@@ -136,9 +137,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (!Object.hasOwn(allowed, message.type)) return;
   const handler = allowed[message.type];
   handler(message, sender.tab, sender)
-    .then((answer) => {
+    .then(async (answer) => {
       if (!own && ["open", "cues", "progress"].includes(message.type)) {
-        badge(sender.tab.id, answer.error || "recording");
+        const heard = message.silent && !answer.error && (await fromPopup.listening())?.tabId === sender.tab.id;
+        badge(sender.tab.id, answer.error || (message.silent && !heard ? "silent" : "recording"));
       } else if (!own && message.type === "finish") {
         badge(sender.tab.id, "");
       }

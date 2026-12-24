@@ -77,12 +77,21 @@ Go back to the dashboard, reload the page and press **Connect**.
 3. Watch. The note is written when the video ends, or three minutes after you stop.
 
 The note appears in the dashboard and in `Documents/JotAlong`. To send notes to Obsidian, open **Settings**, set **Notes app** to
-**Obsidian**, enter the folder of your vault and press **Save and test this destination**. To use a folder you already have, see
+**Obsidian**, enter the folder of your vault and press **Save and test this destination**. New notes then go there by themselves. To use a folder you already have, see
 [Use Obsidian](docs/user-guide.md#use-obsidian).
 
 ## Next time
 
 Start the same file again. To stop JotAlong, close its window or press `Ctrl+C` in it.
+
+## Update to a newer version
+
+1. Close the JotAlong window.
+2. Download and unzip the new version, and start it from the new folder.
+3. Open `chrome://extensions`, or `brave://extensions` in Brave. Remove the old extension and load the new `extension` folder.
+4. Reload the dashboard and press **Connect**.
+
+Your lessons, notes and settings stay.
 
 ## If you used it as AutoNotes or LessonCairn
 

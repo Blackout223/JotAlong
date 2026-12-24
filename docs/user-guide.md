@@ -71,6 +71,13 @@ was on screen.
 2. Enter the main folder of your vault, the one Obsidian opens. JotAlong suggests the vaults it finds.
 3. Press **Save and test this destination**.
 
+From then on, every note goes into your vault by itself when it is written. There is nothing to copy or paste, and Obsidian can be
+closed.
+
+**Notes you wrote before this** are still in the old folder. To send one, open the lesson and press **Save to notes app**. To send
+all of them, press **Use this length and timestamps for all my notes** in the settings. Notes that you edited in the dashboard are left
+out, so send those one by one.
+
 You get this:
 
 ```

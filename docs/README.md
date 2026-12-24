@@ -7,6 +7,9 @@
 | See what the notes look like | [Examples](examples.md) |
 | Set it up for the first time | [How to run JotAlong](../RUNNING.md) |
 | Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
+| Make notes shorter, or hide the timestamps | [Two switches](user-guide.md#make-notes-shorter-or-hide-the-timestamps) |
+| Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |
+| Update to a newer version | [Update](../RUNNING.md#update-to-a-newer-version) |
 | Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
 | Send notes to Joplin, Logseq, Notion or Anki | [Other apps](user-guide.md#other-apps) |
 | Choose between without AI and with AI | [Compare the two](../README.md#choose-without-ai-or-with-ai) |

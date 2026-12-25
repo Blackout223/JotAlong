@@ -28,6 +28,16 @@ flowchart LR
   end
 ```
 
+### Nothing gets lost
+
+| Between | What is kept, and where |
+| --- | --- |
+| The page and the service worker | At most 4 seconds of captions. The rest is handed over at once, also when the page closes |
+| The service worker and the app | Everything the app could not take waits in IndexedDB, see `outbox.js`, and is sent again in order |
+| The app and the notes | Sound, screenshots and queued notes are rows in the database, so a restart goes on with them |
+
+Anything may arrive twice after an interruption. Captions, watched parts and sound that are already known are ignored.
+
 ### Why this shape
 
 | Option | Verdict |
@@ -182,6 +192,7 @@ extension/            the browser extension, loaded as it is
   content/platforms/    one file for each site that needs more
   content/main.js       finds the player, and starts, switches and ends lessons
   content/session.js    one lesson being watched
+  outbox.js             keeps on disk what the app could not take
   background.js         talks to the app, and decides which tab takes a lesson that is open twice
 packages/core/        shared: capture API, storage, OCR and speech plugins, exporters, dashboard
 packages/basic/       Version A

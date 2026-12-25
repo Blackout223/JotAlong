@@ -36,7 +36,30 @@ There you can:
 - press the **star** next to something that was just said, so that it ends up under **Moments you marked**
 - press **Mark this moment**, or type a note of your own
 
-These notes are written without AI, so they appear quickly. The final note is written at the end, with AI if you chose that.
+These notes are written without AI, so they appear quickly. The final note is written at the end, with AI if you chose that, and then
+takes their place in the window.
+
+### Live, Review and Complete
+
+Every lesson shows where it is:
+
+| | What happens |
+| --- | --- |
+| **Live** | You are watching. Captions, sound and screenshots come in, and the live notes grow |
+| **Review** | The video ended, or you left it. What is still waiting is read, repeats are removed, and the note is written |
+| **Complete** | The final note is ready and saved to your notes app |
+| **No note** | Something went wrong. Open the lesson to see what |
+
+### If something is interrupted
+
+You don't have to start anything again.
+
+- **JotAlong is not running.** The browser keeps what you watch, up to 300 MB, and hands it over when you start JotAlong.
+- **The tab or the browser closes.** What was seen until then is kept.
+- **JotAlong or the computer stops.** The next start goes on with what was not finished.
+
+After a crash of the browser itself, the last 4 seconds of captions can be missing, or up to 28 seconds of sound when JotAlong was
+listening. The note says so when a part is missing.
 
 ### Videos without captions
 
@@ -238,6 +261,14 @@ uv run --package jotalong-basic --extra ocr jotalong import lecture.mp4 --course
 
 This needs `ffmpeg`. Subtitles with the same name beside the video are used automatically. A `.vtt` or `.srt` file works alone too.
 
+## Backups
+
+**Settings** has **Save a backup**. It puts lessons, notes, screenshots and settings into one file, in the `backups` folder of the data
+folder that is shown at the end of the settings page. Copy that file to another disk. Keys and passwords are left out.
+
+**Go back to a backup** takes such a file. It is used when you start JotAlong the next time. What you had until then is moved to the
+`backups` folder, not deleted. When an update changes the database, JotAlong saves a copy of the old one there first.
+
 ## Delete things
 
 **Delete** on a lesson removes its transcript, screenshots and note from JotAlong. Exported notes stay in your notes app. To remove
@@ -247,7 +278,7 @@ everything, delete the folder shown at the end of the settings page.
 
 | What you see | What to do |
 | --- | --- |
-| Red ! on the button | JotAlong is not running, or the browser is not connected. Open the dashboard |
+| Red ! on the button | JotAlong is not running, or the browser is not connected. Click the button to see which. While it is not running, the browser keeps what you watch |
 | "No captions" | Turn captions on in the player, or use **Listen to this tab** |
 | "CC?" on the toolbar button, or a note that says no captions arrived for a part | Captions stopped during the video. Turn them on, keep the video's tab in view and play that part again |
 | No screenshots, or a warning about them | The site protects its picture. Notes from captions still work |

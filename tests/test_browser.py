@@ -27,9 +27,9 @@ def browser(tmp_path_factory):
         own = os.environ.get("JOTALONG_TEST_CHROMIUM")  # a browser that Playwright did not install itself
         where = {"executable_path": own} if own else {"channel": "chromium"}
 
-        def launch(*extra: str):
+        def launch(*extra: str, profile: Path | None = None):
             context = p.chromium.launch_persistent_context(
-                str(tmp_path_factory.mktemp("profile")),
+                str(profile or tmp_path_factory.mktemp("profile")),
                 **where,
                 headless=True,
                 ignore_default_args=["--mute-audio"],  # a muted browser captures silence
@@ -409,6 +409,48 @@ def test_a_lesson_that_ends_while_the_app_is_off_is_handed_over_later(browser, l
     assert get(live, "lessons")[0]["state"] == "watching"
     worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
     wait_for(lambda: get(live, "lessons")[0]["state"] in ("done", "failed"), 60, "the end of the lesson")
+
+
+def test_a_lesson_watched_while_the_app_is_off_survives_the_browser(browser, live, course, tmp_path):
+    """The app never knew this lesson, and the browser is closed before the app comes back."""
+    profile = tmp_path / "profile"
+    context, worker = browser(profile=profile)
+    pair(context, live)
+    worker.evaluate("chrome.storage.local.set({ server: 'http://127.0.0.1:9' })")  # nothing listens there
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page, 4)
+    page.wait_for_function("document.querySelector('video').currentTime > 60")
+    at = page.evaluate("document.querySelector('video').currentTime")
+    page.close()
+    time.sleep(1)
+    context.close()
+    assert get(live, "lessons") == []
+
+    context, worker = browser(profile=profile)
+    worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
+    [lesson] = wait_for(lambda: get(live, "lessons"), 40, "the lesson that the browser kept")
+    assert lesson["title"] == "Deployments and Services"
+    wait_for(lambda: live[2].store.watched(1) and live[2].store.watched(1)[-1][1] >= at - 1, 20, "all of it")
+    detail = get(live, "lessons/1")
+    assert "smallest unit" in str(detail["transcript"]) and detail["frames"]
+
+
+def test_a_reload_while_the_app_is_off_loses_nothing(browser, live, course):
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page, 4)
+    wait_for(lambda: get(live, "lessons"))
+    worker.evaluate("chrome.storage.local.set({ server: 'http://127.0.0.1:9' })")
+    page.wait_for_function("document.querySelector('video').currentTime > 50")
+    at = page.evaluate("document.querySelector('video').currentTime")
+    page.reload()
+    time.sleep(1)
+    worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
+    wait_for(lambda: any(b >= at - 1 for _, b in live[2].store.watched(1)), 20, "the part that was watched meanwhile")
+    assert len(live[2].store.watched(1)) == 1, "without a gap"
 
 
 def test_captions_drawn_by_the_player(browser, live, course):
@@ -816,7 +858,8 @@ def test_corrections_mock_exam_and_weak_spots(browser, live):
     page.wait_for_selector("text=Missed 1 time")
 
 
-def test_listening_to_a_video_without_captions(browser, live, course):
+@pytest.mark.parametrize("running", [True, False])
+def test_listening_to_a_video_without_captions(browser, live, course, running):
     port, pages = course
     pages["/silent"] = ("text/html", course_page("No captions here", captions=False))
     # A click on the toolbar button cannot be simulated, so this switch stands in for the permission it gives.
@@ -830,6 +873,8 @@ def test_listening_to_a_video_without_captions(browser, live, course):
     wait_for(lambda: get(live, "lessons"))
     kept = []
     live[2].add_audio = lambda lesson, t, rate, data: kept.append((lesson, t, rate, data))
+    if not running:
+        worker.evaluate("chrome.storage.local.set({ server: 'http://127.0.0.1:9' })")
     popup = context.new_page()
     popup.goto(f"chrome-extension://{extension_id}/popup.html")
     answer = popup.evaluate("""async () => {
@@ -838,9 +883,11 @@ def test_listening_to_a_video_without_captions(browser, live, course):
     }""")
     assert answer == {"ok": True}
     page.bring_to_front()
+    if not running:
+        time.sleep(32)  # long enough for a piece
+        assert not kept
+        worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
     wait_for(lambda: kept, 50, "a piece of sound")
     lesson, t, rate, data = kept[0]
     assert (lesson, rate, data[:4]) == (1, 1.0, b"RIFF")
     assert 12 <= (len(data) - 44) / 32000 <= 29
-    Path("/tmp/heard.wav").write_bytes(data)
-    print("heard from", t)

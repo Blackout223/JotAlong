@@ -1,7 +1,7 @@
 /**
  * One lesson being watched: follows playback, collects captions and screenshots, and hands them over in
- * small batches. A batch is only forgotten once the desktop app has confirmed it, so nothing is lost
- * while that app restarts.
+ * small batches. A batch is only forgotten once the desktop app has it, or the browser keeps it on disk for
+ * that app, so nothing is lost while the app is not running.
  */
 "use strict";
 var JotAlong = globalThis.JotAlong || {};
@@ -10,7 +10,6 @@ globalThis.JotAlong = JotAlong;
 (() => {
   const SEND_EVERY = 4; // ticks, about seconds
   const MAX_WAITING = 20000;
-  const RETRY = 10000; // milliseconds
   const LONGEST = 7 * 86400; // seconds that the desktop app accepts
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -70,11 +69,22 @@ globalThis.JotAlong = JotAlong;
       this.open();
     }
 
+    get about() {
+      return { ...this.info, duration: Number.isFinite(this.length) ? this.length : null };
+    }
+
+    /** Hand over something of this lesson. The app may not know the lesson yet, so its description goes along. */
+    tell(type, more) {
+      return ask({ type, lesson: this.id, info: this.about, ...more });
+    }
+
+    /** While the app is not running the browser keeps everything, so note-taking goes on. */
+    get recording() {
+      return this.status === "recording" || this.status === "offline";
+    }
+
     async open() {
-      const answer = await ask({
-        type: "open",
-        lesson: { ...this.info, duration: Number.isFinite(this.video.duration) ? this.video.duration : null },
-      });
+      const answer = await ask({ type: "open", lesson: this.about });
       if (answer.id) {
         this.id = answer.id;
         this.settings = answer;
@@ -118,16 +128,16 @@ globalThis.JotAlong = JotAlong;
 
     /** Speech recognition needs to know which moment of the video it is hearing. */
     tellPosition() {
-      if (!this.id || this.held) return;
+      if (!this.recording || this.held) return;
       const { currentTime: t, playbackRate: rate } = this.video;
-      ask({ type: "position", lesson: this.id, t, rate, playing: this.playing, captions: this.captions.working });
+      this.tell("position", { t, rate, playing: this.playing, captions: this.captions.working });
     }
 
     async tick() {
       this.ticks++;
       if (this.playing) {
         this.captions.poll();
-        if (this.settings.capture_frames && this.status === "recording") await this.picture();
+        if ((this.settings.capture_frames ?? true) && this.recording) await this.picture();
       }
       if (this.ticks % SEND_EVERY === 0) {
         if (this.playing) this.tellPosition();
@@ -171,7 +181,7 @@ globalThis.JotAlong = JotAlong;
     }
 
     async sendFrame(t, image, reason) {
-      const answer = await ask({ type: "frame", lesson: this.id, t, image, reason });
+      const answer = await this.tell("frame", { t, image, reason });
       if (answer.result === "saved") this.counts.frames++;
       return answer;
     }
@@ -180,7 +190,7 @@ globalThis.JotAlong = JotAlong;
       const box = this.video.getBoundingClientRect();
       const inTop = window === window.top;
       const rect = inTop ? { x: box.x, y: box.y, w: box.width, h: box.height, view: innerWidth } : null;
-      return ask({ type: "tab-frame", lesson: this.id, t: this.video.currentTime, rect, reason });
+      return this.tell("tab-frame", { t: this.video.currentTime, rect, reason });
     }
 
     async send() {
@@ -188,18 +198,18 @@ globalThis.JotAlong = JotAlong;
       this.sending = true;
       try {
         if (!this.id) await this.open();
-        if (!this.id) return;
+        if (!this.id && this.status !== "offline") return;
         const source = this.cues[0]?.source;
         const cues = this.cues.filter((c) => c.source === source).slice(0, 1000);
         if (cues.length) {
           const body = { source, cues: cues.map(({ start, end, text }) => ({ start, end, text })) };
-          if (!this.accepted(await ask({ type: "cues", lesson: this.id, body }))) return;
+          if (!this.accepted(await this.tell("cues", { body }))) return;
           const done = new Set(cues);
           this.cues = this.cues.filter((c) => !done.has(c));
         }
         if (this.ranges.length) {
           const ranges = this.ranges.slice(0, 500).map((r) => [...r]);
-          if (!this.accepted(await ask({ type: "progress", lesson: this.id, ranges, silent: this.captions.stopped }))) return;
+          if (!this.accepted(await this.tell("progress", { ranges, silent: this.captions.stopped }))) return;
           this.ranges = this.ranges.filter((r, i) => !ranges[i] || r[1] !== ranges[i][1]);
         }
       } finally {
@@ -214,6 +224,7 @@ globalThis.JotAlong = JotAlong;
         return true;
       }
       this.status = answer.error;
+      if (answer.kept) return true;
       if (answer.error === "gone") this.id = null; // deleted in the dashboard, so start again
       if (answer.error === "paused") {
         // Paused means "do not keep this", not "keep it for later".
@@ -229,7 +240,7 @@ globalThis.JotAlong = JotAlong;
     }
 
     mark(kind, text = "") {
-      return ask({ type: "mark", lesson: this.id, t: this.video.currentTime, kind, text });
+      return this.tell("mark", { t: this.video.currentTime, kind, text });
     }
 
     async screenshot() {
@@ -257,22 +268,22 @@ globalThis.JotAlong = JotAlong;
     leave() {
       this.follow();
       this.captions.flush();
-      if (!this.id || this.status === "paused") return;
+      if (!this.recording) return;
       const { cues, ranges } = this;
       for (const source of new Set(cues.map((c) => c.source))) {
         const last = cues.filter((c) => c.source === source).slice(-1000);
-        ask({ type: "cues", lesson: this.id, body: { source, cues: last.map(({ start, end, text }) => ({ start, end, text })) } });
+        this.tell("cues", { body: { source, cues: last.map(({ start, end, text }) => ({ start, end, text })) } });
       }
-      if (ranges.length) ask({ type: "progress", lesson: this.id, ranges: ranges.slice(-500) });
+      if (ranges.length) this.tell("progress", { ranges: ranges.slice(-500) });
     }
 
     async finish() {
       this.follow();
       this.stop();
-      if (!(await this.handOver())) this.keepTrying();
+      await this.handOver();
     }
 
-    /** Send what is left, and ask for the note unless the lesson goes on. Returns false when the app does not answer. */
+    /** Send what is left, and ask for the note unless the lesson goes on. */
     async handOver(done = true) {
       for (let i = 0; i < 50 && (this.sending || this.cues.length || this.ranges.length); i++) {
         if (this.sending) {
@@ -280,18 +291,9 @@ globalThis.JotAlong = JotAlong;
           continue;
         }
         await this.send();
-        if (this.status !== "recording") break;
+        if (!this.recording) break;
       }
-      if (this.status === "offline") return false;
-      return !done || !this.id || (await ask({ type: "finish", lesson: this.id })).error !== "offline";
-    }
-
-    /** The app may be starting again. Try for ten minutes, without holding up the next lesson. */
-    async keepTrying() {
-      for (let i = 0; i < 60; i++) {
-        await sleep(RETRY);
-        if (await this.handOver()) return;
-      }
+      if (done && this.recording) await this.tell("finish");
     }
 
     stop() {

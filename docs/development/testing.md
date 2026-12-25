@@ -11,6 +11,7 @@
 | `test_study` | Daily review and exams | |
 | `test_study_more` | Comparison tables, questions to the notes, practice tasks, live notes | A fake model |
 | `test_corrections` | Misheard words, weak spots, mock exams, the size of screenshots | |
+| `test_recovery` | Live, Review and Complete, a killed app, backups, what arrives twice | |
 | `test_ai_course` | What a model adds to guides and diagrams, and that inventions are dropped | A fake model |
 | `test_ollama` | A note from a real local model | Ollama |
 | `test_media` | Duplicate and black pictures, reading slides, terminals and YAML | OCR for part of it |
@@ -31,7 +32,7 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 - several videos on one page, and lessons open in two tabs
 - the next lesson on a page that does not reload
 - captions drawn by the player instead of text tracks
-- a server that is away for a while
+- an app that is not running for a while, also when the page or the whole browser closes meanwhile
 - links back to a moment
 - recording the sound of a tab
 

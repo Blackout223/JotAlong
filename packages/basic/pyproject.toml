@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jotalong-basic"
-version = "0.6.0"
+version = "0.7.0"
 description = "JotAlong, model-free edition: structured study notes from video courses using rules only."
 license = "Apache-2.0"
 requires-python = ">=3.11"

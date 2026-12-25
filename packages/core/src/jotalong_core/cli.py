@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
-from . import __version__, plugins
+from . import __version__, backup, plugins
 from .config import Config, access_token, data_dir
 from .models import Cue
 from .pipeline import Pipeline
@@ -38,6 +39,9 @@ def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> in
     add.add_argument("--title")
     add.add_argument("--course", default="")
     add.add_argument("--number", type=int)
+    commands.add_parser("backup", help="save everything in one file")
+    back = commands.add_parser("restore", help="go back to a backup")
+    back.add_argument("file", type=Path)
     commands.add_parser("doctor", help="show what is installed and what is missing")
     args = parser.parse_args()
 
@@ -47,6 +51,11 @@ def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> in
     home.mkdir(parents=True, exist_ok=True)
     if args.command == "import":
         return import_file(home, defaults, args, allow_ai)
+    if args.command == "backup":
+        print(f"Saved {backup.create(home)}" if (home / backup.DATABASE).exists() else "There is nothing to save yet.")
+        return 0
+    if args.command == "restore":
+        return restore(home, args.file)
     if args.command == "doctor":
         return doctor(home, defaults, allow_ai)
     return start(home, edition, defaults, getattr(args, "port", PORT), getattr(args, "no_browser", False), allow_ai)
@@ -69,6 +78,7 @@ def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_brow
         f"JotAlong ({edition[0].lower() + edition[1:]}) is running. Dashboard:\n  {url}\nPress Ctrl+C to stop.",
         flush=True,
     )
+    be_polite()
     if not no_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()
     uvicorn.run(
@@ -78,6 +88,42 @@ def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_brow
         log_level="warning",
         access_log=False,
     )
+    return 0
+
+
+def be_polite() -> None:
+    """Let the video, and everything else in front of the person, go first when the processor is busy."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            below_normal = 0x4000
+            kernel = ctypes.windll.kernel32
+            kernel.GetCurrentProcess.restype = ctypes.c_void_p
+            kernel.SetPriorityClass(ctypes.c_void_p(kernel.GetCurrentProcess()), below_normal)
+        else:
+            os.nice(5)
+    except (OSError, AttributeError):
+        pass  # it only works less politely
+
+
+def restore(home: Path, file: Path) -> int:
+    if not file.is_file():
+        print(f"There is no file {file}", file=sys.stderr)
+        return 2
+    import socket
+
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", PORT)) == 0:
+            print("Close JotAlong first, because its files are in use.", file=sys.stderr)
+            return 1
+    try:
+        backup.accept(home, file)
+        backup.restore_waiting(home)
+    except (backup.BackupError, OSError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"Done. What was there before is in {home / 'backups'}. Start JotAlong again to see your notes.")
     return 0
 
 

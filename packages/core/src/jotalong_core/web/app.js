@@ -101,6 +101,16 @@ const STATES = {
   processing: "Writing notes",
   failed: "No note",
 };
+const PHASES = { live: "Live", review: "Review", complete: "Complete", problem: "No note" };
+/** Live while you watch, Review while the note is made, Complete when it is ready. */
+const phaseNode = (l) =>
+  h("span", { className: `phase ${l.phase}` }, l.phase === "live" && status.paused ? "Paused" : PHASES[l.phase]);
+
+/** What Review still has to do. */
+const leftText = ({ sound, pictures }) =>
+  [sound && `${sound} piece${sound === 1 ? "" : "s"} of sound`, pictures && `${pictures} screenshot${pictures === 1 ? "" : "s"}`]
+    .filter(Boolean).join(" and ");
+
 const stateText = (l) => STATES[l.state] || (l.edited ? "Edited by you" : "Note ready");
 
 async function picture(id, alt) {
@@ -179,7 +189,7 @@ async function home(lessons) {
     const { position, transcript, frames } = await api("GET", `lessons/${watching.id}`);
     nodes.push(
       h("section", { className: "now" },
-        h("h2", {}, watching.title),
+        h("h2", {}, watching.title, " ", phaseNode(watching)),
         h("p", { className: "meta" },
           `${status.paused ? "Paused" : "Taking notes"} at ${clock(position)}` +
             (watching.duration ? ` of ${clock(watching.duration)}` : "") +
@@ -211,7 +221,8 @@ async function home(lessons) {
             h("div", {},
               h("a", { href: `#/lesson/${l.id}` }, lessonName(l)),
               h("p", { className: "meta" }, l.course || "No course")),
-            h("p", { className: `meta ${l.state === "failed" ? "problem" : ""}` }, `${stateText(l)}, ${ago(l.updated)}`)))),
+            h("p", { className: "meta" },
+              phaseNode(l), ` ${l.state === "captured" ? "Ready to write, " : l.edited ? "Edited by you, " : ""}${ago(l.updated)}`)))),
     );
   }
   view.replaceChildren(...nodes);
@@ -348,7 +359,10 @@ async function lessonPage(id, tab = "note") {
   const busy = ["queued", "processing"].includes(lesson.state);
   const line = h("p", { className: "meta" });
   const message = () => {
-    line.textContent = [lesson.course, busy ? status.activity || STATES[lesson.state] : lesson.message].filter(Boolean).join(". ");
+    const left = lesson.phase === "review" && leftText(data.waiting);
+    line.replaceChildren(phaseNode(lesson), " ", [
+      lesson.course, busy ? status.activity || STATES[lesson.state] : lesson.message, left && `Still to read: ${left}`,
+    ].filter(Boolean).join(". "));
   };
   message();
   view.replaceChildren(
@@ -359,7 +373,7 @@ async function lessonPage(id, tab = "note") {
   );
   // While a video plays, its transcript grows all the time. That is only news on the tab that shows it.
   const news = (d) => JSON.stringify([
-    d.lesson.state, d.lesson.message, d.lesson.title, d.lesson.course, d.note,
+    d.lesson.phase, d.lesson.state, d.lesson.message, d.lesson.phase === "review" && d.waiting, d.lesson.title, d.lesson.course, d.note,
     !d.note && [d.transcript.length > 0, d.lesson.state === "watching" && d.frames.length],
     tab === "transcript" && d.transcript, tab === "screenshots" && d.frames,
   ]);
@@ -977,9 +991,22 @@ async function livePage() {
     if (!now) {
       tools.hidden = true;
       const last = lesson && lessons.find((l) => l.id === lesson.id);
-      place.replaceChildren(last
-        ? h("span", {}, `${stateText(last)}. `, h("a", { href: `#/lesson/${last.id}` }, "Open the note"))
-        : "No lesson is playing. Start a video, and its notes appear here.");
+      if (!last) {
+        place.textContent = "No lesson is playing. Start a video, and its notes appear here.";
+        return;
+      }
+      const over = await api("GET", `lessons/${last.id}`);
+      if (mine !== opened) return;
+      const text = {
+        review: `The video ended. ${leftText(over.waiting) ? `Still to read: ${leftText(over.waiting)}` : "Your notes are being put in order"}.`,
+        complete: "These are your final notes.",
+        problem: last.message,
+      }[last.phase];
+      place.replaceChildren(phaseNode(last), ` ${text} `, h("a", { href: `#/lesson/${last.id}` }, "Open the note"));
+      if (last.phase === "complete" && over.note && drawn !== over.note.markdown) {
+        drawn = over.note.markdown;
+        notes.replaceChildren(render(drawn.replace(/^# .*\n/, ""), frameNode)); // the title stands above it already
+      }
       return;
     }
     if (now.id !== lesson?.id) {
@@ -992,8 +1019,8 @@ async function livePage() {
     if (mine !== opened) return;
     title.textContent = lesson.title;
     tools.hidden = false;
-    place.textContent = `${clock(data.position)}${lesson.duration ? ` of ${clock(lesson.duration)}` : ""}. ` +
-      (data.transcript.length ? "These notes grow while you watch. The final ones are written at the end." : "Nothing that was said has arrived yet. Turn captions on in the player.");
+    place.replaceChildren(phaseNode(lesson), ` ${clock(data.position)}${lesson.duration ? ` of ${clock(lesson.duration)}` : ""}. ` +
+      (data.transcript.length ? "These notes grow while you watch. The final ones are written at the end." : "Nothing that was said has arrived yet. Turn captions on in the player."));
     const recent = data.transcript.filter((l) => l.t <= here() + 1).slice(-4).reverse();
     const state = JSON.stringify([recent, data.marks]);
     if (state !== seen) {
@@ -1001,8 +1028,10 @@ async function livePage() {
       lines.replaceChildren(...recent.map((l) => h("li", {}, star(l), h("span", {}, l.text))));
     }
     if (Date.now() < nextDraft) return;
-    nextDraft = Date.now() + 10000;
+    const asked = Date.now();
+    nextDraft = asked + 10000;
     const { markdown } = await api("GET", `lessons/${lesson.id}/draft`);
+    nextDraft = Math.max(nextDraft, Date.now() + 10 * (Date.now() - asked)); // a long lesson takes longer
     if (mine !== opened || markdown === drawn) return;
     drawn = markdown;
     notes.replaceChildren(...(markdown ? [render(markdown, frameNode)] : []));
@@ -1026,6 +1055,15 @@ async function livePage() {
 async function settingsPage() {
   const { values, notes_dir, vaults, data_dir } = await api("GET", "settings");
   const inputs = {};
+  const pick = h("input", { type: "file", accept: ".zip", hidden: true, onchange: async () => {
+    const [file] = pick.files;
+    pick.value = "";
+    if (!file || !confirm(`Go back to ${file.name}? It replaces all lessons and notes in JotAlong when you start it the next time. What is here now is kept in the backups folder.`)) return;
+    const response = await fetch("/api/restore", { method: "POST", body: file, headers: { Authorization: `Bearer ${localStorage.getItem("jotalong-token") || ""}` } });
+    const answer = await response.json().catch(() => ({}));
+    toast(response.ok ? "The backup is ready. Close JotAlong and start it again to use it." : answer.detail || "That did not work.");
+  } });
+  pick.setAttribute("aria-label", "Backup file");
   const use = (key, input) => ((inputs[key] = input), (input.id = `s-${key}`), input);
   const text = (key, props = {}) => use(key, h("input", { value: values[key], ...props }));
   const check = (key, label, help) =>
@@ -1164,6 +1202,12 @@ async function settingsPage() {
     field("Whisper model", choose("whisper_model", ["tiny", "base", "small", "medium", "large-v3-turbo"].map((m) => [m, m])),
       "Larger models make fewer mistakes and need more memory and time."),
     field("Language of your courses", text("language", { maxLength: 10 }), "A code such as en, es or de.")),
+  h("fieldset", {},
+    h("legend", {}, "Backup"),
+    h("p", {}, "One file with all lessons, notes, screenshots and settings. Keys and passwords are left out."),
+    h("div", { className: "bar" },
+      button("Save a backup", async () => toast(`Saved ${(await api("POST", "backup")).file}`)),
+      button("Go back to a backup", () => pick.click())), pick),
   h("p", { className: "meta" }, `Everything is stored in ${data_dir}. JotAlong sends nothing anywhere unless you allow it above.`),
   h("div", { className: "bar" }, h("button", { className: "primary" }, "Save settings")),
   reportButton());

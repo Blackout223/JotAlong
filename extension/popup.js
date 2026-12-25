@@ -11,7 +11,7 @@ const clock = (t) => {
 };
 
 const STATES = {
-  offline: "JotAlong is not running on this computer. Start it, and note-taking continues by itself.",
+  offline: "JotAlong is not running on this computer. This browser keeps what you watch, and hands it over when you start it.",
   unpaired: "This browser is not connected yet. Open the JotAlong dashboard and choose Connect.",
   paused: "Note-taking is paused.",
   connecting: "Connecting…",
@@ -64,7 +64,7 @@ async function refresh() {
 async function confirm(button, work, done) {
   const label = button.textContent;
   const answer = await work;
-  button.textContent = answer && !answer.error ? done : "Not saved";
+  button.textContent = answer && (!answer.error || answer.kept) ? done : "Not saved";
   setTimeout(() => (button.textContent = label), 1500);
 }
 

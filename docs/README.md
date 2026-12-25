@@ -9,6 +9,8 @@
 | Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
 | Make notes shorter, show timestamps, or change the size of screenshots | [Three switches](user-guide.md#length-timestamps-and-screenshots) |
 | See the notes while I watch | [Live notes](user-guide.md#live-notes-beside-the-video) |
+| Know what happens when something is interrupted | [Interruptions](user-guide.md#if-something-is-interrupted) |
+| Save everything, or move to another computer | [Backups](user-guide.md#backups) |
 | Ask a question about my lessons | [Ask your notes](user-guide.md#ask-your-notes) |
 | Practise what a lesson taught | [Practice task](user-guide.md#get-a-practice-task-with-ai) |
 | Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |

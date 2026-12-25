@@ -50,6 +50,13 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Several videos on one page, and the same lesson in two tabs, no longer mix
 - [x] Players inside web components, and players that reload
 
+## Done in 0.7, live notes that survive interruptions
+
+- [x] Live, Review and Complete, on every lesson and in the window beside the video
+- [x] The browser keeps what you watch while JotAlong is not running
+- [x] Backups, and going back to one
+- [x] Other programs go first when the computer is busy
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its file in `platforms/`

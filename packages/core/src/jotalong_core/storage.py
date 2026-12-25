@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .backup import copy_database
 from .corrections import correct
 from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
 from .timeline import merge_ranges, merge_sources, only_watched
@@ -119,6 +120,8 @@ class Store:
         if version == 0:
             self.db.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
         elif version < SCHEMA_VERSION:
+            (home / "backups").mkdir(exist_ok=True)
+            copy_database(self.path, home / "backups" / f"before-update-{version}-{datetime.now():%Y%m%d%H%M%S}.db")
             self._upgrade(version)
         elif version > SCHEMA_VERSION:
             raise RuntimeError("This database was made by a newer version of JotAlong. Please update.")

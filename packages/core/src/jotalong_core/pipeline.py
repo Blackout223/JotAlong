@@ -52,6 +52,7 @@ class Pipeline:
         self._asked: dict[int, float] = {}  # when each note was asked for
         self._late: set[int] = set()  # lessons with sound or screenshots that were read after their note was written
         self.playing: dict[int, float] = {}  # where each video is now, which can be before the last part watched
+        self._draft: tuple[Any, str] = (None, "")  # what the last live notes were made from, and those notes
         self._careful = False
         self._unfinished = ""
         self._recent_errors: deque[str] = deque(maxlen=20)
@@ -84,6 +85,8 @@ class Pipeline:
         return frame_id, "saved"
 
     def add_audio(self, lesson_id: int, t: float, rate: float, data: bytes) -> None:
+        if self.store.rows("SELECT 1 FROM audio WHERE lesson_id = ? AND t = ? AND rate = ?", lesson_id, t, rate):
+            return  # sent again, because the answer to the first time got lost
         folder = self.store.lesson_dir(lesson_id)
         path = folder / f"audio-{int(t * 1000):09d}-{datetime.now(UTC):%H%M%S%f}.wav"
         path.write_bytes(data)
@@ -184,6 +187,24 @@ class Pipeline:
                 lesson_id,
             )
         )
+
+    def waiting(self) -> dict[int, dict[str, int]]:
+        """How many pieces of sound and screenshots of each lesson are still to be read."""
+        out: dict[int, dict[str, int]] = {}
+        for kind, table in (("sound", f"audio WHERE {WAITING}"), ("pictures", "frames WHERE ocr_done = 0")):
+            for row in self.store.rows(f"SELECT lesson_id, COUNT(*) AS n FROM {table} GROUP BY lesson_id"):  # noqa: S608
+                out.setdefault(row["lesson_id"], {"sound": 0, "pictures": 0})[kind] = row["n"]
+        return out
+
+    def phase(self, lesson_id: int, state: str, waiting: dict[int, Any]) -> str:
+        """Where a lesson is, for people: live, then review, then complete. A problem is a lesson without a note."""
+        if state == "watching":
+            return "live"
+        if state == "failed":
+            return "problem"
+        if state == "done" and lesson_id not in waiting and lesson_id not in self._late:
+            return "complete"
+        return "review"
 
     def _finish_late(self) -> None:
         """Write a note again that was written, or given up, before all of its sound and screenshots were read."""
@@ -368,11 +389,24 @@ class Pipeline:
     def draft(self, lesson_id: int) -> str:
         """The notes so far, by the rules, for the page beside the video. Nothing is stored."""
         data = self.store.lesson_data(lesson_id, "watched")
+        state = (
+            lesson_id,
+            len(data.cues),
+            data.watched,
+            [bool(f.text) for f in data.frames],
+            len(data.marks),
+            self.config["timestamps"],
+        )
+        if self._draft[0] == state:
+            return self._draft[1]
         if sum(len(c.text.split()) for c in data.cues) < MIN_WORDS:
             return ""
         settings = self.config.all()
         note = self.engines()["rules"](settings).generate(data)
-        return "\n\n".join(Renderer(data, note, LIVE, settings["max_screenshots"], True, True).sections())
+        live = Renderer(data, note, LIVE, settings["max_screenshots"], True, settings["timestamps"])
+        text = "\n\n".join(live.sections())
+        self._draft = (state, text)
+        return text
 
     def ai_engine(self) -> Any:
         """The AI engine that was chosen, or None."""

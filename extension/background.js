@@ -3,6 +3,8 @@
  * they never see the access token, and can only send the few messages listed here.
  */
 
+import { handOver, keep, waiting } from "./outbox.js";
+
 const DEFAULTS = { server: "http://127.0.0.1:47600", token: "" };
 
 const config = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get(["server", "token"])) });
@@ -66,9 +68,28 @@ async function letGo(which) {
 
 chrome.tabs.onRemoved.addListener((tab) => letGo((o) => o.tab === tab));
 
-/** Do something for a lesson, unless another tab takes its notes. */
-const asOwner = (work) => async (m, tab, sender) =>
-  (await claim(id(m.lesson), sender)) ? work(m, tab) : { error: "elsewhere" };
+/** Give the app what was kept for it while it was not running. */
+async function catchUp() {
+  if (await waiting()) await handOver(api);
+  if (await waiting()) chrome.alarms.create("catch-up", { periodInMinutes: 0.5 });
+  else chrome.alarms.clear("catch-up");
+}
+
+chrome.alarms.onAlarm.addListener(catchUp);
+chrome.storage.onChanged.addListener((changed) => (changed.token || changed.server) && catchUp());
+chrome.runtime.onStartup.addListener(catchUp);
+
+/** Store something of a lesson, unless another tab takes its notes. While the app is not running, it is kept here. */
+async function capture(m, sender, what, body, type) {
+  if (m.lesson != null) {
+    if (!(await claim(id(m.lesson), sender))) return { error: "elsewhere" };
+    const answer = await api("POST", `capture/${m.lesson}/${what}`, body, type);
+    if (answer.error !== "offline") return answer;
+  }
+  const kept = await keep({ info: m.info, what, body, type }).catch(() => false);
+  if (kept) chrome.alarms.create("catch-up", { periodInMinutes: 0.5 });
+  return { error: "offline", kept };
+}
 
 const id = (value) => {
   if (!Number.isInteger(value)) throw new Error("bad lesson id");
@@ -91,8 +112,8 @@ async function visiblePicture(tab, rect) {
   return canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
 }
 
-const sendFrame = (m, blob) =>
-  api("POST", `capture/${id(m.lesson)}/frame?t=${Number(m.t)}&reason=${m.reason === "manual" ? "manual" : "scene"}`, blob, "image/jpeg");
+const sendFrame = (m, sender, blob) =>
+  capture(m, sender, `frame?t=${Number(m.t)}&reason=${m.reason === "manual" ? "manual" : "scene"}`, blob, "image/jpeg");
 
 /** Messages that a web page's content script may send. */
 const fromPage = {
@@ -103,22 +124,24 @@ const fromPage = {
     // The tab went on to this lesson by loading a new page, so nothing told the app that the one before is over.
     const before = await letGo((o, lesson) => o.tab === tab.id && o.frame === sender.frameId && lesson !== answer.id);
     for (const lesson of before) api("POST", `capture/${lesson}/finish`);
+    catchUp();
     return answer;
   },
-  cues: asOwner((m) => api("POST", `capture/${id(m.lesson)}/cues`, m.body)),
-  progress: asOwner((m) => api("POST", `capture/${id(m.lesson)}/progress`, { ranges: m.ranges })),
-  mark: (m) => api("POST", `capture/${id(m.lesson)}/mark`, { t: m.t, kind: m.kind, text: m.text }),
+  cues: (m, _tab, sender) => capture(m, sender, "cues", m.body),
+  progress: (m, _tab, sender) => capture(m, sender, "progress", { ranges: m.ranges }),
+  mark: (m, _tab, sender) => capture(m, sender, "mark", { t: m.t, kind: m.kind, text: m.text }),
   finish: async (m, _tab, sender) => {
-    if (!(await claim(id(m.lesson), sender))) return {}; // it goes on in another tab
-    const answer = await api("POST", `capture/${id(m.lesson)}/finish`);
-    if (answer.error !== "offline") await letGo((_o, lesson) => lesson === m.lesson);
+    await catchUp(); // or the note would be written without the parts that were kept
+    const answer = await capture(m, sender, "finish");
+    if (answer.error === "elsewhere") return {}; // it goes on in another tab
+    await letGo((_o, lesson) => lesson === m.lesson);
     return answer;
   },
-  frame: asOwner(async (m) => sendFrame(m, await (await fetch(m.image)).blob())),
-  "tab-frame": async (m, tab) => {
+  frame: async (m, _tab, sender) => sendFrame(m, sender, await (await fetch(m.image)).blob()),
+  "tab-frame": async (m, tab, sender) => {
     if (!tab.active) return { error: "hidden" };
     const blob = await visiblePicture(tab, m.rect);
-    return blob ? sendFrame(m, blob) : { error: "hidden" };
+    return blob ? sendFrame(m, sender, blob) : { error: "hidden" };
   },
   "describe-top": (_m, tab) => chrome.tabs.sendMessage(tab.id, { type: "describe" }, { frameId: 0 }),
   "seek-request": async (m, tab) => {
@@ -148,7 +171,15 @@ const fromPage = {
 
 /** Messages from the extension's own popup. */
 const fromPopup = {
-  status: () => api("GET", "status"),
+  status: async () => ({ ...(await api("GET", "status")), kept: await waiting().catch(() => 0) }),
+  kept: async () => {
+    await catchUp();
+    return {};
+  },
+  "listening-ended": async (m) => {
+    badge(m.tabId, "silent");
+    return {};
+  },
   pause: (m) => api("POST", "pause", { paused: Boolean(m.paused) }),
   dashboard: async () => {
     const { server, token } = await config();
@@ -215,7 +246,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     if (tab) badge(tab.id, status.paused ? "" : "paused"); // a lesson that is playing sets its own sign again
   } else if (tab) {
     const answer = await chrome.tabs.sendMessage(tab.id, { type: "act", action: command }).catch(() => null);
-    if (!answer || answer.error) return;
+    if (!answer || (answer.error && !answer.kept)) return;
     chrome.action.setBadgeText({ tabId: tab.id, text: "✓" });
     setTimeout(() => badge(tab.id, "recording"), 1200);
   }

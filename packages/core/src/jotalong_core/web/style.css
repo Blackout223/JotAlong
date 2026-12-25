@@ -119,6 +119,11 @@ legend { font-size: 20px; font-weight: 650; margin-bottom: 14px; }
 .options label { display: flex; gap: 10px; align-items: baseline; padding: 10px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); cursor: pointer; }
 .options input { width: auto; margin: 0; }
 .options label:has(:checked) { border-color: var(--accent); }
+.phase { display: inline-block; padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 20px; vertical-align: middle; }
+.phase.live { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.phase.review { background: var(--wash); color: var(--ink); }
+.phase.complete { border-color: var(--accent); color: var(--accent); }
+.phase.problem { border-color: var(--warn); color: var(--warn); }
 .table { overflow-x: auto; margin-bottom: 16px; }
 table { border-collapse: collapse; width: 100%; font-size: 15px; }
 th, td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }

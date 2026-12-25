@@ -8,16 +8,18 @@ from __future__ import annotations
 
 import hmac
 import json
+import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, ask, exams, mock, review
+from . import __version__, ask, backup, exams, mock, review
 from .config import Config, access_token
 from .course import build_library
 from .exporters.base import ExportError
@@ -108,6 +110,7 @@ class LookIn(BaseModel):
 def create_app(
     home: Path, edition: str, port: int, overrides: dict[str, Any] | None = None, allow_ai: bool = True
 ) -> FastAPI:
+    backup.restore_waiting(home)
     config = Config(home, overrides)
     store = Store(home)
     pipeline = Pipeline(store, config, allow_ai)
@@ -133,7 +136,8 @@ def create_app(
             given = request.headers.get("authorization", "").removeprefix("Bearer ")
             if not hmac.compare_digest(given.encode(), token.encode()):
                 return JSONResponse({"detail": "Open the dashboard from JotAlong to connect."}, 401)
-            if int(request.headers.get("content-length") or 0) > MAX_BODY:
+            big = int(request.headers.get("content-length") or 0) > MAX_BODY
+            if big and request.url.path != "/api/restore":
                 return JSONResponse({"detail": "too large"}, 413)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
@@ -272,6 +276,27 @@ def create_app(
             raise HTTPException(422, str(error)) from None
         return settings()
 
+    @app.post("/api/backup")
+    def make_backup() -> dict[str, str]:
+        try:
+            return {"file": str(backup.create(home))}
+        except OSError as error:
+            raise HTTPException(409, error.strerror or "the backup could not be saved") from None
+
+    @app.post("/api/restore")
+    async def restore(request: Request) -> dict[str, bool]:
+        """Take a backup. It replaces what is here when JotAlong starts the next time."""
+        with tempfile.NamedTemporaryFile(dir=home, suffix=".zip", delete=False) as upload:
+            async for chunk in request.stream():
+                upload.write(chunk)
+        try:
+            await run_in_threadpool(backup.accept, home, Path(upload.name))
+        except backup.BackupError as error:
+            raise HTTPException(422, str(error)) from None
+        finally:
+            Path(upload.name).unlink(missing_ok=True)
+        return {"ok": True}
+
     @app.post("/api/check/{group}")
     def check(group: Literal["destination", "provider"]) -> dict[str, Any]:
         """Try the current settings, so a mistake shows up here and not after an hour of video."""
@@ -294,7 +319,8 @@ def create_app(
 
     @app.get("/api/lessons")
     def lessons() -> list[dict[str, Any]]:
-        return store.lessons()
+        waiting = pipeline.waiting()
+        return [{**x, "phase": pipeline.phase(x["id"], x["state"], waiting)} for x in store.lessons()]
 
     @app.get("/api/lessons/{lesson_id}")
     def lesson_detail(lesson_id: int) -> dict[str, Any]:
@@ -303,8 +329,10 @@ def create_app(
         note = store.note(lesson_id)
         row = store.rows("SELECT state, message FROM lessons WHERE id = ?", lesson_id)[0]
         last = pipeline.playing.get(lesson_id, data.watched[-1][1] if data.watched else 0)
+        waiting = pipeline.waiting()
         return {
-            "lesson": {**vars(lesson), **row},
+            "lesson": {**vars(lesson), **row, "phase": pipeline.phase(lesson_id, row["state"], waiting)},
+            "waiting": waiting.get(lesson_id, {"sound": 0, "pictures": 0}),
             "note": {
                 **{k: note[k] for k in ("markdown", "engine", "edited", "updated")},
                 "look": note["data"].get("look") or {"length": "full", "timestamps": True},

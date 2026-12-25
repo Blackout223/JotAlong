@@ -64,7 +64,7 @@ DIAGRAM = boxes(
 
 @pytest.fixture
 def two(app):
-    app.config.update({"timestamps": True})
+    app.config.update({"timestamps": True, "course_guides": True})
     first = add(app, "Kubernetes", 1, "Pods", PODS, [APPLY], "https://learn.test/1?t={t}")
     grown = [*SMALL, "spec:", "  replicas: 3"]
     second = add(app, "Kubernetes", 2, "Deployments", DEPLOYMENTS, [APPLY, SMALL, grown, DIAGRAM])

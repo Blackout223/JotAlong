@@ -47,7 +47,7 @@ wheels = [
 
 [[package]]
 name = "jotalong-ai"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "packages/ai" }
 dependencies = [
     { name = "jotalong-basic" },
@@ -77,7 +77,7 @@ provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
 name = "jotalong-basic"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "packages/basic" }
 dependencies = [
     { name = "jotalong-core" },
@@ -105,7 +105,7 @@ provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
 name = "jotalong-core"
-version = "0.5.0"
+version = "0.5.1"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "fastapi" },
@@ -143,7 +143,7 @@ provides-extras = ["ocr", "whisper", "vosk"]
 
 [[package]]
 name = "jotalong-workspace"
-version = "0.5.0"
+version = "0.5.1"
 source = { virtual = "." }
 dependencies = [
     { name = "jotalong-ai" },

@@ -39,6 +39,7 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 
 - [x] Small screenshots that you can enlarge, in the dashboard and in the notes app
 - [x] Notes without timestamps, unless you turn them on
+- [x] No extra Course guide file in your notes, unless you ask for it
 - [x] Correct a misheard word once, in all lessons
 - [x] Weak spots, and a timed mock exam from your own notes
 

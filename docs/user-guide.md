@@ -134,9 +134,16 @@ with at least five key concepts first.
 
 ## Course guides and the library
 
-After the second lesson of a course, JotAlong writes a **Course guide**. It joins all lessons: concepts, commands, files, diagrams,
-takeaways and questions, each with its lesson and time. Open it in the list on the left, or find `Course guide` next to your
-lesson notes. It is updated with every lesson. You can switch it off in the settings.
+A **course guide** is one extra note that joins all lessons of a course: concepts, commands, files, diagrams, takeaways and questions.
+**It is optional, and you get none unless you ask for it.**
+
+- **To look at one,** open **Whole course** in the list on the left and press **Write course guide**. It stays in JotAlong. **Save to notes
+  app** adds it to your notes as a file.
+- **To get one for every course,** open **Settings** and tick **Also add a Course guide to my notes**. From the second lesson on, a file
+  called `Course guide` stands next to your lesson notes, and is updated with every lesson.
+
+**You have a `Course guide` file that you don't want?** Versions before 0.5.1 added it by themselves. Delete the file in your notes app.
+JotAlong does not bring it back unless you tick that setting.
 
 With AI, choose **Write again** on the course page to add an overview, themes and questions across lessons.
 
@@ -162,7 +169,6 @@ You get this:
 ```
 Courses/
   AWS Solutions Architect/
-    Course guide.md
     Lesson 01 - Introduction.md
     Lesson 02 - IAM.md
     Attachments/
@@ -176,7 +182,7 @@ Courses/
 | `Study/Security+/{title}` | `Study/Security+/Phishing.md` |
 
 Change **Folder for screenshots** to match, for example `Study/Security+/Attachments`. A folder without `{course}` in it receives the notes
-of every course, and each course guide then has the course in its name. On YouTube, the course is the name of the playlist, or of the channel when you open a video by itself. On KodeKloud, it
+of every course, and a course guide then has the course in its name. On YouTube, the course is the name of the playlist, or of the channel when you open a video by itself. On KodeKloud, it
 comes from the address of the course.
 
 **To use a folder you already have,** type its path inside the vault, exactly as Obsidian shows it, at the start of **Name of each note**.
@@ -189,7 +195,7 @@ an existing note. Link to the new note from yours instead, by typing `[[` and it
 under **Your own notes on this**, and Obsidian shows the link on your note too. The name must be the same, apart from capitals and a plural.
 To turn this off, open **Settings** and untick **Link to my own notes**.
 
-- The course guide links to each lesson note, and terms link to the lesson that explained them.
+- A course guide, if you want one, links to each lesson note, and terms link to the lesson that explained them.
 - Questions fold open, so you can test yourself.
 - The file holds only your note. Properties that you add yourself are kept.
 - No Obsidian plugin is needed.

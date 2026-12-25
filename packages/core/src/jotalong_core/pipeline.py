@@ -432,7 +432,7 @@ class Pipeline:
         for course in self.store.courses():
             self.course_changed(course["id"])
             guide = self.store.guide(course["id"])
-            if guide and guide["edited"]:
+            if guide and guide["edited"] and self.config["course_guides"]:
                 self._export_quietly(lambda n=course["id"]: self.export_guide(n))
         return done, kept
 
@@ -496,7 +496,7 @@ class Pipeline:
                 self.store.run(
                     "UPDATE lessons SET message = '' WHERE id = ? AND message LIKE 'Not exported%'", lesson_id
                 )
-        for course_id in courses - {None}:
+        for course_id in courses - {None} if self.config["course_guides"] else ():
             if (self.store.guide(course_id) or {"markdown": ""})["markdown"]:
                 self._export_quietly(lambda n=course_id: self.export_guide(n))
         return saved, problem
@@ -510,11 +510,14 @@ class Pipeline:
     # Course guides
 
     def course_changed(self, course_id: int | None) -> None:
-        """Keep the guide of a course up to date. One lesson alone does not need a guide."""
-        if course_id is None or not self.config["course_guides"]:
+        """Keep the guide of a course up to date, for those who want one. One lesson alone does not need a guide."""
+        if course_id is None:
             return
         guide = self.store.guide(course_id)
-        if guide and guide["edited"]:
+        if not self.config["course_guides"]:
+            if guide and guide["markdown"] and guide["state"] not in ("queued", "processing"):
+                self.store.set_guide_state(course_id, "done", "Your notes changed since this guide was written.")
+        elif guide and guide["edited"]:
             message = "Your notes changed since you edited this guide. Write it again to include them."
             self.store.set_guide_state(course_id, "done", message)
         elif guide or len(self.store.notes(course_id)) > 1:
@@ -560,6 +563,8 @@ class Pipeline:
         if _edited_since(old, self.store.guide(course_id)):
             return "You edited this guide while it was written again, so yours was kept."
         self.store.save_guide(course_id, guide.engine, guide.ai_part() if guide.engine != "rules" else None, markdown)
+        if not self.config["course_guides"]:
+            return "This guide is in JotAlong. To add it to your notes as a file, press Save to notes app."
         try:
             return self.export_guide(course_id).message
         except ExportError as error:

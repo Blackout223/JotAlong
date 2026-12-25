@@ -14,6 +14,7 @@ from jotalong_core.exams import BUILT_IN
 from jotalong_core.media import shown_size
 from jotalong_core.models import Concept, Cue, Item, Note, Question, Topic
 from PIL import Image
+from test_course import DEPLOYMENTS, PODS, add
 from test_server import LESSON, TALK, client, cues, until  # noqa: F401
 
 FIX = [{"wrong": "cube control", "right": "kubectl"}]
@@ -171,5 +172,43 @@ def test_timestamps_are_off_until_somebody_turns_them_on(tmp_path):
     assert config["timestamps"] is False and config["engine"] == "ai", "0.4 stored every setting, chosen or not"
     config.update({"timestamps": True})
     assert Config(tmp_path)["timestamps"] is True
+
+
+def test_settings_of_0_5_0_stop_adding_course_guides(tmp_path):
+    (tmp_path / "settings.json").write_text(json.dumps({"course_guides": True, "timestamps": True, "format": 5}))
+    config = Config(tmp_path)
+    assert config["course_guides"] is False and config["timestamps"] is True
+    config.update({"course_guides": True})
+    assert Config(tmp_path)["course_guides"] is True
+
+
+def test_a_course_gets_no_extra_file_until_somebody_asks(app):
+    add(app, "Kubernetes", 1, "Pods", PODS)
+    lesson = add(app, "Kubernetes", 2, "Deployments", DEPLOYMENTS)
+    folder = Path(app.config["notes_dir"])
+    files = lambda: sorted(p.name for p in folder.rglob("*.md"))  # noqa: E731
+    lessons = files()
+    course = app.store.courses()[0]["id"]
+    assert len(lessons) == 2 and app.store.guide(course) is None
+
+    app.pipeline.request_guide(course)
+    app.pipeline.drain()
+    assert files() == lessons, "a guide to look at in JotAlong is no file either"
+    assert "press Save to notes app" in app.store.guide(course)["message"]
+    app.pipeline.restyle_all()
+    app.pipeline.drain()
+    assert files() == lessons and "changed since" in app.store.guide(course)["message"]
+    written = Path(app.pipeline.export_guide(course).target)
+    assert "Course guide" in written.name
+    written.unlink()
+    app.pipeline.restyle_all()
+    app.pipeline.request_note(lesson)
+    app.pipeline.save_missing()
+    app.pipeline.drain()
+    assert files() == lessons, "a deleted guide does not come back"
+
+
+def test_a_screenshot_size_must_be_known(tmp_path):
+    config = Config(tmp_path)
     with pytest.raises(ValueError, match="screenshot_size"):
         config.update({"screenshot_size": "huge"})

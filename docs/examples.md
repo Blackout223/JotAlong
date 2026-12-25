@@ -60,7 +60,8 @@ file could not be read, the note says so, as it does here.
 
 ## 4. A guide for the whole course
 
-After the second lesson of a course, JotAlong writes a guide that joins them, and updates it with every new one:
+If you want one, JotAlong joins the lessons of a course in a guide. You [ask for it](user-guide.md#course-guides-and-the-library), so your
+notes folder gets no extra file by itself:
 
 ![The guide of the cyber security course, with its lessons and key concepts](images/course-guide.png)
 

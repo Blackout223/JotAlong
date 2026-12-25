@@ -148,7 +148,7 @@ async function refreshSide() {
   $("courses").replaceChildren(
     ...[...courses].flatMap(([course, items]) => [
       h("h2", {}, course),
-      ids.has(course) && entry(`#/course/${ids.get(course)}`, "Course guide", "guide"),
+      ids.has(course) && entry(`#/course/${ids.get(course)}`, "Whole course", "guide"),
       ...items
         .toSorted((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9) || a.id - b.id)
         .map((l) => entry(`#/lesson/${l.id}`, lessonName(l))),
@@ -659,7 +659,8 @@ async function coursePage(id) {
   if (written) body.append(render(guide.markdown, frameNode));
   else {
     body.append(h("p", { className: "lead" }, course.notes
-      ? "A course guide joins the notes of all lessons: concepts, commands, files, diagrams, takeaways and questions."
+      ? "A course guide joins the notes of all lessons: concepts, commands, files, diagrams, takeaways and questions. " +
+        "It is optional, and is not a file in your notes app unless you save it there."
       : "Write the note of at least one lesson first."));
   }
   const line = h("p", { className: "meta" });
@@ -1132,8 +1133,9 @@ async function settingsPage() {
     })),
     field("Cover", choose("notes_scope", [["watched", "Only the parts I watched"], ["full", "The whole lesson when captions allow it"]])),
     check("auto_generate", "Write the note when a lesson ends"),
-    check("course_guides", "Keep a guide for every course with two or more notes",
-      ai ? "Updates use rules only, so they are quick. Open the course and choose Write again to let the AI model rewrite its part." : ""),
+    check("course_guides", "Also add a Course guide to my notes",
+      "This puts an extra file, called Course guide, next to your lesson notes. It sums up all lessons of a course, and is written once a course has two notes. " +
+      "Without this, you only get your lesson notes. Unticking it leaves files that are already there, so delete those yourself."),
     field("Minutes without playback before a lesson counts as ended", text("idle_minutes", { type: "number", min: 1, max: 120 }))),
   ai && h("fieldset", {},
     h("legend", {}, "AI model"),

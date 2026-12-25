@@ -16,7 +16,7 @@ DEFAULTS: dict[str, Any] = {
     "language": "en",
     "notes_scope": "watched",  # watched | full
     "auto_generate": True,
-    "course_guides": True,  # keep a guide for every course with two or more notes
+    "course_guides": False,  # add a guide to the notes app for every course with two or more notes
     "idle_minutes": 3,
     "speech": "auto",  # auto | off | plugin name. Only used when a video has no captions.
     "whisper_model": "base",
@@ -46,7 +46,7 @@ DEFAULTS: dict[str, Any] = {
 }
 OLD_NAMES = ("LessonCairn", "AutoNotes")  # what the app was called in December 2026, newest first
 PATHS = {"notes_dir", "obsidian_vault", "logseq_graph", "path_template", "attachments_template"}
-FORMAT = "format"  # in the settings file: the version of JotAlong that it follows, as 5 for 0.5
+FORMAT = "format"  # in the settings file: the version of JotAlong that it follows, as 5 for 0.5.0 and 6 for 0.5.1
 SECRET_KEYS = {"joplin_token", "provider_key"}
 HIDDEN = "••••••"
 
@@ -86,9 +86,11 @@ class Config:
             try:
                 stored = json.loads(self.path.read_text("utf-8"))
                 self._values = {k: v for k, v in stored.items() if k in DEFAULTS}
-                # Up to 0.4 every save stored all settings, so this one says nothing about what the person chose.
+                # A save stores all settings, so an old default in the file says nothing about what the person chose.
                 if stored.get(FORMAT, 0) < 5:
                     self._values.pop("timestamps", None)
+                if stored.get(FORMAT, 0) < 6:
+                    self._values.pop("course_guides", None)
             except (ValueError, AttributeError):
                 self.path.replace(self.path.with_suffix(".broken.json"))
 
@@ -115,7 +117,7 @@ class Config:
         changes = {k: v.strip().strip("\"'").strip() if k in PATHS else v for k, v in changes.items()}
         with self._lock:
             self._values.update({k: v for k, v in changes.items() if not (k in SECRET_KEYS and v == HIDDEN)})
-            _write_private(self.path, json.dumps({**self._values, FORMAT: 5}, indent=2, ensure_ascii=False))
+            _write_private(self.path, json.dumps({**self._values, FORMAT: 6}, indent=2, ensure_ascii=False))
 
     @property
     def notes_dir(self) -> Path:

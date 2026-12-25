@@ -61,6 +61,7 @@ def test_a_model_adds_themes_and_its_inventions_are_labelled(course):
 
 
 def test_a_new_lesson_does_not_cost_a_model_run(course):
+    course.config.update({"course_guides": True})
     write(course)
     course.config.update({"engine": "rules"})
     add(course, "Kubernetes", 3, "EKS", AWS)

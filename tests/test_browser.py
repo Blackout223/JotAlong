@@ -367,6 +367,7 @@ def test_course_guide_and_library(browser, live):
     from test_course import APPLY, DEPLOYMENTS, PODS, add
 
     store, pipeline = live[2].store, live[2]
+    pipeline.config.update({"course_guides": True})
     lesson = lambda **info: store.open_lesson({"url": "https://learn.test/1", **info})  # noqa: E731
     worker = SimpleNamespace(request_note=pipeline.request_note, drain=lambda: None)
     app = SimpleNamespace(store=store, pipeline=worker, lesson=lesson)
@@ -376,7 +377,7 @@ def test_course_guide_and_library(browser, live):
     page = pair(context, live)
     course = wait_for(lambda: next((c for c in get(live, "courses") if c["state"] == "done"), None), what="the guide")
     page.reload()
-    page.click("text=Course guide")
+    page.click("text=Whole course")
     page.wait_for_selector("h1:has-text('Kubernetes: course guide')")
     assert page.locator("main a:has-text('1. Pods')").first.get_attribute("href").startswith("#/lesson/")
     page.click("text=Test yourself")

@@ -150,6 +150,27 @@ class Relation:
 
 
 @dataclass
+class Comparison:
+    """Similar things next to each other. Without rows, the table shows what each one is."""
+
+    things: list[str]
+    rows: list[list[str]] = field(default_factory=list)  # [aspect, one value for each thing]
+
+
+@dataclass
+class Practice:
+    """A task to do after the lesson. Only an AI model writes these, when the person asks for one."""
+
+    title: str
+    steps: list[str]
+    check: str = ""  # how to see that it worked
+    needs: str = ""
+    clean_up: str = ""
+    costs: bool = False
+    unknown: list[str] = field(default_factory=list)  # commands that the lesson never showed
+
+
+@dataclass
 class Note:
     title: str
     engine: str
@@ -164,6 +185,8 @@ class Note:
     questions: list[Question] = field(default_factory=list)
     flashcards: list[Question] = field(default_factory=list)
     relations: list[Relation] = field(default_factory=list)
+    comparisons: list[Comparison] = field(default_factory=list)
+    practice: Practice | None = None
     visuals: list[Visual] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -188,6 +211,8 @@ class Note:
             Concept(x["term"], _build(Item, x["definition"]), x.get("simpler", "")) for x in raw.get("concepts", [])
         ]
         note.relations = [_build(Relation, x) for x in raw.get("relations", [])]
+        note.comparisons = [_build(Comparison, x) for x in raw.get("comparisons", [])]
+        note.practice = _build(Practice, raw["practice"]) if raw.get("practice") else None
         note.visuals = [_build(Visual, x) for x in raw.get("visuals", [])]
         note.topics = [
             _build(

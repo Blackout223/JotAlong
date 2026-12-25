@@ -16,6 +16,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from jotalong_basic.compare import find_comparisons
 from jotalong_basic.engine import RulesEngine, ask
 from jotalong_basic.extract import distinct, is_chatter
 from jotalong_basic.slides import Slide, read_slides
@@ -25,11 +26,13 @@ from jotalong_core import plugins
 from jotalong_core.course import Guide, Theme, mentions, term_key, term_links, used_terms
 from jotalong_core.models import (
     Code,
+    Comparison,
     Concept,
     Frame,
     Item,
     LessonData,
     Note,
+    Practice,
     Question,
     Relation,
     Topic,
@@ -140,6 +143,10 @@ class AiEngine:
             log.warning("the summary was unusable: %s", type(error).__name__)
             note.overview, note.takeaways, note.questions = rules.overview, rules.takeaways, rules.questions
             failed += 1
+        try:
+            self._compare(provider, data, note, source, rules)
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            log.warning("the table was unusable: %s", type(error).__name__)
         told = " ".join(i.text for i in note.overview)
         for topic in note.topics:
             if topic.summary and (
@@ -209,9 +216,10 @@ class AiEngine:
             written += [f"- {p.text}" for p in topic.points]
         written += [f"- {c.term}: {c.definition.text}" for c in note.concepts]
         terms = [c.term for c in note.concepts]
+        notes = "\n".join(written)[:12000]
         answer = provider.ask(
             prompts.FINAL_SYSTEM,
-            prompts.final_prompt(data.lesson.title, data.lesson.course, "\n".join(written)[:12000], terms, before),
+            prompts.final_prompt(data.lesson.title, data.lesson.course, notes, terms, before),
             prompts.final_schema(terms),
         )
         dropped = 0
@@ -242,6 +250,89 @@ class AiEngine:
                 dropped += 1
         note.relations += _read_relations(answer.get("relations", []), source)
         return dropped
+
+    def _compare(self, provider: Any, data: LessonData, note: Note, source: Source, rules: Note) -> None:
+        """Put things that the lesson contrasts next to each other. The rules choose them, the model fills the table."""
+        texts = [s.text for s in source.sentences]
+        note.comparisons = find_comparisons(note.title, texts, note.concepts)
+        # A term that is only talked about, and never defined, can be compared all the same.
+        known = {term_key(c.term) for c in note.concepts}
+        named = [
+            Concept(k, Item("It is talked about in this lesson.")) for k in rules.keywords if term_key(k) not in known
+        ]
+        for found in find_comparisons(note.title, texts, [*note.concepts, *rules.concepts, *named])[:1]:
+            keys = [term_key(t) for t in found.things]
+            about = [any(mentions(k, term_key(x)) for k in keys) for x in texts]
+            # The sentence after one that names a thing often says more about it.
+            near = [x for n, x in enumerate(texts) if about[n] or n and about[n - 1]][:40]
+            if sum(about) < 3:
+                continue
+            answer = provider.ask(
+                prompts.COMPARE_SYSTEM,
+                prompts.compare_prompt(found.things, near),
+                prompts.compare_schema(len(found.things)),
+            )
+            if table := _read_comparison(answer, found.things, note, source):
+                others = [c for c in note.comparisons if not {term_key(t) for t in c.things} & set(keys)]
+                note.comparisons = [table, *others]
+
+    def _ready(self) -> Any:
+        """The model for something that the person asked for now, so a problem is told instead of worked around."""
+        provider_class = plugins.load("providers").get(self.settings["provider"])
+        if provider_class is None:
+            raise ProviderError(f"The AI service {self.settings['provider']} is not installed.")
+        provider = provider_class(self.settings)
+        ready, message = provider.check()
+        if not ready:
+            raise ProviderError(message)
+        return provider
+
+    def answer(self, question: str, notes: list[str]) -> tuple[str, list[int]]:
+        """Answer from numbered notes. Returns the answer, empty when they do not hold one, and the notes it is from."""
+        try:
+            answer = self._ready().ask(
+                prompts.ANSWER_SYSTEM, prompts.answer_prompt(question, notes), prompts.ANSWER_SCHEMA
+            )
+            if not answer["covered"]:
+                return "", []
+            source = Source([Sentence(text, n, n) for n, text in enumerate(notes, 1)])
+            text = re.sub(r"\s*\[\d+(?:, ?\d+)*\]", "", str(answer["reply"])).strip()
+            kept = [x for x in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text) if source.supports(x, 0.55)]
+            used = [int(n) for n in answer["taken_from"] if 0 < int(n) <= len(notes)]
+            used += [int(n) for x in kept if (n := source.locate(x)) is not None]
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            log.warning("the answer was unusable: %s", type(error).__name__)
+            return "", []
+        return " ".join(kept), sorted(set(used)) if kept else []
+
+    def practice(self, data: LessonData, note: Note) -> Practice:
+        written = [i.text for i in note.overview]
+        for topic in note.topics:
+            written += [f"## {topic.title}", *(f"- {p.text}" for p in topic.points)]
+        written += [f"- {c.term}: {c.definition.text}" for c in note.concepts]
+        commands = [c.code for c in note.commands]
+        prompt = prompts.practice_prompt(
+            data.lesson.title, data.lesson.course, "\n".join(written)[:9000], commands[:20]
+        )
+        try:
+            answer = self._ready().ask(prompts.PRACTICE_SYSTEM, prompt, prompts.PRACTICE_SCHEMA)
+            steps = [re.sub(r"^\s*(?:step )?\d+[.):]\s*", "", str(s), flags=re.I).strip() for s in answer["steps"]]
+            made = Practice(
+                str(answer["aim"]).strip(),
+                [" ".join(s.split()) for s in steps if s],
+                " ".join(str(answer["success"]).split()),
+                " ".join(str(answer["bring"]).split()),
+                " ".join(str(answer.get("undo", "")).split()),
+            )
+            # A model forgets this easily, and a cloud bill is worse than a warning too many.
+            made.costs = answer.get("will_cost_money") is True or bool(_PAID.search(f"{made.title} {made.needs}"))
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            log.warning("the task was unusable: %s", type(error).__name__)
+            raise ProviderError("The model did not write a usable task. Try again.") from None
+        if not made.title or len(made.steps) < 3:
+            raise ProviderError("The model did not write a usable task. Try again.")
+        made.unknown = _not_shown(made, data, note)
+        return made
 
     def _describe(self, provider: Any, data: LessonData, note: Note) -> None:
         """Look at the pictures that text recognition cannot explain: diagrams first, then those you took."""
@@ -463,6 +554,42 @@ def _read_relations(entries: list[dict[str, Any]], source: Source) -> list[Relat
             seen.add(pair)
             out.append(Relation(a, relation, b, "ai"))
     return out
+
+
+def _read_comparison(answer: dict[str, Any], things: list[str], note: Note, source: Source) -> Comparison | None:
+    """Keep the cells that the lesson backs, and the rows that still say something."""
+    meaning = {term_key(c.term): c.definition.text for c in note.concepts}
+    rows: list[list[str]] = []
+    for entry in answer["rows"]:
+        aspect = str(entry["aspect"]).strip().rstrip(":")
+        if not aspect or len(aspect.split()) > 6:
+            continue
+        cells = []
+        for n, thing in enumerate(things):
+            text = str(entry[f"column_{n + 1}"]).strip().rstrip(".")
+            others = [x for x in things if x != thing]
+            backed = len(text.split()) <= 14 and source.says_about(
+                text, thing, others, meaning.get(term_key(thing), "")
+            )
+            cells.append(source.right_names(text) if backed else "")
+        told = [term_key(c) for c in cells if c]
+        if len(told) > 1 and len(set(told)) > 1 and not any(set(cells) == set(r[1:]) for r in rows):
+            rows.append([aspect[:1].upper() + aspect[1:], *cells])
+    filled = all(any(row[n + 1] for row in rows) for n in range(len(things)))
+    # One row says no more than the definitions do.
+    return Comparison([t[:1].upper() + t[1:] for t in things], rows) if len(rows) > 1 and filled else None
+
+
+_PAID = re.compile(r"\b(?:AWS|Amazon|Azure|Google Cloud|GCP|EKS|AKS|GKE|EC2|cloud account)\b")
+_IN_CODE = re.compile(r"`([^`]+)`")
+
+
+def _not_shown(made: Practice, data: LessonData, note: Note) -> list[str]:
+    """The commands of a task that the lesson never showed or said. A model can get those wrong."""
+    seen = [c.text for c in data.cues] + [f.text for f in data.frames] + [c.code for c in note.commands + note.snippets]
+    flat = re.sub(r"\s+", " ", " ".join(seen)).lower()
+    used = [x for step in [*made.steps, made.check, made.clean_up] for x in _IN_CODE.findall(step)]
+    return [f"`{x}`" for x in dict.fromkeys(used) if " " in x and re.sub(r"\s+", " ", x).lower().strip() not in flat]
 
 
 def split_parts(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[int, int]]:

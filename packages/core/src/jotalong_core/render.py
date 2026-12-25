@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from .condense import condense
-from .models import Code, Frame, Item, Lesson, LessonData, Note, Relation, Visual
+from .models import Code, Concept, Frame, Item, Lesson, LessonData, Note, Practice, Relation, Visual
 from .templates import Template
 from .timeline import merge_ranges, stamp, to_sentences
 
@@ -56,6 +56,34 @@ def relation_line(relation: Relation) -> str:
     other = f"[{esc(title)}]({target})" if target.startswith("lesson:") else f"**{esc(relation.b)}**"
     label = " *(added by AI)*" if relation.origin == "extra" else ""
     return f"- **{esc(relation.a)}** {esc(relation.relation)} {other}{label}"
+
+
+def table(head: list[str], rows: list[list[str]]) -> str:
+    """The cells are Markdown already. Only what would end a cell too early is changed here."""
+
+    def line(cells: list[str]) -> str:
+        return "| " + " | ".join(re.sub(r"\s*\n\s*", " ", c).replace("|", "\\|") for c in cells) + " |"
+
+    return "\n".join([line(head), "|" + " --- |" * len(head), *map(line, rows)])
+
+
+def practice_text(practice: Practice) -> str:
+    out = [
+        "*Suggested by AI, not part of the lesson. Use only systems that are yours or that are made for practice.*",
+        f"**{esc(practice.title)}**",
+    ]
+    if practice.needs:
+        out.append(f"You need: {esc(practice.needs)}")
+    if practice.costs:
+        out.append("**This can cost money.** Look at the prices first, and remove everything afterwards.")
+    out.append("\n".join(f"{n}. {esc(step)}" for n, step in enumerate(practice.steps, 1)))
+    if practice.check:
+        out.append(f"**It worked when:** {esc(practice.check)}")
+    if practice.clean_up:
+        out.append(f"**Afterwards:** {esc(practice.clean_up)}")
+    if practice.unknown:
+        out.append("*The lesson did not show these, so check them first:* " + ", ".join(practice.unknown))
+    return "\n\n".join(out)
 
 
 def code_block(item: Code, source: str, output: bool = True, times: bool = True) -> str:
@@ -109,6 +137,8 @@ class Renderer:
     ) -> None:
         self.data, self.template, self.short, self.times = data, template, short, times
         self.note = condense(note) if short else note
+        # What a table explains is not explained again in the list of concepts.
+        self.tables = self.compared(self.note) if "comparisons" in template.sections else []
         self.lesson = data.lesson
         self.shots = choose_frames(data.frames, note, max_screenshots)
         # Screenshots that the short form leaves out of a topic do not come back at the end, unless you took them.
@@ -163,12 +193,17 @@ class Renderer:
         return "\n\n".join(out)
 
     def render(self) -> str:
-        out = [f"# {esc(self.lesson.title)}", self.header()]
-        for section in self.template.sections:
+        return "\n\n".join([f"# {esc(self.lesson.title)}", self.header(), *self.sections()]) + "\n"
+
+    def sections(self) -> list[str]:
+        out = []
+        wanted = self.template.sections
+        # The person asked for this one, so a template of their own that does not know it cannot hide it.
+        for section in wanted if "practice" in wanted else [*wanted, "practice"]:
             body = getattr(self, f"_{section}")()
             if body:
                 out.append(f"## {self.template.heading(section)}\n\n{body}")
-        return "\n\n".join(out) + "\n"
+        return out
 
     def header(self) -> str:
         lesson, note = self.lesson, self.note
@@ -209,9 +244,35 @@ class Renderer:
                 out.append(f"- {self.time(mark.t)} **Marked important:**{said}".replace("-  ", "- "))
         return "\n".join(out)
 
+    def compared(self, note: Note) -> list[tuple[list[Concept], list[list[str]], list[str]]]:
+        """The tables worth showing, as (concepts that the table explains, rows, things)."""
+        by_term = {c.term: c for c in note.concepts}
+        out = []
+        for c in note.comparisons:
+            if c.rows:
+                out.append(([], c.rows, c.things))
+            elif len(found := [by_term[t] for t in c.things if t in by_term]) > 1:
+                out.append((found, [], c.things))
+        return out
+
+    def _comparisons(self) -> str:
+        out = []
+        for concepts, rows, things in self.tables:
+            if rows:
+                head = ["", *(esc(t) for t in things)]
+                out.append(table(head, [[f"**{esc(a)}**", *(esc(v) or "-" for v in values)] for a, *values in rows]))
+            else:
+                cells = [[f"**{esc(c.term)}**", self.item(c.definition)] for c in concepts]
+                out.append(table(["", "What it is"], cells))
+        return "\n\n".join(out)
+
+    def _practice(self) -> str:
+        return practice_text(self.note.practice) if self.note.practice else ""
+
     def _concepts(self) -> str:
         out = []
-        for c in self.note.concepts:
+        shown = [c.term for concepts, *_ in self.tables for c in concepts]
+        for c in (c for c in self.note.concepts if c.term not in shown):
             out.append(f"- {self.item(c.definition, c.term)}")
             if c.simpler:
                 out.append(f"    - *In simpler words (added by AI):* {esc(c.simpler)}")

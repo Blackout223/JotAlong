@@ -55,6 +55,26 @@ class Source:
         kept = [p for p in parts if not self._mixed_up(p)]
         return text if len(kept) == len(parts) else " ".join(kept)
 
+    def says_about(self, value: str, thing: str, others: list[str], meaning: str = "") -> bool:
+        """Is this said about this thing? Sentences near it must not be about one of the others instead."""
+        bag = set(content_stems(value))
+        if not bag or not all(self._has(token) for token in _EXACT.findall(value)):
+            return False
+        own = set(content_stems(thing))
+        if len(bag & (set(content_stems(meaning)) | own)) / len(bag) >= 0.6:
+            return True
+        told: set[str] = set()
+        others_words = [set(content_stems(x)) - own for x in others]
+        for n, words in enumerate(self.bags):
+            if own <= words:
+                told |= words
+            if len(bag & words) / len(bag) < 0.6:
+                continue
+            around = words | (self.bags[n - 1] if n else set())  # "It opens a port", after the sentence that names it
+            if own <= words or own <= around and not any(o and o <= words for o in others_words):
+                return True
+        return bag <= told  # put together from several sentences about this thing
+
     def right_names(self, text: str) -> str:
         """Correct a name that was put together from two others, such as "LoadBalancer port" for NodePort.
 

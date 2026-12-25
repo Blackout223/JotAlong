@@ -54,6 +54,8 @@ def condense(note: Note) -> Note:
     note.examples = [x for x in _new(note.examples, facts) if len(x.text.split()) <= MAX_WORDS + 5][:MAX_EXAMPLES]
     note.questions = note.questions[:MAX_QUESTIONS]
     linked = [r for r in note.relations if r.b.startswith("lesson:")]
+    for c in note.comparisons:
+        c.rows = c.rows[:4]
     note.relations = (linked + [r for r in note.relations if r not in linked])[:MAX_RELATIONS]
     for command in note.commands:
         if command.explanation:

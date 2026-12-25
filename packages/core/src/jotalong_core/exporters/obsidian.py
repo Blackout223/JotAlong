@@ -9,7 +9,13 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from .base import FileExporter
+from ..course import term_key
+from .base import Bundle, FileExporter
+
+MAX_OWN = 8
+
+
+_IN_LINK = str.maketrans("[]|", "()/")  # signs that would end a link
 
 
 def find_vaults() -> list[str]:
@@ -86,8 +92,27 @@ class ObsidianExporter(FileExporter):
         """With the path, because every course can have a lesson called Introduction."""
         if target and target.is_relative_to(self.root()):
             name = self._link(target.with_name(target.stem), target.stem)
-        shown = re.sub(r"\\(.)", r"\1", text).translate(str.maketrans("[]|", "()/"))
+        shown = re.sub(r"\\(.)", r"\1", text).translate(_IN_LINK)
         return f"[[{name}|{shown}]]" if name else text
+
+    def own_notes(self, bundle: Bundle, path: Path) -> str:
+        """Links to notes in the vault that are named after a term of this lesson. Those notes are never changed."""
+        wanted = list(dict.fromkeys(k for t in bundle.terms if len(k := term_key(t)) > 1))
+        if not wanted or not self.settings.get("link_own_notes", True):
+            return ""
+        found: dict[str, list[Path]] = {}
+        for folder, inside, files in os.walk(self.root()):
+            # Hidden folders hold settings and deleted notes. A template is not a note about anything.
+            inside[:] = [d for d in inside if not d.startswith(".") and "template" not in d.lower()]
+            for name in files:
+                file = Path(folder, name)
+                if file.suffix.lower() == ".md" and file != path and str(file) not in bundle.ours:
+                    found.setdefault(term_key(file.stem), []).append(file)
+        files = [f for key in wanted for f in sorted(found.get(key, []))][:MAX_OWN]
+        if not files:
+            return ""
+        links = [f"- [[{self._link(f.with_suffix(''), f.stem)}|{f.stem.translate(_IN_LINK)}]]" for f in files]
+        return "\n\n## Your own notes on this\n\n" + "\n".join(links)
 
     def open_url(self, path: Path) -> str:
         file = path.relative_to(self.root()).with_suffix("").as_posix()

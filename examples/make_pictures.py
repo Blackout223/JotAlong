@@ -33,6 +33,7 @@ PICTURES = [
     ("library-concepts", "#/library/concepts", "", 700),
     ("library-commands", "#/library/commands", "", 700),
     ("search", "#/search/firewall", "", 560),
+    ("ask", "#/ask/What is the difference between a threat and a vulnerability?", "", 600),
     ("exam", "#/exam/1", "Services and networking", 560),
 ]
 

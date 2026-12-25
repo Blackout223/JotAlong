@@ -26,7 +26,7 @@ from .media import changed, is_blank, open_image, signature
 from .models import Cue, Lesson, LessonData, Note
 from .render import Renderer
 from .storage import Store
-from .templates import BUILT_IN, load_templates
+from .templates import BUILT_IN, LIVE, load_templates
 from .timeline import stamp, without_words
 
 log = logging.getLogger(__name__)
@@ -50,6 +50,7 @@ class Pipeline:
         self._threads: list[threading.Thread] = []
         self._asked: dict[int, float] = {}  # when each note was asked for
         self._late: set[int] = set()  # lessons with sound or screenshots that were read after their note was written
+        self.playing: dict[int, float] = {}  # where each video is now, which can be before the last part watched
         self._careful = False
         self._unfinished = ""
         self._recent_errors: deque[str] = deque(maxlen=20)
@@ -339,6 +340,7 @@ class Pipeline:
             )
         if self.store.lesson(lesson_id) is None:
             return  # deleted meanwhile
+        note.practice = Note.from_dict(before["data"]).practice if before else None  # it took a model minutes
         if _edited_since(before, self.store.note(lesson_id)):
             self._settle(lesson_id, "done", "You edited this note while it was written again, so yours was kept.")
             return
@@ -362,17 +364,56 @@ class Pipeline:
         look = {"length": length, "timestamps": times}
         self.store.save_note(data.lesson.id, note.engine, {**note.to_dict(), "look": look}, markdown)
 
-    def restyle(self, lesson_id: int, length: str, times: bool) -> str:
-        """Print a stored note again, shorter or longer or without times. Nothing is written anew, so it is instant."""
+    def draft(self, lesson_id: int) -> str:
+        """The notes so far, by the rules, for the page beside the video. Nothing is stored."""
+        data = self.store.lesson_data(lesson_id, "watched")
+        if sum(len(c.text.split()) for c in data.cues) < MIN_WORDS:
+            return ""
+        settings = self.config.all()
+        note = self.engines()["rules"](settings).generate(data)
+        return "\n\n".join(Renderer(data, note, LIVE, settings["max_screenshots"], True, True).sections())
+
+    def ai_engine(self) -> Any:
+        """The AI engine that was chosen, or None."""
+        cls = self.engines().get(self.config["engine"])
+        return cls(self.config.all()) if cls and cls.uses_ai else None
+
+    def practice(self, lesson_id: int) -> str:
+        """Let the model write a task for a lesson and add it to the note. This takes as long as the model needs."""
+        engine = self.ai_engine()
+        if not hasattr(engine, "practice"):
+            raise NoteError("A practice task needs an AI model. Choose With AI in the settings.")
+        before = self._changeable(lesson_id)
+        if before["edited"]:
+            raise NoteError("You edited this note, so nothing was added. Write it again first to get a practice task.")
+        data = self.store.lesson_data(lesson_id, self.config["notes_scope"])
+        made = engine.practice(data, Note.from_dict(before["data"]))
+        now = self._changeable(lesson_id)
+        if _edited_since(before, now):
+            raise NoteError("You edited this note while the task was written, so yours was kept.")
+        note = Note.from_dict(now["data"])
+        note.practice = made
+        look = now["data"].get("look") or {"length": "full", "timestamps": True}
+        return self._show(data, note, look["length"], look["timestamps"])
+
+    def _changeable(self, lesson_id: int) -> dict[str, Any]:
         lesson, stored = self.store.lesson(lesson_id), self.store.note(lesson_id)
         if not lesson or not stored:
             raise NoteError("This lesson has no note yet.")
         if lesson.state in ("queued", "processing"):
             raise NoteError("This note is being written. Try again when it is ready.")
+        return stored
+
+    def restyle(self, lesson_id: int, length: str, times: bool) -> str:
+        """Print a stored note again, shorter or longer or without times. Nothing is written anew, so it is instant."""
+        stored = self._changeable(lesson_id)
         data = self.store.lesson_data(lesson_id, self.config["notes_scope"])
-        self._save(data, Note.from_dict(stored["data"]), length, times)
+        return self._show(data, Note.from_dict(stored["data"]), length, times)
+
+    def _show(self, data: LessonData, note: Note, length: str, times: bool) -> str:
+        self._save(data, note, length, times)
         try:
-            return self.export(lesson_id).message
+            return self.export(data.lesson.id).message
         except (ExportError, OSError) as error:
             return f"Not exported: {error}"
 
@@ -567,6 +608,12 @@ class Pipeline:
             previous=self.store.export_record(lesson_id, destination),
             lesson_name=lambda n: self._lesson_name(n, destination),
             lesson_target=lambda n: self._lesson_target(n, destination),
+            terms=[
+                *(c["term"] for c in note["data"].get("concepts", [])),
+                *note["data"].get("tools", []),
+                *note["data"].get("keywords", [])[:8],
+            ],
+            ours=self.store.targets(destination),
         )
         result = cls(settings, self.store.home).export(bundle, force)
         self.store.save_export(lesson_id, destination, result.target, result.digest)
@@ -622,6 +669,7 @@ class Pipeline:
             "audio_waiting": waiting,
             "errors": list(self._recent_errors)[-3:],
             "speech_ready": self.transcriber() is not None,
+            "ai": self.ai_engine() is not None,
             "engines": [
                 {"name": n, "label": c.label, "uses_ai": c.uses_ai}
                 for n, c in sorted(self.engines().items(), key=lambda x: x[1].uses_ai)

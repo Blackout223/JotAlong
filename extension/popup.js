@@ -68,6 +68,10 @@ async function confirm(button, work, done) {
 }
 
 $("dashboard").onclick = () => send({ type: "dashboard" });
+$("live").onclick = async () => {
+  await send({ type: "live" });
+  window.close();
+};
 $("mark").onclick = (e) => confirm(e.target, act("mark"), "Marked");
 $("screenshot").onclick = (e) => confirm(e.target, act("screenshot"), "Saved");
 $("finish").onclick = (e) => confirm(e.target, act("finish"), "Writing the note");

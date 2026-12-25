@@ -10,12 +10,14 @@ HEADINGS = {
     "overview": "Overview",
     "marked": "Moments you marked",
     "concepts": "Key concepts",
+    "comparisons": "Side by side",
     "topics": "Lesson notes",
     "technical": "Technical notes",
     "examples": "Practical examples",
     "relations": "How the ideas connect",
     "takeaways": "Important takeaways",
     "questions": "Revision questions",
+    "practice": "Practice",
     "flashcards": "Flashcards",
     "timestamps": "Video timestamps",
     "screenshots": "Screenshots",
@@ -43,11 +45,13 @@ BUILT_IN = {
             "marked",
             "takeaways",
             "concepts",
+            "comparisons",
             "topics",
             "technical",
             "examples",
             "relations",
             "questions",
+            "practice",
             "timestamps",
             "screenshots",
         ],
@@ -55,14 +59,27 @@ BUILT_IN = {
     "concise": Template(
         "concise",
         "One page: overview, concepts, commands and takeaways.",
-        ["overview", "marked", "concepts", "technical", "takeaways"],
+        ["overview", "marked", "concepts", "comparisons", "technical", "takeaways", "practice"],
     ),
     "revision": Template(
         "revision",
         "For exam practice: takeaways, questions and flashcards first.",
-        ["overview", "takeaways", "questions", "flashcards", "concepts", "technical", "timestamps"],
+        [
+            "overview",
+            "takeaways",
+            "questions",
+            "flashcards",
+            "concepts",
+            "comparisons",
+            "technical",
+            "practice",
+            "timestamps",
+        ],
     ),
 }
+
+# What the page beside the video shows while the lesson is still going on.
+LIVE = Template("live", "", ["marked", "comparisons", "concepts", "topics", "technical"])
 
 
 def load_templates(home: Path) -> dict[str, Template]:

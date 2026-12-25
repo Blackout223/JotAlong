@@ -3,6 +3,8 @@ import { render } from "./markdown.js";
 
 const $ = (id) => document.getElementById(id);
 const view = $("view");
+const beside = location.search === "?live"; // the small window that the extension opens beside the video
+document.body.classList.toggle("beside", beside);
 
 // The access token arrives once in the address, then lives in this browser only.
 function takeKey(address) {
@@ -175,6 +177,7 @@ async function home(lessons) {
             await api("POST", `lessons/${watching.id}/write`);
             await route();
           }, "primary"),
+          button("Live notes", () => (location.hash = "#/live")),
           button("Open lesson", () => (location.hash = `#/lesson/${watching.id}`)))),
     );
   }
@@ -292,6 +295,12 @@ async function lessonPage(id, tab = "note") {
   const bar = h("div", { className: "bar" },
     write,
     note?.questions > 0 && button("Test yourself", () => (location.hash = `#/test/lesson/${id}`)),
+    note && status.ai && button("Practice task", async () => {
+      toast("The model is writing a task. This can take a few minutes, and you can go on meanwhile.");
+      const { message } = await api("POST", `lessons/${id}/practice`);
+      toast(message || "The task is at the end of the note, under Practice.");
+      if (mine === opened) await reload();
+    }),
     note && button("Edit", () => editor(`lessons/${id}/note`, note.markdown, body, () => lessonPage(id))),
     note && button("Save to notes app", () => send(`lessons/${id}`)),
     note && button("Anki cards", async () => {
@@ -706,6 +715,161 @@ async function search(query) {
       : h("p", { className: "lead" }, "Nothing found. Search looks at your notes, at everything said, and at code and text on screen."));
 }
 
+// Ask your notes
+
+const KINDS = { concept: "Definition", point: "In the note", code: "Command", said: "Said" };
+
+async function askPage(question) {
+  const mine = ++opened;
+  const input = h("input", { type: "search", value: question, required: true, maxLength: 500, autocomplete: "off",
+    placeholder: "What is the difference between a NodePort and a LoadBalancer?" });
+  input.setAttribute("aria-label", "Your question");
+  const answer = h("div", { role: "status" });
+  const list = h("div", { className: "library" });
+  view.replaceChildren(
+    h("h1", {}, "Ask your notes"),
+    h("p", { className: "lead" }, status.ai
+      ? "The AI model answers from your own lessons only, and shows which ones."
+      : "Shows the parts of your lessons that are closest to your question. With AI, a model also writes an answer from them."),
+    h("form", {
+      className: "ask",
+      onsubmit: (event) => {
+        event.preventDefault();
+        const next = `#/ask/${encodeURIComponent(input.value.trim())}`;
+        if (next === location.hash) askPage(input.value.trim());
+        else location.hash = next;
+      },
+    }, input, h("button", { className: "primary" }, "Ask")),
+    answer, list);
+  if (!question) return input.focus();
+  const { found } = await api("POST", "ask", { question });
+  if (mine !== opened) return;
+  const show = (used = []) => list.replaceChildren(
+    ...(found.length ? [h("h2", {}, used.length ? "From your lessons" : "Closest parts of your lessons")] : []),
+    ...found.map((p, n) => h("section", { className: used.length && !used.includes(n + 1) ? "minor" : "" },
+      h("p", {}, ...p.text.split("\n").flatMap((line, i) => (i ? [h("br"), line] : [p.kind === "code" ? h("code", {}, line) : line])),
+        p.added && h("em", {}, " (added by AI)")),
+      h("p", {}, h("small", {}, `${used.includes(n + 1) ? `[${n + 1}] ` : ""}${KINDS[p.kind]}: `, placeNode(p))))));
+  show();
+  if (!found.length) {
+    return answer.replaceChildren(h("p", {}, "Your lessons do not seem to cover this. Try the words that the lesson used."));
+  }
+  if (!status.ai) return;
+  answer.replaceChildren(h("p", { className: "meta" }, "The model is reading these parts…"));
+  try {
+    const reply = await api("POST", "ask", { question, answer: true });
+    if (mine !== opened) return;
+    if (reply.answer) {
+      answer.replaceChildren(h("section", { className: "now" }, h("p", {}, reply.answer),
+        h("p", { className: "meta" }, `Written by AI from ${reply.used.map((n) => `[${n}]`).join(" ")} below. Check what matters.`)));
+      show(reply.used);
+    } else {
+      answer.replaceChildren(h("p", { className: "meta" }, reply.problem || "The model found no answer that your notes back. These parts are the closest."));
+    }
+  } catch (error) {
+    if (mine === opened) answer.replaceChildren(h("p", { className: "problem" }, error.message));
+  }
+}
+
+// Beside the video: what the notes say so far
+
+async function livePage() {
+  const mine = ++opened;
+  const title = h("h1", {}, "Live notes");
+  const place = h("p", { className: "meta", role: "status" });
+  const lines = h("ul", { className: "lines live-lines" });
+  const notes = h("div", { className: "note" });
+  const text = h("input", { id: "live-note", autocomplete: "off", maxLength: 5000, required: true });
+  let lesson, data, drawn = "", seen = "", nextDraft = 0;
+  const mark = async (t, kind, words = "") => {
+    await api("POST", `capture/${lesson.id}/mark`, { t, kind, text: words });
+    nextDraft = 0;
+    await look();
+  };
+  const here = () => data.position;
+  const tools = h("div", { hidden: true },
+    h("div", { className: "bar" }, button("Mark this moment", () => mark(here(), "important"), "primary")),
+    h("form", {
+      className: "ask",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        try {
+          await mark(here(), "note", text.value.trim());
+          text.value = "";
+        } catch (error) {
+          toast(error.message);
+        }
+      },
+    }, text, h("button", {}, "Add")),
+    h("h2", {}, "Just said"), lines);
+  text.setAttribute("aria-label", "Add your own note at this moment");
+  text.placeholder = "Your own note";
+  view.replaceChildren(title, place, tools, notes);
+
+  const star = (l) => {
+    const known = data.marks.find((m) => m.kind === "important" && Math.abs(m.t - l.t) < 0.5);
+    const node = button(known ? "★" : "☆", async () => {
+      if (!known) return mark(l.t, "important");
+      await api("DELETE", `lessons/${lesson.id}/marks/${known.id}`);
+      nextDraft = 0;
+      await look();
+    }, "star");
+    node.setAttribute("aria-label", known ? "Remove the star" : "Star this line");
+    node.setAttribute("aria-pressed", String(Boolean(known)));
+    return node;
+  };
+
+  async function look() {
+    const lessons = await api("GET", "lessons");
+    const now = lessons.filter((l) => l.state === "watching").sort((a, b) => b.updated.localeCompare(a.updated))[0];
+    if (mine !== opened) return;
+    if (!now) {
+      tools.hidden = true;
+      const last = lesson && lessons.find((l) => l.id === lesson.id);
+      place.replaceChildren(last
+        ? h("span", {}, `${stateText(last)}. `, h("a", { href: `#/lesson/${last.id}` }, "Open the note"))
+        : "No lesson is playing. Start a video, and its notes appear here.");
+      return;
+    }
+    if (now.id !== lesson?.id) {
+      drawn = seen = "";
+      nextDraft = 0;
+      notes.replaceChildren();
+    }
+    lesson = now;
+    data = await api("GET", `lessons/${lesson.id}`);
+    if (mine !== opened) return;
+    title.textContent = lesson.title;
+    tools.hidden = false;
+    place.textContent = `${clock(data.position)}${lesson.duration ? ` of ${clock(lesson.duration)}` : ""}. ` +
+      (data.transcript.length ? "These notes grow while you watch. The final ones are written at the end." : "Nothing that was said has arrived yet. Turn captions on in the player.");
+    const recent = data.transcript.filter((l) => l.t <= here() + 1).slice(-4).reverse();
+    const state = JSON.stringify([recent, data.marks]);
+    if (state !== seen) {
+      seen = state;
+      lines.replaceChildren(...recent.map((l) => h("li", {}, star(l), h("span", {}, l.text))));
+    }
+    if (Date.now() < nextDraft) return;
+    nextDraft = Date.now() + 10000;
+    const { markdown } = await api("GET", `lessons/${lesson.id}/draft`);
+    if (mine !== opened || markdown === drawn) return;
+    drawn = markdown;
+    notes.replaceChildren(...(markdown ? [render(markdown, frameNode)] : []));
+  }
+
+  const again = async () => {
+    if (mine !== opened) return;
+    try {
+      if (!document.hidden) await look();
+    } catch (error) {
+      if (error instanceof NoKey) return route();
+      place.textContent = error.message;
+    }
+    if (mine === opened) setTimeout(again, 2000);
+  };
+  await again();
+}
+
 // Settings
 
 async function settingsPage() {
@@ -729,8 +893,12 @@ async function settingsPage() {
 
   const only = {
     markdown: [field("Notes folder", text("notes_dir", { placeholder: notes_dir }), "Leave empty to use the folder shown.")],
-    obsidian: [field("Obsidian vault", text("obsidian_vault", { placeholder: vaults[0] || "/path/to/your/vault" }),
-      vaults.length ? `Found on this computer: ${vaults.join(", ")}` : "The folder that Obsidian opens.")],
+    obsidian: [
+      field("Obsidian vault", text("obsidian_vault", { placeholder: vaults[0] || "/path/to/your/vault" }),
+        vaults.length ? `Found on this computer: ${vaults.join(", ")}` : "The folder that Obsidian opens."),
+      check("link_own_notes", "Link to my own notes",
+        "When a note of yours is named after something in the lesson, such as Phishing, the new note links to it. Your notes are not changed."),
+    ],
     logseq: [field("Logseq graph folder", text("logseq_graph"), "File graphs only. Database graphs are not supported yet.")],
     joplin: [
       field("Joplin address", text("joplin_url")),
@@ -888,10 +1056,12 @@ async function route() {
   try {
     const lessons = await refreshSide();
     if (mine !== latest) return;
-    if (page === "lesson") await lessonPage(Number(arg));
+    if (page === "live" || (beside && !page)) await livePage();
+    else if (page === "lesson") await lessonPage(Number(arg));
     else if (page === "course") await coursePage(Number(arg));
     else if (page === "test") await testPage(arg === "course" ? "course" : "lesson", Number(number));
     else if (page === "review") await testPage("review");
+    else if (page === "ask") await askPage(decodeURIComponent(arg));
     else if (page === "exams") await examsPage();
     else if (page === "exam") await examPage(Number(arg));
     else if (page === "library") await libraryPage(LIBRARY[arg] ? arg : "concepts");
@@ -905,6 +1075,16 @@ async function route() {
   }
 }
 
+// The window beside the video keeps showing the live notes, so a link opens in the browser itself.
+if (beside) {
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#/"]');
+    if (!link) return;
+    event.preventDefault();
+    window.open(`/${link.getAttribute("href")}`, "_blank", "noopener");
+  });
+}
+
 window.addEventListener("hashchange", () => {
   takeKey(location.hash); // pasted into a tab that already shows the dashboard, which does not load it again
   route();
@@ -912,6 +1092,6 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 setInterval(() => {
-  if (!document.hidden && !$("key-address") && (location.hash === "#/" || !location.hash)) route();
+  if (!beside && !document.hidden && !$("key-address") && (location.hash === "#/" || !location.hash)) route();
 }, 4000);
 route();

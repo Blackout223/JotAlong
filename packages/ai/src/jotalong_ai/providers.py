@@ -8,11 +8,12 @@ from pathlib import Path
 from typing import Any
 
 from jotalong_core.net import HttpError, call, is_local
+from jotalong_core.pipeline import NoteError
 
 TIMEOUT = 1200  # a laptop without a GPU can need minutes for one long answer
 
 
-class ProviderError(Exception):
+class ProviderError(NoteError):
     """The model could not be used. The message is shown to the person as it is."""
 
 

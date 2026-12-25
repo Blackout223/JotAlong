@@ -380,6 +380,9 @@ class Store:
             "INSERT INTO marks (lesson_id, t, kind, text) VALUES (?,?,?,?)", lesson_id, t, kind, text
         ).lastrowid
 
+    def delete_mark(self, lesson_id: int, mark_id: int) -> None:
+        self.run("DELETE FROM marks WHERE id = ? AND lesson_id = ?", mark_id, lesson_id)
+
     def marks(self, lesson_id: int) -> list[Mark]:
         rows = self.rows("SELECT id, t, kind, text FROM marks WHERE lesson_id = ? ORDER BY t", lesson_id)
         return [Mark(**r) for r in rows]
@@ -504,11 +507,30 @@ class Store:
             limit,
         )
 
+    def heard(self, words: list[str], limit: int) -> list[dict[str, Any]]:
+        """Lines of transcripts with any of these words, the closest first."""
+        if not words:
+            return []
+        return self.rows(
+            "SELECT lesson_id FROM search WHERE search MATCH ? AND kind = 'transcript' ORDER BY bm25(search) LIMIT ?",
+            " OR ".join(f'"{w}"' for w in words),
+            limit,
+        )
+
     # Exports
 
     def export_record(self, lesson_id: int, destination: str) -> dict[str, Any] | None:
         rows = self.rows("SELECT * FROM exports WHERE lesson_id = ? AND destination = ?", lesson_id, destination)
         return rows[0] if rows else None
+
+    def targets(self, destination: str) -> set[str]:
+        """Every file that was written to a destination, guides included."""
+        rows = self.rows(
+            "SELECT target FROM exports WHERE destination = ?1 UNION SELECT target FROM guide_exports"
+            " WHERE destination = ?1",
+            destination,
+        )
+        return {r["target"] for r in rows}
 
     def save_export(self, lesson_id: int, destination: str, target: str, digest: str) -> None:
         self.run(

@@ -28,6 +28,16 @@ The note is written when the video ends, or three minutes after you stop watchin
 
 **Turn captions on if the site has them.** They are more accurate than any speech recognition. On YouTube they must be visible.
 
+### Live notes beside the video
+
+Click the JotAlong button and choose **Live notes beside the video**. A narrow window opens where the notes grow while you watch.
+There you can:
+
+- press the **star** next to something that was just said, so that it ends up under **Moments you marked**
+- press **Mark this moment**, or type a note of your own
+
+These notes are written without AI, so they appear quickly. The final note is written at the end, with AI if you chose that.
+
 ### Videos without captions
 
 1. Start JotAlong and type `y` when it asks about videos without captions.
@@ -46,6 +56,30 @@ They change the note at once, also in your notes app, and nothing is lost: you c
 
 To choose for every new note, open **Settings**. **Use this length and timestamps for all my notes** changes the ones you already
 have. A note that you edited is left alone.
+
+**Similar things stand side by side.** When a lesson explains things that are alternatives, such as NodePort and LoadBalancer, the note
+gets a small table under **Side by side**. With AI, the table compares them point by point, and an empty cell means that the lesson did
+not say it. Without AI, it only puts the definitions next to each other, and only when the lesson contrasts them, lists them as types
+of one thing, or their names share a word, such as symmetric and asymmetric encryption.
+
+## Ask your notes
+
+Open **Ask your notes** and type a question, such as "What is the difference between a threat and a vulnerability?". You see the parts of
+your lessons that are closest, each with a link to the lesson and the time.
+
+With AI, the model also writes an answer from those parts and says which ones it used. It gets nothing else to work with, and a
+sentence that your notes do not back is left out. If your lessons do not cover the question, JotAlong says so.
+
+![A question with the closest parts of the lessons below it](images/ask.png)
+
+## Get a practice task (With AI)
+
+Open a lesson and press **Practice task**. The model writes a small task with steps and a way to see that it worked, and adds it to the
+note under **Practice**. This takes a few minutes without a graphics card, and you can go on meanwhile.
+
+- The task is the model's own idea, so it can be wrong. Commands that the lesson did not show are listed below it: check those first.
+- Use only systems that are yours or that are made for practice.
+- Press the button again for another task. Writing the note again keeps it. A note that you edited is not changed.
 
 ## Test yourself
 
@@ -123,6 +157,10 @@ The folder alone is enough: `Study/Security+` means the same as `Study/Security+
 
 **Notes you already have are never changed.** If one has the same name, the new note gets `(2)` after its name. JotAlong cannot add to
 an existing note. Link to the new note from yours instead, by typing `[[` and its name.
+
+**New notes link to your own.** When a note in your vault is named after something in the lesson, such as `Phishing`, the new note lists it
+under **Your own notes on this**, and Obsidian shows the link on your note too. The name must be the same, apart from capitals and a plural.
+To turn this off, open **Settings** and untick **Link to my own notes**.
 
 - The course guide links to each lesson note, and terms link to the lesson that explained them.
 - Questions fold open, so you can test yourself.

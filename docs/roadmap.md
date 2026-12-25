@@ -27,6 +27,14 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Exams: which objectives your notes cover, and what is missing
 - [x] With AI: a short reason below a point, and names corrected that the model mixed up
 
+## Done in 0.4, use what you learned
+
+- [x] Similar things side by side in a table
+- [x] Ask your notes, with links to the lessons, and an answer with AI
+- [x] New notes in Obsidian link to notes that you already had
+- [x] With AI: a practice task for a lesson
+- [x] Live notes beside the video, with stars
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its entry in `platforms.js`

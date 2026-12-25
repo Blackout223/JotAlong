@@ -80,6 +80,21 @@ export function render(source, frame) {
         box.className = "callout";
         root.append(box);
       }
+    } else if (line.startsWith("| ") && /^\|( --- \|)+$/.test(lines[i + 1] || "")) {
+      const cells = (row) => row.slice(1, -1).split(/(?<!\\)\|/).map((c) => inline(c.trim().replace(/\\\|/g, "|"), frame));
+      const head = cells(line);
+      const body = [];
+      for (i += 2; i < lines.length && lines[i].startsWith("| "); i++) body.push(cells(lines[i]));
+      const table = el("table",
+        el("thead", el("tr", ...head.map((c) => el("th", ...c)))),
+        el("tbody", ...body.map((row) => el("tr", ...row.map((c) => el("td", ...c))))));
+      const box = el("div", table); // a wide table scrolls by itself
+      box.className = "table";
+      root.append(box);
+    } else if (/^\d+\. /.test(line)) {
+      const list = el("ol");
+      while (i < lines.length && /^\d+\. /.test(lines[i])) list.append(el("li", ...inline(lines[i++].replace(/^\d+\. /, ""), frame)));
+      root.append(list);
     } else if (/^\s*[-*] /.test(line)) {
       const list = el("ul");
       while (i < lines.length && /^\s*[-*] /.test(lines[i])) {
@@ -94,7 +109,7 @@ export function render(source, frame) {
       root.append(list);
     } else {
       const body = [];
-      while (i < lines.length && lines[i].trim() && !/^(#{1,6} |>|`{3}|\s*[-*] )/.test(lines[i])) body.push(lines[i++]);
+      while (i < lines.length && lines[i].trim() && !/^(#{1,6} |>|`{3}|\s*[-*] |\d+\. |\| )/.test(lines[i])) body.push(lines[i++]);
       if (!body.length) body.push(lines[i++]);
       root.append(el("p", ...inline(body.join(" "), frame)));
     }

@@ -232,6 +232,37 @@ def test_without_a_line_the_edits_in_obsidian_are_still_safe(ready):
     assert app.pipeline.export(lesson).status == "kept" and renamed.read_text() == "my own file"
 
 
+def test_new_notes_link_to_the_notes_a_person_already_has(ready):
+    app, lesson = ready
+    vault = app.home / "vault"
+    own = {"Security/IAM roles.md": "Mine.", "IAM role.md": "", ".trash/IAM role.md": "", "Templates/IAM role.md": ""}
+    for name, text in own.items():
+        (vault / name).parent.mkdir(parents=True, exist_ok=True)
+        (vault / name).write_text(text, "utf-8")
+    (vault / ".obsidian").mkdir()
+    app.config.update({"destination": "obsidian", "obsidian_vault": str(vault)})
+    path = Path(app.pipeline.export(lesson).target)
+    text = path.read_text("utf-8")
+    links = "## Your own notes on this\n\n- [[IAM role|IAM role]]\n- [[Security/IAM roles|IAM roles]]\n\n## My notes\n"
+    assert links in text and {n: (vault / n).read_text("utf-8") for n in own} == own, "those notes stay as they are"
+    assert app.pipeline.export(lesson).status == "unchanged"
+    path.write_text(text + "My words.\n", "utf-8")
+    (vault / "Security/IAM roles.md").unlink()
+    assert app.pipeline.export(lesson).status == "written"
+    assert "IAM roles]]" not in path.read_text("utf-8") and "My words." in path.read_text("utf-8")
+
+    # A note that JotAlong wrote itself is not one of the person's own.
+    app.store.rename_lesson(1, "IAM role", "", None)
+    other = Path(app.pipeline.export(1).target)
+    app.pipeline.export(lesson)
+    assert (
+        f"[[{other.relative_to(vault).with_suffix('').as_posix()}|" not in path.read_text("utf-8").split("own notes")[1]
+    )
+    app.config.update({"link_own_notes": False})
+    app.pipeline.export(lesson)
+    assert "own notes" not in path.read_text("utf-8") and "My words." in path.read_text("utf-8")
+
+
 def test_an_existing_obsidian_folder_keeps_its_name_and_its_notes(ready):
     app, lesson = ready
     vault, folder = app.home / "Vault", "Study/#Security+ [2026]"

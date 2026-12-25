@@ -15,6 +15,7 @@ from jotalong_core.course import mentions, term_key, term_links
 from jotalong_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
 from jotalong_core.timeline import Sentence, is_punctuated, to_sentences
 
+from .compare import find_comparisons
 from .extract import (
     INTRO,
     advice_score,
@@ -70,6 +71,7 @@ class RulesEngine:
         slides = [s for s in read_slides(data.frames) if _is_slide(note, s)]
         named = {c.definition.t: c.definition.text for c in note.concepts if ": " in c.definition.text}
         note.concepts = _with_slides(note.concepts, *slide_concepts(slides, sentences))
+        note.comparisons = find_comparisons(note.title, [s.text for s in sentences], note.concepts)
         note.examples = [i for i in distinct(find_examples(sentences)) if self.stands(i.text)]
         used = {i.text for i in note.examples} | {c.definition.text for c in note.concepts}
         note.takeaways = self._takeaways(sentences, ranks, used)

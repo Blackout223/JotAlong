@@ -19,6 +19,8 @@ computer.**
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Writes a guide for every course.** Glossary, command reference, takeaways and revision questions in one place | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |
 | **Helps you remember.** Short notes, and questions that come back every few days | [How it works](docs/user-guide.md#daily-review) |
+| **Answers your questions.** From your own lessons, with a link to each one it used | [How it works](docs/user-guide.md#ask-your-notes) |
+| **Shows notes beside the video.** Star something the moment you hear it | [How it works](docs/user-guide.md#live-notes-beside-the-video) |
 | **Prepares you for an exam.** See which objectives your notes cover, and what is missing | [How it works](docs/user-guide.md#see-what-an-exam-still-needs) |
 
 You can edit everything it writes. JotAlong never replaces your changes without asking.
@@ -31,7 +33,7 @@ JotAlong comes in two versions. Both take notes by themselves, and everything ab
 | --- | --- | --- |
 | **Best for** | Most people, and any computer | A computer with a graphics card, or patience |
 | **How it writes** | Fixed rules build the note from the instructor's slides and the key sentences, shortened into points | An AI model on your computer explains the lesson in new words |
-| **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, and an overview of each course |
+| **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, tables that compare similar things, answers to your questions, practice tasks, and an overview of each course |
 | **A short lesson takes** | Seconds | Minutes without a graphics card |
 | **You also need** | Nothing | [Ollama](https://ollama.com/download), which is free, and a model of about 3 GB |
 | **Mistakes** | It can miss things, but it does not make up sentences | It can be subtly wrong. What it adds is labelled |
@@ -78,7 +80,7 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 
 ## Status
 
-This is version 0.3, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
+This is version 0.4, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
 course pages. It has not been tried on every site with a real account. If something looks wrong, please [open an
 issue](../../issues).
 

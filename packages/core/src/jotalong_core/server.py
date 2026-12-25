@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, exams, review
+from . import __version__, ask, exams, review
 from .config import Config, access_token
 from .course import build_library
 from .exporters.base import ExportError
@@ -87,6 +87,11 @@ class ExamIn(BaseModel):
 class DoneIn(BaseModel):
     objective: str = Field(min_length=1, max_length=5000)
     done: bool
+
+
+class QuestionIn(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    answer: bool = False  # let the AI model write an answer from what was found
 
 
 class LookIn(BaseModel):
@@ -179,6 +184,8 @@ def create_app(
         if need(lesson_id).state not in ("watching", "queued"):
             store.set_state(lesson_id, "watching")
         store.add_watched(lesson_id, body.ranges)
+        if body.ranges:
+            pipeline.playing[lesson_id] = body.ranges[-1][1]
         store.touch(lesson_id)
         return {"ok": True}
 
@@ -289,7 +296,7 @@ def create_app(
         data = store.lesson_data(lesson_id, "full")
         note = store.note(lesson_id)
         row = store.rows("SELECT state, message FROM lessons WHERE id = ?", lesson_id)[0]
-        last = data.watched[-1][1] if data.watched else 0
+        last = pipeline.playing.get(lesson_id, data.watched[-1][1] if data.watched else 0)
         return {
             "lesson": {**vars(lesson), **row},
             "note": {
@@ -357,6 +364,39 @@ def create_app(
         """Send the notes to the notes app that are not there yet, such as those from before it was chosen."""
         saved, problem = pipeline.save_missing()
         return {"saved": saved, "problem": problem}
+
+    @app.get("/api/lessons/{lesson_id}/draft")
+    def draft(lesson_id: int) -> dict[str, str]:
+        """The notes so far, while the lesson is still going on."""
+        need(lesson_id)
+        return {"markdown": pipeline.draft(lesson_id)}
+
+    @app.delete("/api/lessons/{lesson_id}/marks/{mark_id}")
+    def delete_mark(lesson_id: int, mark_id: int) -> dict[str, bool]:
+        need(lesson_id)
+        store.delete_mark(lesson_id, mark_id)
+        return {"ok": True}
+
+    @app.post("/api/lessons/{lesson_id}/practice")
+    def practice(lesson_id: int) -> dict[str, str]:
+        need(lesson_id)
+        try:
+            return {"message": pipeline.practice(lesson_id)}
+        except NoteError as error:
+            raise HTTPException(409, str(error)) from None
+
+    @app.post("/api/ask")
+    def ask_notes(body: QuestionIn) -> dict[str, Any]:
+        """The parts of all notes that are closest to a question, and an answer by the AI model when asked for."""
+        found = ask.find(store, body.question)
+        out: dict[str, Any] = {"found": ask.to_dicts(found), "answer": "", "used": [], "problem": ""}
+        engine = pipeline.ai_engine() if body.answer and found else None
+        if hasattr(engine, "answer"):
+            try:
+                out["answer"], out["used"] = engine.answer(body.question, ask.as_notes(found))
+            except NoteError as error:  # what is wrong with the AI service
+                out["problem"] = str(error)
+        return out
 
     @app.get("/api/{kind}/{number}/questions")
     def questions(kind: Literal["lessons", "courses"], number: int) -> dict[str, Any]:

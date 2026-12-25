@@ -30,6 +30,8 @@ class Bundle:
     previous: dict[str, Any] | None = None  # the last export of this lesson to this destination
     lesson_name: Callable[[int], str] = lambda _: ""
     lesson_target: Callable[[int], str] = lambda _: ""  # where another lesson was exported to, or empty
+    terms: list[str] = field(default_factory=list)  # what the lesson explains or uses, most important first
+    ours: set[str] = field(default_factory=set)  # every file that JotAlong wrote to this destination
 
 
 @dataclass
@@ -271,6 +273,10 @@ class FileExporter:
     def body(self, text: str) -> str:
         return text
 
+    def own_notes(self, bundle: Bundle, path: Path) -> str:
+        """Links to notes that the person wrote about the same things."""
+        return ""
+
     def end_line(self, note_id: str) -> str:
         return f"<!-- {END_MARK} Write below this line. JotAlong never changes it. -->"
 
@@ -324,7 +330,7 @@ class FileExporter:
             if not moved and self._renamed(bundle, path, wanted) and (_has_id(path, note_id) or _written(old, bundle)):
                 path = path.rename(_free(_ready(wanted)))
         text = _ABOUT.sub("", self._links(bundle, path), count=1) if self.bare else self._links(bundle, path)
-        body = self.body(text).strip()
+        body = self.body(text).strip() + self.own_notes(bundle, path)
         if old is not None:
             own_fields, old_body, own_text = (
                 split_note(old) if END_MARK in _new_names(old) else _split_bare(old, previous, digest(body))

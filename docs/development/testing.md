@@ -8,6 +8,8 @@
 | `test_start_files` | The files to double-click. CI also runs each on its own system without uv | Linux or Mac |
 | `test_ai_engine` | Invented statements, broken answers, missing model, permission for external services | A fake model |
 | `test_course` | Links between lessons, course guides, library, kinds of screenshots, upgrading an old database | |
+| `test_study` | Daily review and exams | |
+| `test_study_more` | Comparison tables, questions to the notes, practice tasks, live notes | A fake model |
 | `test_ai_course` | What a model adds to guides and diagrams, and that inventions are dropped | A fake model |
 | `test_ollama` | A note from a real local model | Ollama |
 | `test_media` | Duplicate and black pictures, reading slides, terminals and YAML | OCR for part of it |

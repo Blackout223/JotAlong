@@ -8,6 +8,9 @@
 | Set it up for the first time | [How to run JotAlong](../RUNNING.md) |
 | Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
 | Make notes shorter, or hide the timestamps | [Two switches](user-guide.md#make-notes-shorter-or-hide-the-timestamps) |
+| See the notes while I watch | [Live notes](user-guide.md#live-notes-beside-the-video) |
+| Ask a question about my lessons | [Ask your notes](user-guide.md#ask-your-notes) |
+| Practise what a lesson taught | [Practice task](user-guide.md#get-a-practice-task-with-ai) |
 | Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |
 | Remember it for longer | [Daily review](user-guide.md#daily-review) |
 | See what I still need for an exam | [Exams](user-guide.md#see-what-an-exam-still-needs) |

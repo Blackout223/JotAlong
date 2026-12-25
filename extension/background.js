@@ -111,6 +111,20 @@ const fromPopup = {
     await chrome.tabs.create({ url: token ? `${server}/#token=${token}` : server });
     return {};
   },
+  live: async () => {
+    const { server, token } = await config();
+    const open = (await chrome.storage.session.get("live")).live;
+    // Opened before, so bring that window back instead of adding another.
+    if (open && (await chrome.windows.update(open, { focused: true }).catch(() => null))) return {};
+    const now = await chrome.windows.getLastFocused();
+    const size = { width: 440, height: now.height };
+    const place = { top: now.top, left: Math.max(0, now.left + now.width - size.width) };
+    const page = { url: `${server}/?live#token=${token}`, type: "popup" };
+    // Chrome refuses a place that is mostly off the screen, and then picks one itself.
+    const made = await chrome.windows.create({ ...page, ...size, ...place }).catch(() => chrome.windows.create(page));
+    await chrome.storage.session.set({ live: made.id });
+    return {};
+  },
   listen: async (m) => {
     const { server, token } = await config();
     const stream = await chrome.tabCapture.getMediaStreamId({ targetTabId: m.tabId });

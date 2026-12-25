@@ -75,5 +75,5 @@ sections = ["takeaways", "questions", "concepts", "technical"]
 takeaways = "Exam points"
 ```
 
-Sections: `overview`, `marked`, `concepts`, `topics`, `technical`, `examples`, `relations`, `takeaways`, `questions`,
+Sections: `overview`, `marked`, `concepts`, `comparisons`, `practice`, `topics`, `technical`, `examples`, `relations`, `takeaways`, `questions`,
 `flashcards`, `timestamps`, `screenshots`, `transcript`.

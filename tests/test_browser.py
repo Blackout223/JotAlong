@@ -509,6 +509,60 @@ def test_settings_say_what_works(browser, live, tmp_path):
     assert page.get_by_label("Name of each note").input_value() == "Study/{title}"
 
 
+def test_live_notes_beside_the_video(browser, live, course):
+    context, worker = browser()
+    pair(context, live)
+    video = context.new_page()
+    video.goto(f"http://learn.test:{course[0]}/learn/4")
+    play(video, 2)
+    popup = context.new_page()
+    popup.goto(f"chrome-extension://{worker.url.split('/')[2]}/popup.html")
+    with context.expect_page() as opened:
+        popup.evaluate("chrome.runtime.sendMessage({ type: 'live' })")
+    beside = opened.value
+    beside.wait_for_selector("h1:has-text('Deployments and Services')")
+    assert "token" not in beside.url and not beside.locator("aside.brand, #search").first.is_visible()
+    beside.wait_for_selector(".note h2", timeout=60000)
+    first = beside.locator(".live-lines .star").first
+    first.click()
+    beside.wait_for_selector(".star[aria-pressed=true]")
+    beside.fill("#live-note", "Ask about this")
+    beside.click("text=Add")
+    beside.wait_for_selector(".note >> text=Ask about this", timeout=30000)
+    lesson = get(live, "lessons")[0]["id"]
+    marks = get(live, f"lessons/{lesson}")["marks"]
+    assert sorted(m["kind"] for m in marks) == ["important", "note"]
+    assert all(m["t"] < 60 for m in marks), "at the moment of the video, not at its end"
+    pages = len(context.pages)
+    popup.evaluate("chrome.runtime.sendMessage({ type: 'live' })")
+    assert len(context.pages) == pages, "a second press brings the same window back"
+    play(video, 16)
+    beside.wait_for_selector("text=Open the note", timeout=90000)
+    with context.expect_page() as note:
+        beside.click("text=Open the note")
+    note.value.wait_for_selector(".note >> text=Your note:")
+
+
+def test_questions_to_the_notes_and_tables(browser, live):
+    store = live[2].store
+    lesson = store.open_lesson({"key": "k", "url": "https://learn.test/1", "title": "Services", "course": "CKA"})
+    term = {"term": "NodePort", "definition": {"text": "NodePort opens a port on every node.", "t": 7}}
+    table = "|  | A |\n| --- | --- |\n| **Run** | `a \\| b` |"
+    store.save_note(lesson, "rules", {"concepts": [term]}, f"# Services\n\n{table}\n\n1. First\n2. Second\n")
+    store.set_state(lesson, "done")
+    context, _ = browser()
+    page = pair(context, live)
+    page.click("aside >> text=Ask your notes")
+    page.fill("main input", "What is a NodePort?")
+    page.click("main >> text=Ask >> nth=-1")
+    page.wait_for_selector(".library >> text=opens a port on every node")
+    page.click(".library >> text=CKA: Services")
+    page.wait_for_selector("main table")
+    assert page.locator("td").all_inner_texts() == ["Run", "a | b"] and page.locator("ol li").count() == 2
+    page.goto(f"{live[0]}/#/ask/penguins")
+    page.wait_for_selector("text=do not seem to cover this")
+
+
 def test_daily_review_and_exams(browser, live):
     store = live[2].store
     lesson = store.open_lesson({"key": "k", "url": "https://learn.test/1", "title": "CoreDNS", "course": "CKA"})

@@ -30,6 +30,7 @@ DEFAULTS: dict[str, Any] = {
     "logseq_graph": "",
     "joplin_url": "http://127.0.0.1:41184",
     "joplin_token": "",
+    "link_own_notes": True,  # Obsidian: list the person's own notes about the terms of a lesson
     "path_template": "Courses/{course}/{lesson} - {title}",
     "attachments_template": "Courses/{course}/Attachments",
     "template": "study",

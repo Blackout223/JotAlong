@@ -27,7 +27,8 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 
 - a lesson from start to end, including the exported file and the dashboard
 - pausing, jumping and watching only a part
-- a player embedded from another site
+- a player embedded from another site, inside a web component, or built again in the middle of a lesson
+- several videos on one page, and lessons open in two tabs
 - the next lesson on a page that does not reload
 - captions drawn by the player instead of text tracks
 - a server that is away for a while

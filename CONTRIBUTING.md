@@ -27,7 +27,7 @@ uv run ruff check . && uv run ruff format .
 
 ## Good first contributions
 
-- **A site**: one entry in [platforms.js](extension/content/platforms.js), see [plugins](docs/development/plugins.md#a-video-site).
+- **A site**: one file in [platforms/](extension/content/platforms), see [plugins](docs/development/plugins.md#a-video-site).
 - **Better model-free notes**: words and patterns in [vocabulary.py](packages/basic/src/jotalong_basic/vocabulary.py) and
   [extract.py](packages/basic/src/jotalong_basic/extract.py). Add a test with a sentence that went wrong.
 - **Another language**: the patterns are English only.

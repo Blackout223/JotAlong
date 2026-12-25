@@ -39,6 +39,37 @@ function badge(tabId, status) {
   chrome.action.setBadgeBackgroundColor({ tabId, color }).catch(() => {});
 }
 
+/**
+ * Which player reports each lesson: { [lesson]: { tab, frame, at } }. The same lesson can be open in two tabs, and
+ * then only one of them may write, or the parts that were watched and the position would jump between the two.
+ */
+const QUIET = 15000; // milliseconds without news, after which another tab may take over
+let owners = null;
+
+async function claim(lesson, sender) {
+  owners ||= (await chrome.storage.session.get("owners")).owners || {};
+  const owner = owners[lesson];
+  const own = owner?.tab === sender.tab.id && owner.frame === sender.frameId;
+  if (owner && !own && Date.now() - owner.at < QUIET) return false;
+  owners[lesson] = { tab: sender.tab.id, frame: sender.frameId, at: Date.now() };
+  chrome.storage.session.set({ owners });
+  return true;
+}
+
+async function letGo(which) {
+  owners ||= (await chrome.storage.session.get("owners")).owners || {};
+  const gone = Object.keys(owners).filter((lesson) => which(owners[lesson], Number(lesson)));
+  for (const lesson of gone) delete owners[lesson];
+  if (gone.length) chrome.storage.session.set({ owners });
+  return gone.map(Number);
+}
+
+chrome.tabs.onRemoved.addListener((tab) => letGo((o) => o.tab === tab));
+
+/** Do something for a lesson, unless another tab takes its notes. */
+const asOwner = (work) => async (m, tab, sender) =>
+  (await claim(id(m.lesson), sender)) ? work(m, tab) : { error: "elsewhere" };
+
 const id = (value) => {
   if (!Number.isInteger(value)) throw new Error("bad lesson id");
   return value;
@@ -65,12 +96,25 @@ const sendFrame = (m, blob) =>
 
 /** Messages that a web page's content script may send. */
 const fromPage = {
-  open: (m) => api("POST", "capture/lesson", m.lesson),
-  cues: (m) => api("POST", `capture/${id(m.lesson)}/cues`, m.body),
-  progress: (m) => api("POST", `capture/${id(m.lesson)}/progress`, { ranges: m.ranges }),
+  open: async (m, tab, sender) => {
+    const answer = await api("POST", "capture/lesson", m.lesson);
+    if (answer.error) return answer;
+    if (!(await claim(answer.id, sender))) return { error: "elsewhere" };
+    // The tab went on to this lesson by loading a new page, so nothing told the app that the one before is over.
+    const before = await letGo((o, lesson) => o.tab === tab.id && o.frame === sender.frameId && lesson !== answer.id);
+    for (const lesson of before) api("POST", `capture/${lesson}/finish`);
+    return answer;
+  },
+  cues: asOwner((m) => api("POST", `capture/${id(m.lesson)}/cues`, m.body)),
+  progress: asOwner((m) => api("POST", `capture/${id(m.lesson)}/progress`, { ranges: m.ranges })),
   mark: (m) => api("POST", `capture/${id(m.lesson)}/mark`, { t: m.t, kind: m.kind, text: m.text }),
-  finish: (m) => api("POST", `capture/${id(m.lesson)}/finish`),
-  frame: async (m) => sendFrame(m, await (await fetch(m.image)).blob()),
+  finish: async (m, _tab, sender) => {
+    if (!(await claim(id(m.lesson), sender))) return {}; // it goes on in another tab
+    const answer = await api("POST", `capture/${id(m.lesson)}/finish`);
+    if (answer.error !== "offline") await letGo((_o, lesson) => lesson === m.lesson);
+    return answer;
+  },
+  frame: asOwner(async (m) => sendFrame(m, await (await fetch(m.image)).blob())),
   "tab-frame": async (m, tab) => {
     if (!tab.active) return { error: "hidden" };
     const blob = await visiblePicture(tab, m.rect);

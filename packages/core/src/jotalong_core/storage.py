@@ -17,6 +17,7 @@ from .corrections import correct
 from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
 from .timeline import merge_ranges, merge_sources, only_watched
 
+NTH_VIDEO = "#video="  # in the key of a lesson: the second and later videos of one page
 SCHEMA_VERSION = 4
 SCHEMA = """
 CREATE TABLE courses (
@@ -176,6 +177,8 @@ class Store:
     def open_lesson(self, info: dict[str, Any]) -> int:
         """Create a lesson, or reopen it when the same video is watched again."""
         with self._write:
+            if info.get("several_videos"):
+                info = {**info, **self._which_video(info["key"], info["title"], info.get("duration"))}
             course = self._course_id(info.get("course") or "")
             row = self.db.execute("SELECT id, renamed FROM lessons WHERE key = ?", (info["key"],)).fetchone()
             if row is None:
@@ -214,6 +217,23 @@ class Store:
                 row["id"],
             )
             return row["id"]
+
+    def _which_video(self, key: str, title: str, duration: float | None) -> dict[str, str]:
+        """An address without a video id can show several videos, so their length tells them apart."""
+        rows = self.db.execute(
+            "SELECT key, duration FROM lessons WHERE key = ? OR substr(key, 1, ?) = ? ORDER BY id",
+            (key, len(key) + len(NTH_VIDEO), key + NTH_VIDEO),
+        ).fetchall()
+        for row in rows:
+            known = row["duration"]
+            if not duration or not known or abs(known - duration) <= max(5, known * 0.02):
+                break
+        else:
+            if not rows:
+                return {}
+            row = {"key": f"{key}{NTH_VIDEO}{len(rows) + 1}"}
+        nth = row["key"][len(key) + len(NTH_VIDEO) :]
+        return {"key": row["key"], "title": f"{title} ({nth})"} if nth else {}
 
     def rename_lesson(self, lesson_id: int, title: str, course: str, number: int | None) -> None:
         self.run(

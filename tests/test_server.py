@@ -490,3 +490,22 @@ def test_the_report_holds_nothing_from_a_lesson(client):
     text = client.get("/api/report").text
     assert "watching for 0 min" in text and "track" in text and "jotalong-notes runs" in text
     assert "Secret" not in text and "learn.test" not in text and TALK[0][:20] not in text
+
+
+def test_several_videos_at_one_address_are_told_apart_by_length(client):
+    def opened(duration, **more):
+        info = {**LESSON, "key": "x", "title": "Demo", "duration": duration, "several_videos": True, **more}
+        return client.post("/api/capture/lesson", json=info).json()["id"]
+
+    first = opened(600)
+    assert opened(601) == opened(None) == first
+    second = opened(90)
+    third = opened(300)
+    assert len({first, second, third}) == 3
+    assert opened(91) == second and opened(300) == third and opened(600) == first
+    assert [x["title"] for x in sorted(client.get("/api/lessons").json(), key=lambda x: x["id"])] == [
+        "Demo",
+        "Demo (2)",
+        "Demo (3)",
+    ]
+    assert opened(90, several_videos=False) == first, "an address with a video id always means the same video"

@@ -43,9 +43,16 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Correct a misheard word once, in all lessons
 - [x] Weak spots, and a timed mock exam from your own notes
 
+## Done in 0.6, more reliable on video sites
+
+- [x] [What works on each site](platforms.md), one file for each, and Vimeo
+- [x] YouTube playlists are courses again, after YouTube changed its page
+- [x] Several videos on one page, and the same lesson in two tabs, no longer mix
+- [x] Players inside web components, and players that reload
+
 ## Next: easy to install
 
-- [ ] Try every supported site with a signed-in account and correct its entry in `platforms.js`
+- [ ] Try every supported site with a signed-in account and correct its file in `platforms/`
 - [ ] Try the exporters against the real Joplin and Logseq apps
 - [ ] Signed installers for Windows and macOS, so the computer does not warn about the start file
 - [ ] Extension in the Chrome Web Store

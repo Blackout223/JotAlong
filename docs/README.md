@@ -18,6 +18,7 @@
 | Practise for an exam against the clock | [Mock exam](user-guide.md#take-a-mock-exam) |
 | Correct a word that was misheard | [Fix a misheard word](user-guide.md#fix-a-misheard-word) |
 | Update to a newer version | [Update](../RUNNING.md#update-to-a-newer-version) |
+| Know if my video site works | [Video sites](platforms.md) |
 | Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
 | Send notes to Joplin, Logseq, Notion or Anki | [Other apps](user-guide.md#other-apps) |
 | Choose between without AI and with AI | [Compare the two](../README.md#choose-without-ai-or-with-ai) |

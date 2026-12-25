@@ -57,6 +57,17 @@ def course_page(title: str, captions: bool = True, src: str = "/lesson.webm") ->
       <video id="v" src="{src}" width="960" height="540" controls>{track}</video>""".encode()
 
 
+def shorter(folder: Path, video: bytes) -> bytes:
+    """The first 80 seconds of the lesson."""
+    import subprocess
+
+    command = ["ffmpeg", "-v", "error", "-i", "pipe:0", "-t", "80", "-c", "copy", "-f", "webm", "-y"]
+    target = folder / "short.webm"
+    if not target.exists():
+        subprocess.run([*command, str(target)], input=video, check=True)
+    return target.read_bytes()
+
+
 def get(live, path: str):
     address, token, _ = live
     request = urllib.request.Request(f"{address}/api/{path}", headers={"Authorization": f"Bearer {token}"})
@@ -261,6 +272,127 @@ def test_next_lesson_in_an_iframe_that_stays(browser, live, course):
     time.sleep(5)
     assert "Volume line" not in str(live[2].store.rows("SELECT text FROM cues WHERE lesson_id = 1"))
     assert get(live, "lessons/2")["transcript"][0]["text"].startswith("Volume line 1")
+
+
+def embedded(place: str, number: int, src: str = "/lesson.webm") -> str:
+    """Script that puts a player into the page the way a web component does."""
+    return f"""(speed) => {{
+      const v = document.createElement("video");
+      Object.assign(v, {{ src: "{src}", width: 960, height: 540, playbackRate: speed, id: "v{number}" }});
+      v.innerHTML = '<track kind="subtitles" srclang="en" src="/lesson.vtt">';
+      {place}
+      v.playbackRate = speed;
+      return v.play();
+    }}"""
+
+
+@pytest.mark.parametrize("mode", ["open", "closed"])
+def test_a_player_inside_a_web_component(browser, live, course, mode):
+    port, pages = course
+    pages["/component"] = ("text/html", b"<!doctype html><title>9. Pods | Basics</title><my-player></my-player>")
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/component")
+    page.evaluate(embedded(f'document.querySelector("my-player").attachShadow({{mode: "{mode}"}}).append(v);', 1), 4)
+    lesson = wait_for(lambda: get(live, "lessons"), 15, "the lesson")[0]
+    assert (lesson["title"], lesson["number"]) == ("Pods", 9)
+    wait_for(lambda: get(live, "lessons/1")["transcript"], what="its captions")
+    wait_for(lambda: get(live, "lessons/1")["frames"], what="a screenshot")
+
+
+def test_a_player_that_is_built_again_goes_on_with_the_lesson(browser, live, course):
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page, 2)
+    wait_for(lambda: get(live, "lessons") and live[2].store.watched(1))
+    before = live[2].store.watched(1)[-1][1]
+    page.evaluate(embedded('document.querySelector("video").replaceWith(v); v.currentTime = 100;', 1), 2)
+    wait_for(lambda: live[2].store.watched(1)[-1][1] > 102, 20, "the new player to be followed")
+    [lesson] = get(live, "lessons")
+    assert lesson["state"] == "watching" and not get(live, "lessons/1")["note"], "no note in the middle of a lesson"
+    assert before < 60
+
+
+def test_two_videos_on_one_page_are_two_lessons(browser, live, course, tmp_path):
+    """A list of videos that plays in one player, without a change of the address."""
+    port, pages = course
+    said = "".join(f"\n00:0{i}.000 --> 00:0{i}.900\nVolume line {i}.\n" for i in range(1, 9))
+    pages["/two.vtt"] = ("text/vtt", f"WEBVTT\n{said}".encode())
+    pages["/short.webm"] = ("video/webm", shorter(tmp_path, pages["/lesson.webm"][1]))
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/learn/4")
+    play(page, 2)
+    wait_for(lambda: get(live, "lessons") and get(live, "lessons/1")["transcript"])
+    page.evaluate("""() => {
+      const v = document.querySelector("video");
+      v.innerHTML = '<track kind="subtitles" srclang="en" src="/two.vtt">';
+      v.src = "/short.webm";
+      v.playbackRate = 1;
+      return v.play();
+    }""")
+    wait_for(lambda: len(get(live, "lessons")) == 2, 25, "the second lesson")
+    time.sleep(5)
+    assert {x["title"] for x in get(live, "lessons")} == {"Deployments and Services", "Deployments and Services (2)"}
+    assert "Volume line" not in str(live[2].store.rows("SELECT text FROM cues WHERE lesson_id = 1"))
+    assert "Volume line 1" in str(live[2].store.rows("SELECT text FROM cues WHERE lesson_id = 2"))
+    assert all(b < 80 for _, b in live[2].store.watched(2))
+
+
+def test_the_same_lesson_in_two_tabs_is_taken_once(browser, live, course):
+    context, _ = browser()
+    pair(context, live)
+    first, second = context.new_page(), context.new_page()
+    for page in (first, second):
+        page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(first, 1)
+    wait_for(lambda: get(live, "lessons") and live[2].store.watched(1))
+    second.evaluate("() => { const v = document.querySelector('video'); v.currentTime = 150; return v.play(); }")
+    time.sleep(8)
+    assert all(b < 60 for _, b in live[2].store.watched(1)), "only the first tab counts"
+    first.close()
+    wait_for(lambda: any(b > 150 for _, b in live[2].store.watched(1)), 25, "the other tab to take over")
+    assert len(get(live, "lessons")) == 1
+
+
+def test_different_lessons_in_two_tabs_stay_apart(browser, live, course):
+    port, pages = course
+    pages["/learn/5"] = ("text/html", course_page("5. Volumes"))
+    context, _ = browser()
+    pair(context, live)
+    for number, start in ((4, 0), (5, 150)):
+        page = context.new_page()
+        page.goto(f"http://course.test:{port}/learn/{number}")
+        page.evaluate(
+            f"() => {{ const v = document.querySelector('video'); v.currentTime = {start}; return v.play(); }}"
+        )
+        wait_for(lambda n=number: len(get(live, "lessons")) == n - 3, what="the lesson")
+    time.sleep(8)
+    ids = {x["title"]: x["id"] for x in get(live, "lessons")}
+    assert all(b < 60 for _, b in live[2].store.watched(ids["Deployments and Services"]))
+    assert all(a >= 149 for a, _ in live[2].store.watched(ids["Volumes"]))
+
+
+def test_a_new_page_ends_the_lesson_before_and_loses_nothing(browser, live, course):
+    port, pages = course
+    pages["/learn/5"] = ("text/html", course_page("5. Volumes"))
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{port}/learn/4")
+    play(page, 4)
+    wait_for(lambda: get(live, "lessons"))
+    page.wait_for_function("document.querySelector('video').currentTime > 30")
+    at = page.evaluate("document.querySelector('video').currentTime")
+    page.goto(f"http://course.test:{port}/learn/5")
+    time.sleep(1)
+    assert live[2].store.watched(1)[-1][1] >= at - 1, "the last seconds before the page was left"
+    play(page, 2)
+    wait_for(lambda: get(live, "lessons/1")["note"], 20, "the note of the lesson before")
 
 
 def test_a_lesson_that_ends_while_the_app_is_off_is_handed_over_later(browser, live, course):

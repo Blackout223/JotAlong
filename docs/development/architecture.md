@@ -178,7 +178,11 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 
 ```
 extension/            the browser extension, loaded as it is
-  content/platforms.js  one entry per site
+  content/platforms.js  how lessons are named, for every site
+  content/platforms/    one file for each site that needs more
+  content/main.js       finds the player, and starts, switches and ends lessons
+  content/session.js    one lesson being watched
+  background.js         talks to the app, and decides which tab takes a lesson that is open twice
 packages/core/        shared: capture API, storage, OCR and speech plugins, exporters, dashboard
 packages/basic/       Version A
 packages/ai/          Version B

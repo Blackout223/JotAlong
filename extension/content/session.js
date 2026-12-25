@@ -34,6 +34,8 @@ globalThis.JotAlong = JotAlong;
       this.ticks = 0;
       this.sending = false;
       this.loaded = { src: video.currentSrc, duration: video.duration, since: 0 };
+      this.length = video.duration; // of the lesson. The player may show something else later.
+      this.held = false; // the player loaded something, and it is not clear yet if that is still this lesson
       this.counts = { cues: 0, frames: 0 };
       this.captions = new JotAlong.Captions(
         video,
@@ -60,8 +62,10 @@ globalThis.JotAlong = JotAlong;
         this.tellPosition();
       };
       this.onTime = () => this.follow();
+      this.onEmptied = () => this.hold();
       video.addEventListener("seeking", this.onSeek);
       video.addEventListener("timeupdate", this.onTime);
+      video.addEventListener("emptied", this.onEmptied);
       for (const event of ["play", "pause", "ratechange", "seeked"]) video.addEventListener(event, this.onChange);
       this.open();
     }
@@ -81,13 +85,30 @@ globalThis.JotAlong = JotAlong;
       }
     }
 
-    /** Remember what the player shows, and when that last changed. Returns whether it just did. */
+    /** The player loads something. Nothing is filed under this lesson until it is known what that is. */
+    hold() {
+      this.held = this.captions.held = true;
+      this.last = null;
+      this.captions.flush();
+      this.loaded.since = Date.now();
+    }
+
+    release() {
+      this.held = this.captions.held = false;
+    }
+
+    /** Notice a new source, also when the player announced none. */
     noteSource() {
       const { currentSrc: src, duration } = this.video;
-      const changed = src !== this.loaded.src;
-      if (changed) this.loaded = { src, duration, since: Date.now() };
-      this.loaded.duration = duration;
-      return changed;
+      if (src !== this.loaded.src && !this.held) this.hold();
+      Object.assign(this.loaded, { src, duration });
+    }
+
+    /** Whether the player shows a video of another length. A change of quality keeps the length. */
+    get replaced() {
+      const { duration } = this.video;
+      const known = Number.isFinite(duration) && Number.isFinite(this.length);
+      return known && Math.abs(duration - this.length) > Math.max(5, this.length * 0.02);
     }
 
     get playing() {
@@ -97,7 +118,7 @@ globalThis.JotAlong = JotAlong;
 
     /** Speech recognition needs to know which moment of the video it is hearing. */
     tellPosition() {
-      if (!this.id) return;
+      if (!this.id || this.held) return;
       const { currentTime: t, playbackRate: rate } = this.video;
       ask({ type: "position", lesson: this.id, t, rate, playing: this.playing, captions: this.captions.working });
     }
@@ -116,7 +137,7 @@ globalThis.JotAlong = JotAlong;
 
     /** Keep track of which parts were really watched. */
     follow() {
-      if (this.video.seeking || this.platform?.isAd?.(document)) {
+      if (this.held || this.video.seeking || this.platform?.isAd?.(document)) {
         this.last = null;
         return;
       }
@@ -232,14 +253,27 @@ globalThis.JotAlong = JotAlong;
       };
     }
 
+    /** The page goes away. There is no time to wait for an answer, and what arrives twice is stored once. */
+    leave() {
+      this.follow();
+      this.captions.flush();
+      if (!this.id || this.status === "paused") return;
+      const { cues, ranges } = this;
+      for (const source of new Set(cues.map((c) => c.source))) {
+        const last = cues.filter((c) => c.source === source).slice(-1000);
+        ask({ type: "cues", lesson: this.id, body: { source, cues: last.map(({ start, end, text }) => ({ start, end, text })) } });
+      }
+      if (ranges.length) ask({ type: "progress", lesson: this.id, ranges: ranges.slice(-500) });
+    }
+
     async finish() {
       this.follow();
       this.stop();
       if (!(await this.handOver())) this.keepTrying();
     }
 
-    /** Send what is left and ask for the note. Returns false when the desktop app does not answer. */
-    async handOver() {
+    /** Send what is left, and ask for the note unless the lesson goes on. Returns false when the app does not answer. */
+    async handOver(done = true) {
       for (let i = 0; i < 50 && (this.sending || this.cues.length || this.ranges.length); i++) {
         if (this.sending) {
           await sleep(100);
@@ -249,7 +283,7 @@ globalThis.JotAlong = JotAlong;
         if (this.status !== "recording") break;
       }
       if (this.status === "offline") return false;
-      return !this.id || (await ask({ type: "finish", lesson: this.id })).error !== "offline";
+      return !done || !this.id || (await ask({ type: "finish", lesson: this.id })).error !== "offline";
     }
 
     /** The app may be starting again. Try for ten minutes, without holding up the next lesson. */
@@ -264,6 +298,7 @@ globalThis.JotAlong = JotAlong;
       this.captions.stop();
       this.video.removeEventListener("seeking", this.onSeek);
       this.video.removeEventListener("timeupdate", this.onTime);
+      this.video.removeEventListener("emptied", this.onEmptied);
       for (const event of ["play", "pause", "ratechange", "seeked"]) {
         this.video.removeEventListener(event, this.onChange);
       }

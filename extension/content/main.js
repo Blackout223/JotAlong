@@ -8,6 +8,8 @@
   let session = null;
   let finishedKey = null;
   let switching = null;
+  let parted = null; // a session whose player was taken off the page, and may come back
+  const shadows = new Set(); // the insides of web components that hold a video
   let timer = null;
   let busy = false;
 
@@ -20,9 +22,11 @@
   /** An advert plays in the lesson's own player, so its length and captions must not be taken for the lesson's. */
   const isAd = () => Boolean(JotAlong.platformFor(location.href)?.isAd?.(document));
 
+  const videos = () => [document, ...shadows].flatMap((root) => [...root.querySelectorAll("video")]);
+
   const playingVideo = () =>
     !isAd() &&
-    [...document.querySelectorAll("video")]
+    videos()
       .filter((v) => !v.paused && isLesson(v))
       .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
 
@@ -55,6 +59,20 @@
     if (ending) await ending.finish();
   };
 
+  /** The player was replaced. If the same lesson plays on, it is one lesson, and no note is written yet. */
+  const reunite = async () => {
+    const { session: old, since } = parted;
+    const waited = Date.now() - since;
+    if (waited < 2000) return; // the address may change a moment after the player
+    const video = playingVideo();
+    const same = (await describe()).key === old.info.key;
+    if (!video && same && waited < 10000) return;
+    parted = null;
+    if (!video || !same) return old.finish();
+    await begin(video);
+    old.handOver(false);
+  };
+
   const step = async () => {
     if (switching) {
       // On single-page sites the address changes before the player has loaded the new lesson. Starting
@@ -64,26 +82,36 @@
       if (!changed && Date.now() - since < 15000) return;
       switching = null;
     }
+    if (parted) return reunite();
     if (!session) {
       const video = playingVideo();
       if (video) await begin(video);
       return;
     }
-    if (!session.video.isConnected) return end();
+    if (!session.video.isConnected) {
+      session.stop();
+      parted = { session, since: Date.now() };
+      session = null;
+      return;
+    }
     // Look before anything of the next lesson is filed under this one.
     if (top && JotAlong.keyFor(location.href) !== session.info.key) return moveOn();
-    const changed = session.noteSource();
+    session.noteSource();
+    const { held } = session;
     // A player in a frame of its own does not see the address change. So when it loads something new, ask for the
     // name first, or the captions of the next lesson would be filed under this one.
-    if (!changed) await session.tick();
-    if (session && (changed || session.ticks % 5 === 0)) {
+    if (!held) await session.tick();
+    if (session && (held || session.ticks % 5 === 0)) {
       const info = await describe();
       if (!session) return;
-      if (info.key !== session.info.key) {
-        await moveOn();
-      } else if (info.title !== session.info.title || info.course !== session.info.course) {
-        await session.rename(info);
-      }
+      if (info.key !== session.info.key) return moveOn();
+      if (info.title !== session.info.title || info.course !== session.info.course) await session.rename(info);
+      if (!session || !held) return;
+      if (session.video.readyState < 1) return; // nothing is known about the new video yet
+      if (session.replaced && Date.now() - session.loaded.since < 5000) return; // the address may still change
+      // Another video on the same page, such as the next one of a list, is a lesson of its own.
+      if (session.replaced && info.several_videos && !isAd()) return end();
+      session.release();
     }
   };
 
@@ -102,24 +130,47 @@
     timer ||= setInterval(run, 1000);
   };
 
-  // Media events do not bubble, but they can be caught on the way down. Pages without a playing video
-  // therefore cost nothing at all.
-  document.addEventListener("playing", wake, true);
-  if (playingVideo()) wake();
-  document.addEventListener(
-    "ended",
-    async (event) => {
-      if (session && event.target === session.video && !isAd()) {
-        finishedKey = session.info.key;
-        await end();
-        if (finishedKey) {
-          clearInterval(timer);
-          timer = null;
-        }
+  const ended = async (event) => {
+    if (session && event.target === session.video && !isAd()) {
+      finishedKey = session.info.key;
+      await end();
+      if (finishedKey) {
+        clearInterval(timer);
+        timer = null;
       }
-    },
-    true,
-  );
+    }
+  };
+
+  // Media events do not bubble, but they can be caught on the way down. Pages without a playing video
+  // therefore cost next to nothing.
+  const listen = (root) => {
+    root.addEventListener("playing", wake, true);
+    root.addEventListener("ended", ended, true);
+  };
+  listen(document);
+  if (playingVideo()) wake();
+
+  /** Some players are web components, and nothing that happens inside those can be seen from the page. */
+  const lookInside = (root) => {
+    for (const element of root.querySelectorAll("*")) {
+      if (!element.localName.includes("-")) continue;
+      const inside = element.shadowRoot || chrome.dom?.openOrClosedShadowRoot?.(element);
+      if (!inside) continue;
+      if (!shadows.has(inside) && inside.querySelector("video")) {
+        shadows.add(inside);
+        listen(inside);
+      }
+      lookInside(inside);
+    }
+  };
+  setInterval(() => {
+    if (session || document.hidden || innerWidth < 200 || innerHeight < 110) return;
+    for (const root of shadows) if (!root.host.isConnected) shadows.delete(root);
+    if (!document.querySelector("video")) lookInside(document);
+    if (!timer && shadows.size && playingVideo()) wake();
+  }, 3000);
+
+  addEventListener("pagehide", () => (session || parted?.session)?.leave());
 
   // A jump to a moment, from a link in the notes: #jotalong-t=90
   const target = location.hash.match(/^#(?:jotalong|lessoncairn|autonotes)-t=(\d+)$/)?.[1];
@@ -129,7 +180,7 @@
   }
   let seekTo = null;
   const seekWhenReady = () => {
-    const video = [...document.querySelectorAll("video")].find(isLesson);
+    const video = videos().find(isLesson);
     if (seekTo === null || !video) return;
     video.currentTime = seekTo;
     seekTo = null;

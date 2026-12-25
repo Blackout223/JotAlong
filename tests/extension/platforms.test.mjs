@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import "../../extension/content/platforms.js";
+
+const extension = new URL("../../extension/", import.meta.url);
+const listed = JSON.parse(readFileSync(new URL("manifest.json", extension))).content_scripts[0].js;
+const scripts = listed.filter((file) => file.startsWith("content/platforms"));
+for (const file of scripts) await import(new URL(file, extension));
 
 const { describe } = globalThis.JotAlong;
 
@@ -82,4 +87,62 @@ test("lessons in the part after # are told apart", () => {
   assert.equal(two.url, "https://lms.example/app#/lesson/2");
   assert.equal(two.time_link, "");
   assert.equal(describe(page("One"), "https://lms.example/app#top").key, "lms.example/app");
+});
+
+test("every file for a site is loaded, after the general part", () => {
+  const files = readdirSync(new URL("content/platforms/", extension)).map((file) => `content/platforms/${file}`);
+  assert.deepEqual(scripts.slice(1).toSorted(), files.toSorted());
+  assert.equal(scripts[0], "content/platforms.js");
+  assert.equal(globalThis.JotAlong.platforms.length, files.length);
+});
+
+test("a YouTube playlist is the course", () => {
+  const doc = page("Phishing - YouTube", {
+    "ytd-watch-metadata h1": "Phishing",
+    "ytd-playlist-panel-renderer:not([hidden]) #header-description h3": "CompTIA SY0-701 Security+ Training Course",
+    "ytd-playlist-panel-renderer:not([hidden]) .index-message span": "22",
+    "ytd-watch-metadata ytd-channel-name a": "Professor Messer",
+  });
+  const info = describe(doc, "https://www.youtube.com/watch?v=9SD6DRCKZFU&list=PL1&index=22");
+  assert.deepEqual([info.course, info.number, info.several_videos], ["CompTIA SY0-701 Security+ Training Course", 22, false]);
+});
+
+test("a YouTube video is the same video at every address", () => {
+  for (const path of ["watch?v=9SD6DRCKZFU", "embed/9SD6DRCKZFU?rel=0", "shorts/9SD6DRCKZFU", "live/9SD6DRCKZFU"]) {
+    const info = describe(page("YouTube"), `https://www.youtube.com/${path}`);
+    assert.equal(info.key, "youtube:9SD6DRCKZFU");
+    assert.equal(info.time_link, "https://www.youtube.com/watch?v=9SD6DRCKZFU&t={t}s");
+  }
+});
+
+test("a Udemy lecture is not named after its course while the course content is closed", () => {
+  const info = describe(page("Course: AWS Solutions Architect | Udemy"), "https://www.udemy.com/course/aws/learn/lecture/4711");
+  assert.deepEqual([info.title, info.course], ["Lecture 4711", "AWS Solutions Architect"]);
+});
+
+test("Vimeo", () => {
+  const info = describe(page("The New Player on Vimeo"), "https://vimeo.com/76979871?share=copy");
+  assert.deepEqual([info.key, info.title, info.platform], ["vimeo.com/76979871", "The New Player", "vimeo"]);
+  assert.equal(info.time_link, "https://vimeo.com/76979871?share=copy#t={t}s");
+});
+
+test("Coursera and LinkedIn Learning name the course in the address", () => {
+  const coursera = describe(page("Welcome | Coursera"), "https://www.coursera.org/learn/network-security/lecture/a1B2/welcome");
+  assert.deepEqual([coursera.title, coursera.course, coursera.key], ["Welcome", "Network Security", "coursera.org/learn/network-security/lecture/a1B2/welcome"]);
+  const linkedin = describe(page("Welcome | LinkedIn Learning"), "https://www.linkedin.com/learning/learning-docker-17236240/welcome?u=1");
+  assert.deepEqual([linkedin.title, linkedin.course], ["Welcome", "Learning Docker"]);
+});
+
+test("lessons named in the query are told apart, and tracking is not", () => {
+  const key = (url) => describe(page("x"), url).key;
+  const player = "https://app.pluralsight.com/course-player";
+  assert.notEqual(key(`${player}?clipId=aa-1`), key(`${player}?clipId=bb-2`));
+  assert.notEqual(key("https://lms.example/play?lesson_id=1"), key("https://lms.example/play?lesson_id=2"));
+  assert.equal(key("https://lms.example/play?lesson_id=1&utm_source=mail&t=40"), "lms.example/play?lesson_id=1");
+});
+
+test("a course can be named in structured data", () => {
+  const data = { "@type": "VideoObject", name: "Pods", isPartOf: { "@type": "Course", name: "Kubernetes Basics" } };
+  const doc = { ...page("Pods"), querySelectorAll: () => [{ textContent: "{broken" }, { textContent: JSON.stringify(data) }] };
+  assert.equal(describe(doc, "https://a.example/pods").course, "Kubernetes Basics");
 });

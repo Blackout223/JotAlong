@@ -42,6 +42,7 @@ class LessonIn(BaseModel):
     platform: str = Field("generic", max_length=40)
     duration: Seconds | None = None
     language: str = Field("", max_length=20)
+    several_videos: bool = False  # the address does not say which video of the page this is
     time_link: str = Field("", max_length=3100, pattern=r"^(https?://.*\{t\}.*)?$")
 
 

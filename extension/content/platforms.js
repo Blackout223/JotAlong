@@ -1,15 +1,16 @@
 /**
- * What JotAlong knows about each site: how to name a lesson and how to link to a moment in it.
+ * Names lessons and links to moments in them. This file knows no site. Each site that needs more than the
+ * general rules has one file in platforms/, which calls JotAlong.addPlatform with any of these fields:
  *
- * To add a site, add one entry. Every field is optional; the generic entry fills the gaps, so a site
- * without an entry still works.
- *
+ *   name         a short name for the site
  *   hosts        host names, sub-domains included
+ *   id(url)      the site's own id of the video in this address, or "" when the address names none
  *   lesson(doc, url)  { title, course, number } read from the page
- *   key(url)     what stays the same when the same lesson is opened again
  *   timeLink(url) a URL with {t} where the seconds go, or "" if the site has no such links
  *   isAd(doc)    true while the player shows an advert instead of the lesson
  *   captions     CSS selector of the element that shows captions as text, for players without text tracks
+ *
+ * Every field but name and hosts is optional, and a site without a file works too.
  */
 "use strict";
 var JotAlong = globalThis.JotAlong || {};
@@ -47,9 +48,12 @@ globalThis.JotAlong = JotAlong;
   /** Some sites keep the page in the part after #, such as "#/lesson/3". */
   const isRoute = (hash) => /^#!?\//.test(hash);
 
-  const strip = (url, keep = []) => {
+  // Parts of a query that name the lesson, such as ?clipId=. All others are tracking, times and settings.
+  const NAMES_LESSON = /^(?:v|id|item|p|ep|(?:lesson|lecture|video|clip|episode|chapter|unit|module|topic|activity|content)[_-]?(?:id|no|number)?)$/i;
+
+  const strip = (url) => {
     const u = new URL(url);
-    const query = new URLSearchParams([...u.searchParams].filter(([k]) => keep.includes(k)));
+    const query = new URLSearchParams([...u.searchParams].filter(([k]) => NAMES_LESSON.test(k)));
     const page = `${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${query.size ? `?${query}` : ""}`;
     return page + (isRoute(u.hash) ? u.hash : "");
   };
@@ -62,75 +66,26 @@ globalThis.JotAlong = JotAlong;
     return `${joined}${name}={t}${suffix}`;
   };
 
-  JotAlong.platforms = [
-    {
-      name: "youtube",
-      hosts: ["youtube.com", "youtube-nocookie.com"],
-      lesson: (doc) => ({
-        title: text(doc, "ytd-watch-metadata h1", "h1.ytd-watch-metadata", "h1.title"),
-        course:
-          text(doc, "ytd-playlist-panel-renderer:not([hidden]) h3 yt-formatted-string.title") ||
-          text(doc, "ytd-watch-metadata ytd-channel-name a", "#owner #channel-name a"),
-        number: Number(text(doc, "ytd-playlist-panel-renderer:not([hidden]) .index-message span")) || null,
-      }),
-      key: (url) => `youtube:${new URL(url).searchParams.get("v") || strip(url)}`,
-      timeLink: (url) => {
-        const id = new URL(url).searchParams.get("v");
-        return id ? `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&t={t}s` : "";
-      },
-      isAd: (doc) => Boolean(doc.querySelector(".html5-video-player.ad-showing")),
-      captions: ".ytp-caption-segment",
-    },
-    {
-      name: "udemy",
-      hosts: ["udemy.com"],
-      lesson: (doc) => ({
-        ...splitNumber(
-          text(doc, "li[aria-current='true'] [data-purpose='item-title']", "[class*='curriculum-item'][aria-current='true'] span"),
-        ),
-        course: text(doc, "[data-purpose='course-header-title']", "h1[data-purpose='course-header-title'] a"),
-      }),
-      key: (url) => `udemy:${new URL(url).pathname.match(/lecture\/(\d+)/)?.[1] || strip(url)}`,
-      timeLink: (url) => (/\/lecture\/\d+/.test(url) ? withParam(url, "start") : ""),
-      captions: "[data-purpose='captions-cue-text']",
-    },
-    {
-      name: "coursera",
-      hosts: ["coursera.org"],
-      lesson: (doc) => ({
-        title: text(doc, "h1.video-name", "[data-testid='video-title']", "main h1"),
-        course: text(doc, "[data-testid='course-name']", "a[data-click-key*='course_home']"),
-      }),
-      captions: ".rc-Phrase.active, .vjs-text-track-cue",
-    },
-    {
-      name: "kodekloud",
-      hosts: ["kodekloud.com"],
-      // The address names the course: /learn/courses/aws-eks/module/…/lesson/…
-      lesson: (doc, url) => ({
-        title: text(doc, "[class*='lesson'] h1", "main h1", "h1", "h2"),
-        course: fromSlug(new URL(url).pathname.match(/\/courses\/([\w-]+)/)?.[1] || ""),
-      }),
-    },
-    {
-      name: "pluralsight",
-      hosts: ["pluralsight.com"],
-      lesson: (doc) => ({
-        title: text(doc, "[class*='clipTitle']", "[data-testid='clip-title']", "[aria-current='true'] h3"),
-        course: text(doc, "[class*='courseTitle']", "[data-testid='course-title']", "h1"),
-      }),
-      captions: "[class*='caption'] [class*='cue'], .vjs-text-track-cue",
-    },
-    {
-      name: "linkedin-learning",
-      hosts: ["linkedin.com"],
-      lesson: (doc) => ({
-        title: text(doc, ".classroom-nav__subtitle", "[data-live-test-classroom-video-title]", "h2.classroom-layout-panel-layout__title"),
-        course: text(doc, ".classroom-nav__title", "h1"),
-      }),
-      captions: ".vjs-text-track-cue",
-    },
-  ];
+  /** JSON-LD, which many sites add for search engines, may name the course that a lesson belongs to. */
+  const structuredCourse = (doc) => {
+    for (const script of doc.querySelectorAll?.("script[type='application/ld+json']") || []) {
+      try {
+        const data = JSON.parse(script.textContent);
+        for (const item of [data].flat().flatMap((x) => [x, ...(x["@graph"] || [])])) {
+          const course = item["@type"] === "Course" ? item : [item.isPartOf].flat().find((x) => x?.["@type"] === "Course");
+          if (typeof course?.name === "string") return course.name.trim();
+        }
+      } catch {
+        // Not every site writes valid JSON.
+      }
+    }
+    return "";
+  };
+
+  /** For the files in platforms/. */
+  JotAlong.tools = { text, splitNumber, fromSlug, withParam };
+  JotAlong.platforms = [];
+  JotAlong.addPlatform = (platform) => JotAlong.platforms.push(platform);
 
   const GENERIC_CAPTIONS = [
     ".vjs-text-track-cue",
@@ -151,11 +106,14 @@ globalThis.JotAlong = JotAlong;
     return own ? `${own}, ${GENERIC_CAPTIONS}` : GENERIC_CAPTIONS;
   };
 
+  const idOf = (url) => {
+    const platform = JotAlong.platformFor(url);
+    const id = platform?.id?.(url);
+    return id ? `${platform.name}:${id}` : "";
+  };
+
   /** What stays the same when a lesson is opened again. */
-  JotAlong.keyFor = (url) =>
-    (
-      JotAlong.platformFor(url)?.key?.(url) || strip(url, ["v", "id", "lesson", "lecture", "video", "item"])
-    ).slice(0, 600);
+  JotAlong.keyFor = (url) => (idOf(url) || strip(url)).slice(0, 600);
 
   /** Name the lesson shown on this page. Runs in the top frame, even when the player is in an iframe. */
   JotAlong.describe = (doc, url) => {
@@ -179,8 +137,10 @@ globalThis.JotAlong = JotAlong;
       url: own,
       title: title.title.slice(0, 400),
       number: found.number ?? title.number ?? null,
-      course: (found.course || rest.find((r) => r.trim().length > 2) || site).slice(0, 300),
+      course: (found.course || structuredCourse(doc) || rest.find((r) => r.trim().length > 2) || site).slice(0, 300),
       platform: platform?.name || "generic",
+      // Without an id in the address, one page can hold several videos. The app then tells them apart by length.
+      several_videos: !idOf(url),
       // The extension itself understands #jotalong-t, which gives every other site working time links.
       time_link: platform?.timeLink?.(url) || (route ? "" : `${own}#jotalong-t={t}`),
     };

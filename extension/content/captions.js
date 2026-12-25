@@ -29,8 +29,13 @@ globalThis.JotAlong = JotAlong;
       this.track = null;
       this.line = null;
       this.lastSeen = 0;
+      this.held = false; // while it is unclear which lesson the player shows
       this.observer = new MutationObserver(() => this.readPage());
-      this.observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+      const root = video.getRootNode(); // a player inside a web component has a small document of its own
+      this.places = root === document ? [document] : [root, document];
+      for (const place of this.places) {
+        this.observer.observe(place, { childList: true, subtree: true, characterData: true });
+      }
     }
 
     /** True when captions arrived in the last half minute of watching, so audio is not needed. */
@@ -63,12 +68,12 @@ globalThis.JotAlong = JotAlong;
     }
 
     readPage() {
-      if (this.track?.cues?.length || this.video.paused || this.video.seeking) return;
+      if (this.held || this.track?.cues?.length || this.video.paused || this.video.seeking) return;
       if (this.isAd()) {
         this.line = null;
         return;
       }
-      const parts = [...document.querySelectorAll(this.selector)].map((e) => e.textContent.trim()).filter(Boolean);
+      const parts = this.places.flatMap((place) => [...place.querySelectorAll(this.selector)]).map((e) => e.textContent.trim()).filter(Boolean);
       const text = parts.join(" ").replace(/\s+/g, " ");
       const now = this.video.currentTime;
       if (!text || HINT.test(text)) return this.flush(now);

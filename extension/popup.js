@@ -15,6 +15,7 @@ const STATES = {
   unpaired: "This browser is not connected yet. Open the JotAlong dashboard and choose Connect.",
   paused: "Note-taking is paused.",
   connecting: "Connecting…",
+  elsewhere: "This lesson is also playing in another tab, and that one takes the notes.",
   refused: "JotAlong could not store this lesson.",
 };
 

@@ -13,10 +13,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .corrections import correct
 from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
 from .timeline import merge_ranges, merge_sources, only_watched
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SCHEMA = """
 CREATE TABLE courses (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
@@ -76,12 +77,15 @@ CREATE TABLE guide_exports (
 );
 CREATE TABLE reviews (
   lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, card TEXT NOT NULL,
-  step INTEGER NOT NULL, due TEXT NOT NULL, first TEXT NOT NULL,
+  step INTEGER NOT NULL, due TEXT NOT NULL, first TEXT NOT NULL, missed INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (lesson_id, card)
 );
 CREATE TABLE exams (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, text TEXT NOT NULL,
   done TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE corrections (
+  id INTEGER PRIMARY KEY, wrong TEXT NOT NULL UNIQUE COLLATE NOCASE, "right" TEXT NOT NULL
 );
 CREATE INDEX cues_lesson ON cues(lesson_id, start);
 CREATE INDEX frames_lesson ON frames(lesson_id, t);
@@ -119,9 +123,13 @@ class Store:
             raise RuntimeError("This database was made by a newer version of JotAlong. Please update.")
 
     def _upgrade(self, version: int) -> None:
-        """Version 2 added course guides, and code and screen text to the search. Version 3 added reviews and exams."""
-        added = r"guide\w*|reviews|exams" if version < 2 else "reviews|exams"
+        """Version 2 added course guides, and code and screen text to the search. Version 3 added reviews and exams,
+        and version 4 corrections and the number of misses.
+        """
+        added = {1: r"guide\w*|reviews|exams|corrections", 2: "reviews|exams|corrections", 3: "corrections"}[version]
         tables = "".join(re.findall(rf"CREATE TABLE (?:{added}) \(.*?\n\);\n", SCHEMA, re.S))
+        if version == 3:
+            tables += "ALTER TABLE reviews ADD COLUMN missed INTEGER NOT NULL DEFAULT 0;"
         self.db.executescript(f"BEGIN; {tables} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
         if version < 2:
             for row in self.rows("SELECT lesson_id, markdown FROM notes"):
@@ -340,7 +348,21 @@ class Store:
         rows = self.rows(
             'SELECT start, "end", text, source FROM cues WHERE lesson_id = ? ORDER BY start, id', lesson_id
         )
-        return [Cue(**r) for r in rows]
+        return correct([Cue(**r) for r in rows], self.corrections())
+
+    def corrections(self) -> list[dict[str, Any]]:
+        return self.rows('SELECT id, wrong, "right" FROM corrections ORDER BY id')
+
+    def add_correction(self, wrong: str, right: str) -> None:
+        self.run(
+            'INSERT INTO corrections (wrong, "right") VALUES (?,?) ON CONFLICT (wrong) DO UPDATE SET'
+            ' "right" = excluded."right"',
+            wrong,
+            right,
+        )
+
+    def delete_correction(self, number: int) -> None:
+        self.run("DELETE FROM corrections WHERE id = ?", number)
 
     def add_watched(self, lesson_id: int, ranges: list[tuple[float, float]]) -> None:
         with self.together() as db:

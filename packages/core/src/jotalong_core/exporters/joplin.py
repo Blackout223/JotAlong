@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from ..media import shown_size
 from ..net import HttpError, call, is_local
 from .base import (
     _FRAME,
@@ -34,6 +35,7 @@ class JoplinExporter:
         self.url = settings["joplin_url"].rstrip("/")
         self.token = settings["joplin_token"]
         self.template = settings["path_template"]
+        self.screenshots = settings.get("screenshot_size", "small")
 
     def _call(self, method: str, path: str, body: Any = None, query: dict[str, Any] | None = None) -> Any:
         """Call the Joplin API. Returns None when the thing asked for does not exist."""
@@ -104,6 +106,8 @@ class JoplinExporter:
             if not shot or not (bundle.media / shot.path).is_file():
                 return ""
             rid = self._resource(bundle.media / shot.path, f"{lesson.key}:{shot.path}", match.group(1))
+            if size := shown_size(bundle.media / shot.path, self.screenshots):
+                return f'<img src=":/{rid}" alt="{match.group(1)}" width="{size[0]}">'
             return f"![{match.group(1)}](:/{rid})"
 
         old = self._call("GET", f"notes/{note_id}", query={"fields": "id,body,deleted_time"})

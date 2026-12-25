@@ -110,11 +110,24 @@ async function picture(id, alt) {
   return response.ok ? h("img", { src: URL.createObjectURL(await response.blob()), alt }) : null;
 }
 
+/** Screenshots are shown small, so that the text stays in view. A click shows one in full. */
 const frameNode = (id, alt) => {
-  const holder = h("span");
-  picture(id, alt).then((img) => img && holder.append(img));
+  const holder = h("span", { className: "shot" });
+  picture(id, alt).then((img) => {
+    if (!img) return;
+    const open = h("button", { type: "button", title: "Enlarge", onclick: () => enlarge(img) }, img);
+    open.setAttribute("aria-label", `Enlarge: ${alt || "screenshot"}`);
+    holder.append(open);
+  });
   return holder;
 };
+
+function enlarge(img) {
+  const box = h("dialog", { className: "zoom", onclick: () => box.close(), onclose: () => box.remove() },
+    h("img", { src: img.src, alt: img.alt }), h("button", { type: "button" }, "Close"));
+  document.body.append(box);
+  box.showModal();
+}
 
 // Side bar
 
@@ -323,6 +336,7 @@ async function lessonPage(id, tab = "note") {
     if (note) body.append(render(note.markdown, frameNode));
     else body.append(...whyNoNote(data));
   } else if (tab === "transcript") {
+    body.append(correctionBox(reload));
     body.append(data.transcript.length
       ? h("ul", { className: "lines" }, ...data.transcript.map((l) => h("li", {}, h("span", {}, clock(l.t)), h("span", {}, l.text))))
       : h("p", { className: "lead" }, "No speech was captured for this lesson."));
@@ -352,6 +366,41 @@ async function lessonPage(id, tab = "note") {
   follow(`lessons/${id}`, data, news, message, reload);
 }
 
+/** Correct a word that captions or speech recognition got wrong, in all lessons at once. */
+function correctionBox(reload) {
+  const wrong = h("input", { required: true, minLength: 2, maxLength: 100, autocomplete: "off" });
+  const right = h("input", { required: true, maxLength: 100, autocomplete: "off" });
+  const known = h("ul", { className: "corrections" });
+  const tell = ({ found, lessons, kept }) => toast(
+    `Found in ${found} lesson${found === 1 ? "" : "s"}. ` +
+    (lessons ? `${lessons} note${lessons === 1 ? " is" : "s are"} being brought up to date.` : "") +
+    (kept ? ` ${kept} that you edited ${kept === 1 ? "was" : "were"} left alone.` : ""));
+  const box = h("details", { className: "fix" },
+    h("summary", {}, "Fix a misheard word"),
+    h("form", {
+      onsubmit: async (event) => {
+        event.preventDefault();
+        try {
+          tell(await api("POST", "corrections", { wrong: wrong.value, right: right.value }));
+          await reload();
+        } catch (error) {
+          toast(error.message);
+        }
+      },
+    },
+    field("It says", wrong), field("It should say", right), h("button", { className: "primary" }, "Fix everywhere")),
+    h("small", {}, "It is corrected in every lesson, also in new ones. Notes that you edited are left alone."), known);
+  box.ontoggle = async () => {
+    if (!box.open || known.children.length) return;
+    known.replaceChildren(...(await api("GET", "corrections")).map((c) =>
+      h("li", {}, `${c.wrong} → ${c.right} `, button("Remove", async () => {
+        tell(await api("DELETE", `corrections/${c.id}`));
+        await reload();
+      }))));
+  };
+  return box;
+}
+
 /** Change how a note looks. It is printed again from what is stored, so this does not start the AI model. */
 function lookBar(id, note, reload) {
   const length = h("select", { id: "look-length" },
@@ -377,10 +426,12 @@ function lookBar(id, note, reload) {
 /** Questions one at a time. Those you did not know come back until you do. */
 async function testPage(kind, id) {
   const mine = ++opened;
-  const daily = kind === "review";
-  const { title, questions, next } = await api("GET", daily ? "review" : `${kind}s/${id}/questions`);
+  const daily = kind === "review" || kind === "weak";
+  const { title, questions, next } = kind === "weak"
+    ? { title: "Weak spots", questions: (await api("GET", "weak")).flatMap((s) => s.questions) }
+    : await api("GET", daily ? "review" : `${kind}s/${id}/questions`);
   if (mine !== opened) return;
-  const back = daily ? "#/" : `#/${kind}/${id}`;
+  const back = kind === "weak" ? "#/weak" : daily ? "#/" : `#/${kind}/${id}`;
   // Only the first try of each question counts for the day it comes back.
   const remember = (q, knew) => {
     if (q.counted) return;
@@ -405,8 +456,8 @@ async function testPage(kind, id) {
           : daily && next ? `The next questions are due on ${new Date(`${next}T12:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}.`
           : "Questions come with a note. Write the note first."),
         h("div", { className: "bar" },
-          questions.length > 0 && button(daily ? "More questions" : "Start again", () => testPage(kind, id), "primary"),
-          h("a", { href: back }, daily ? "Back to your lessons" : "Back to the notes")));
+          questions.length > 0 && button(kind === "review" ? "More questions" : "Start again", () => testPage(kind, id), "primary"),
+          h("a", { href: back }, kind === "weak" ? "Back to your weak spots" : daily ? "Back to your lessons" : "Back to the notes")));
       return;
     }
     const [q, ...rest] = queue;
@@ -433,10 +484,108 @@ async function testPage(kind, id) {
     show.querySelector("button").focus();
   };
   view.replaceChildren(
-    h("h1", {}, daily ? "Daily review" : "Test yourself"),
+    h("h1", {}, kind === "review" ? "Daily review" : "Test yourself"),
     h("p", { className: "lead" }, h("a", { href: back }, title), ". Say the answer to yourself first, then look."),
     count, card);
   ask();
+}
+
+/** Topics whose questions were missed, with the place in the lesson that explains them. */
+async function weakPage() {
+  const mine = ++opened;
+  const spots = await api("GET", "weak");
+  if (mine !== opened) return;
+  view.replaceChildren(
+    h("h1", {}, "Weak spots"),
+    h("p", { className: "lead" }, spots.length
+      ? "Questions you missed, by topic. One leaves this page when you know it twice in a row in Daily review."
+      : "Nothing here. When you press Ask me again on a question, or miss one in a mock exam, its topic appears here."),
+    ...(spots.length ? [h("div", { className: "bar" }, button("Practise these", () => (location.hash = "#/test/weak"), "primary"))] : []),
+    h("div", { className: "library" }, ...spots.map((s) => h("section", {},
+      h("h2", {}, s.topic),
+      h("p", { className: "meta" }, `Missed ${s.missed} time${s.missed === 1 ? "" : "s"}`),
+      ...s.questions.map((q) => h("details", {}, h("summary", {}, q.question),
+        h("p", {}, q.answer, h("br"), h("small", {}, placeNode(q)))))))));
+}
+
+/** A timed exam. Every question asks which term belongs to a definition from the notes. */
+async function mockPage(id) {
+  const mine = ++opened;
+  const size = h("select", {}, ...[10, 20, 40, 90].map((n) => h("option", { value: n, selected: n === 20 }, `${n} questions, ${n} minutes`)));
+  const start = async () => {
+    const { questions } = await api("GET", `exams/${id}/mock?count=${size.value}`);
+    if (mine !== opened) return;
+    if (questions.length < 5) {
+      throw new Error("There are not enough notes on this exam yet. It needs lessons with at least five key concepts.");
+    }
+    run(questions);
+  };
+  view.replaceChildren(
+    h("h1", {}, "Mock exam"),
+    h("p", { className: "lead" }, "Pick the term that fits each definition. The questions come from your own notes, so this tests what you have covered, not the whole exam."),
+    field("Length", size),
+    h("div", { className: "bar" }, button("Start", start, "primary"), h("a", { href: `#/exam/${id}` }, "Back to the exam")));
+
+  function run(questions) {
+    const end = Date.now() + questions.length * 60000;
+    const chosen = questions.map(() => null);
+    let at = 0;
+    const left = h("p", { className: "meta" });
+    const card = h("section", { className: "now quiz" });
+    const tell = () => {
+      if (mine !== opened) return clearInterval(tick);
+      const seconds = Math.max(0, Math.round((end - Date.now()) / 1000));
+      left.textContent = `Question ${at + 1} of ${questions.length}. ${clock(seconds)} left.`;
+      if (!seconds) finish();
+    };
+    const tick = setInterval(tell, 250);
+    const show = () => {
+      const q = questions[at];
+      const go = (step) => {
+        at += step;
+        show();
+      };
+      card.replaceChildren(
+        h("p", { className: "meta" }, q.section),
+        h("h2", {}, q.question),
+        h("div", { className: "options", role: "radiogroup" }, ...q.options.map((text, n) =>
+          h("label", {}, h("input", { type: "radio", name: "option", checked: chosen[at] === n, onchange: () => (chosen[at] = n) }), text))),
+        h("div", { className: "bar" },
+          at > 0 && button("Back", () => go(-1)),
+          at < questions.length - 1 && button("Next", () => go(1), "primary"),
+          button("Finish", () => {
+            const open = chosen.filter((c) => c === null).length;
+            if (!open || confirm(`${open} question${open === 1 ? " has" : "s have"} no answer yet. Finish anyway?`)) finish();
+          }, at === questions.length - 1 ? "primary" : "")));
+      tell();
+    };
+    const finish = () => {
+      clearInterval(tick);
+      const right = questions.map((q, n) => chosen[n] === q.answer);
+      questions.forEach((q, n) => {
+        if (q.card && chosen[n] !== null) api("POST", "review", { lesson: q.lesson, question: q.card, known: right[n] }).catch(() => {});
+      });
+      const score = (list) => `${list.filter((n) => right[n]).length} of ${list.length}`;
+      const all = questions.map((_, n) => n);
+      const wrong = all.filter((n) => !right[n]);
+      view.replaceChildren(
+        h("h1", {}, `${Math.round((100 * (all.length - wrong.length)) / all.length)}% right`),
+        h("p", { className: "lead" }, `${score(all)} questions from your own notes. The real exam asks more, and differently.`),
+        h("div", { className: "table" }, h("table", {}, h("tbody", {}, ...[...Map.groupBy(all, (n) => questions[n].section)].map(([name, list]) =>
+          h("tr", {}, h("td", {}, name || "All objectives"), h("td", {}, score(list))))))),
+        h("div", { className: "bar" }, button("Another mock exam", () => mockPage(id), "primary"), h("a", { href: `#/exam/${id}` }, "Back to the exam")),
+        ...(wrong.length ? [h("h2", {}, "What to look at again")] : []),
+        h("div", { className: "library" }, ...wrong.map((n) => {
+          const q = questions[n];
+          return h("section", {}, h("p", {}, q.question),
+            h("p", {}, h("strong", {}, q.options[q.answer]), chosen[n] === null ? ". You gave no answer." : `. You chose ${q.options[chosen[n]]}.`),
+            h("p", {}, h("small", {}, placeNode(q))));
+        })));
+      window.scrollTo(0, 0);
+    };
+    view.replaceChildren(h("h1", {}, "Mock exam"), left, card);
+    show();
+  }
 }
 
 /** Export a lesson or a course guide to the notes app. */
@@ -685,6 +834,7 @@ async function examPage(id) {
       "Lessons are matched by their words, so check them. A note does not mean that you know it: tick an objective when you do. ",
       exam.source),
     h("div", { className: "bar" },
+      button("Mock exam", () => (location.hash = `#/mock/${id}`), "primary"),
       h("span", { className: "check" }, only, h("label", { for: "only-missing" }, "Only what is missing")),
       button("Remove this exam", async () => {
         if (!confirm("Remove this exam and its ticks? Your notes stay.")) return;
@@ -973,7 +1123,9 @@ async function settingsPage() {
       "You can switch a single note on its page. The full version is always kept."),
     check("timestamps", "Show timestamps",
       "Times in the video that you can click. Without them, notes are cleaner."),
-    h("div", {}, button("Use this length and timestamps for all my notes", async () => {
+    field("Screenshot size", choose("screenshot_size", [["small", "Small"], ["medium", "Medium"], ["original", "Original size"]]),
+      "In Obsidian, Joplin and Logseq. In JotAlong itself, click a screenshot to enlarge it."),
+    h("div", {}, button("Use this look for all my notes", async () => {
       await save();
       const { changed, kept } = await api("POST", "look");
       toast(`${changed} note${changed === 1 ? "" : "s"} changed.${kept ? ` ${kept} that you edited ${kept === 1 ? "was" : "were"} left alone.` : ""}`);
@@ -1059,9 +1211,11 @@ async function route() {
     if (page === "live" || (beside && !page)) await livePage();
     else if (page === "lesson") await lessonPage(Number(arg));
     else if (page === "course") await coursePage(Number(arg));
-    else if (page === "test") await testPage(arg === "course" ? "course" : "lesson", Number(number));
+    else if (page === "test") await testPage(["course", "weak"].includes(arg) ? arg : "lesson", Number(number));
     else if (page === "review") await testPage("review");
     else if (page === "ask") await askPage(decodeURIComponent(arg));
+    else if (page === "weak") await weakPage();
+    else if (page === "mock") await mockPage(Number(arg));
     else if (page === "exams") await examsPage();
     else if (page === "exam") await examPage(Number(arg));
     else if (page === "library") await libraryPage(LIBRARY[arg] ? arg : "concepts");

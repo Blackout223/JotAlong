@@ -35,7 +35,8 @@ DEFAULTS: dict[str, Any] = {
     "attachments_template": "Courses/{course}/Attachments",
     "template": "study",
     "note_length": "short",  # short | full
-    "timestamps": True,
+    "timestamps": False,
+    "screenshot_size": "small",  # small | medium | original. How large they look in the notes app.
     "provider": "ollama",
     "provider_url": "http://127.0.0.1:11434",
     "provider_key": "",
@@ -45,6 +46,7 @@ DEFAULTS: dict[str, Any] = {
 }
 OLD_NAMES = ("LessonCairn", "AutoNotes")  # what the app was called in December 2026, newest first
 PATHS = {"notes_dir", "obsidian_vault", "logseq_graph", "path_template", "attachments_template"}
+FORMAT = "format"  # in the settings file: the version of JotAlong that it follows, as 5 for 0.5
 SECRET_KEYS = {"joplin_token", "provider_key"}
 HIDDEN = "••••••"
 
@@ -84,6 +86,9 @@ class Config:
             try:
                 stored = json.loads(self.path.read_text("utf-8"))
                 self._values = {k: v for k, v in stored.items() if k in DEFAULTS}
+                # Up to 0.4 every save stored all settings, so this one says nothing about what the person chose.
+                if stored.get(FORMAT, 0) < 5:
+                    self._values.pop("timestamps", None)
             except (ValueError, AttributeError):
                 self.path.replace(self.path.with_suffix(".broken.json"))
 
@@ -102,13 +107,15 @@ class Config:
                 raise ValueError(f"unknown setting: {key}")
             if key == "note_length" and value not in ("short", "full"):
                 raise ValueError("note_length must be short or full")
+            if key == "screenshot_size" and value not in ("small", "medium", "original"):
+                raise ValueError("screenshot_size must be small, medium or original")
             if type(value) is not type(DEFAULTS[key]):
                 raise ValueError(f"{key} must be {type(DEFAULTS[key]).__name__}")
         # "Copy as path" in Windows puts quotes around a path.
         changes = {k: v.strip().strip("\"'").strip() if k in PATHS else v for k, v in changes.items()}
         with self._lock:
             self._values.update({k: v for k, v in changes.items() if not (k in SECRET_KEYS and v == HIDDEN)})
-            _write_private(self.path, json.dumps(self._values, indent=2, ensure_ascii=False))
+            _write_private(self.path, json.dumps({**self._values, FORMAT: 5}, indent=2, ensure_ascii=False))
 
     @property
     def notes_dir(self) -> Path:

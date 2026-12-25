@@ -64,6 +64,7 @@ DIAGRAM = boxes(
 
 @pytest.fixture
 def two(app):
+    app.config.update({"timestamps": True})
     first = add(app, "Kubernetes", 1, "Pods", PODS, [APPLY], "https://learn.test/1?t={t}")
     grown = [*SMALL, "spec:", "  replicas: 3"]
     second = add(app, "Kubernetes", 2, "Deployments", DEPLOYMENTS, [APPLY, SMALL, grown, DIAGRAM])
@@ -277,7 +278,7 @@ def test_guides_that_share_a_folder_have_their_own_names(two):
 def test_a_database_of_version_one_is_upgraded(tmp_path):
     import re
 
-    old = re.sub(r"CREATE TABLE (?:guide\w*|reviews|exams) .*?\n\);\n", "", SCHEMA, flags=re.S)
+    old = re.sub(r"CREATE TABLE (?:guide\w*|reviews|exams|corrections) .*?\n\);\n", "", SCHEMA, flags=re.S)
     db = sqlite3.connect(tmp_path / "jotalong.db")
     db.executescript(
         old
@@ -290,5 +291,5 @@ def test_a_database_of_version_one_is_upgraded(tmp_path):
     store = Store(tmp_path)
     assert [r["kind"] for r in store.find("docker")] == ["code"]
     store.queue_guide(store._course_id("New"))
-    assert store.rows("PRAGMA user_version")[0]["user_version"] == 3
+    assert store.rows("PRAGMA user_version")[0]["user_version"] == 4
     assert store.rows("SELECT * FROM reviews") == store.rows("SELECT * FROM exams") == []

@@ -1,7 +1,8 @@
 # Examples
 
 These pictures and quotes show notes on **cyber security, cloud security, Kubernetes and AWS**. JotAlong wrote them from
-lessons made up for this page, so nothing is copied from a real course.
+lessons made up for this page, so nothing is copied from a real course. Timestamps are switched on here. Your notes have none until
+you [turn them on](user-guide.md#length-timestamps-and-screenshots).
 
 To get notes like these, play any video on YouTube, Udemy or another learning platform.
 

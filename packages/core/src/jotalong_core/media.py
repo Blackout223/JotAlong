@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import statistics
+from pathlib import Path
 
 from PIL import Image
 
@@ -97,3 +98,18 @@ def screen_title(lines: list[OcrLine]) -> str:
     title = max(top, key=lambda x: x.h).text.strip()
     letters = sum(ch.isalpha() or ch.isspace() for ch in title) / len(title)
     return title if letters > 0.75 and len(title.split()) <= 10 else ""
+
+
+SIZES = {"small": (420, 240), "medium": (640, 360), "original": (0, 0)}
+
+
+def shown_size(path: Path, choice: str) -> tuple[int, int] | None:
+    """Width and height for a picture in a note, so that it does not push the text away. None leaves it as it is."""
+    most_wide, most_high = SIZES.get(choice, SIZES["small"])
+    try:
+        with Image.open(path) as image:
+            wide, high = image.size
+    except OSError:
+        return None
+    share = min(most_wide / wide, most_high / high)
+    return (round(wide * share), round(high * share)) if 0 < share < 1 else None

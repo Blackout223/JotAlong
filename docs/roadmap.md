@@ -35,6 +35,13 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] With AI: a practice task for a lesson
 - [x] Live notes beside the video, with stars
 
+## Done in 0.5, easier to read and practise
+
+- [x] Small screenshots that you can enlarge, in the dashboard and in the notes app
+- [x] Notes without timestamps, unless you turn them on
+- [x] Correct a misheard word once, in all lessons
+- [x] Weak spots, and a timed mock exam from your own notes
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its entry in `platforms.js`

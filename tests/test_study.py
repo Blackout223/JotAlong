@@ -127,7 +127,7 @@ def test_review_and_exams_over_the_web(client):  # noqa: F811
 def test_a_database_of_0_2_is_upgraded(app):
     lesson = app.lesson()
     db = sqlite3.connect(app.store.path)
-    db.executescript("DROP TABLE reviews; DROP TABLE exams; PRAGMA user_version = 2;")
+    db.executescript("DROP TABLE reviews; DROP TABLE exams; DROP TABLE corrections; PRAGMA user_version = 2;")
     db.close()
     store = type(app.store)(app.home)
     assert store.lesson(lesson) and store.rows("SELECT * FROM reviews") == store.rows("SELECT * FROM exams") == []

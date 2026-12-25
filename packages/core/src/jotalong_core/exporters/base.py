@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from ..media import shown_size
 from ..models import Frame, Lesson
 
 END_MARK = "jotalong:end"
@@ -265,6 +266,9 @@ class FileExporter:
 
     def image(self, caption: str, file: Path, note: Path) -> str:
         raise NotImplementedError
+
+    def size(self, file: Path) -> tuple[int, int] | None:
+        return shown_size(file, self.settings.get("screenshot_size", "small"))
 
     def lesson_link(self, text: str, name: str, target: Path | None, note: Path) -> str:
         """A link to another lesson. `target` is its file, when it was exported before."""

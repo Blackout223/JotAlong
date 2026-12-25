@@ -286,7 +286,9 @@ def test_a_note_can_be_shorter_and_without_times(client):
     until(client, lesson, "done")
     path = f"/api/lessons/{lesson}"
     note = client.get(path).json()["note"]
-    assert note["look"] == {"length": "short", "timestamps": True} and "00:0" in note["markdown"]
+    assert note["look"] == {"length": "short", "timestamps": False}, "no times, unless somebody turns them on"
+    client.post(f"{path}/look", json={"length": "short", "timestamps": True})
+    assert "00:0" in client.get(path).json()["note"]["markdown"]
 
     assert client.post(f"{path}/look", json={"length": "short", "timestamps": False}).status_code == 200
     plain = client.get(path).json()["note"]["markdown"]

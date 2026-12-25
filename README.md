@@ -80,7 +80,7 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 
 ## Status
 
-This is version 0.4, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
+This is version 0.5, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
 course pages. It has not been tried on every site with a real account. If something looks wrong, please [open an
 issue](../../issues).
 

@@ -19,6 +19,7 @@ from typing import Any
 
 from . import __version__, plugins
 from .config import Config
+from .corrections import correct_note
 from .course import build_guide
 from .exporters.base import Bundle, ExportError, Result, fill_template, note_template
 from .guide import GuideRenderer
@@ -434,6 +435,34 @@ class Pipeline:
             if guide and guide["edited"]:
                 self._export_quietly(lambda n=course["id"]: self.export_guide(n))
         return done, kept
+
+    def corrected(self, before: dict[int, list[str]]) -> dict[str, int]:
+        """Bring the notes up to date after a change to the corrections. `before` is what each lesson said until then.
+
+        Notes by the rules are written again. A model needs minutes for that, so its notes are corrected in place.
+        """
+        out = {"lessons": 0, "kept": 0}
+        for lesson, _ in self.store.notes():
+            if before.get(lesson.id) == self.said(lesson.id):
+                continue
+            stored = self.store.note(lesson.id)
+            self.store.index(lesson.id, stored["markdown"])
+            if stored["edited"] or lesson.state in ("queued", "processing", "watching"):
+                out["kept"] += bool(stored["edited"])
+                continue
+            out["lessons"] += 1
+            if stored["engine"] == "rules":
+                self.request_note(lesson.id)
+                continue
+            look = stored["data"].pop("look", None) or {"length": "full", "timestamps": True}
+            note = Note.from_dict(correct_note(stored["data"], self.store.corrections()))
+            data = self.store.lesson_data(lesson.id, self.config["notes_scope"])
+            self._show(data, note, look["length"], look["timestamps"])
+            self.course_changed(self.store.course_of(lesson.id))
+        return out
+
+    def said(self, lesson_id: int) -> list[str]:
+        return [c.text for c in self.store.cues(lesson_id)]
 
     def not_saved(self) -> list[int]:
         """Lessons with a note that is not in the notes app that was chosen, or in another folder of the disk."""

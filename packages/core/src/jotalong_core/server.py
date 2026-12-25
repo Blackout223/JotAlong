@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, ask, exams, review
+from . import __version__, ask, exams, mock, review
 from .config import Config, access_token
 from .course import build_library
 from .exporters.base import ExportError
@@ -87,6 +87,11 @@ class ExamIn(BaseModel):
 class DoneIn(BaseModel):
     objective: str = Field(min_length=1, max_length=5000)
     done: bool
+
+
+class CorrectionIn(BaseModel):
+    wrong: str = Field(min_length=2, max_length=100, pattern=r"\w")
+    right: str = Field(min_length=1, max_length=100, pattern=r"\w")
 
 
 class QuestionIn(BaseModel):
@@ -421,6 +426,31 @@ def create_app(
         """The questions that are due today, over all lessons."""
         return {"title": "All lessons", **review.due(store)}
 
+    @app.get("/api/weak")
+    def weak_spots() -> list[dict[str, Any]]:
+        return review.weak(store)
+
+    @app.get("/api/corrections")
+    def corrections() -> list[dict[str, Any]]:
+        return store.corrections()
+
+    def correcting(change: Any) -> dict[str, int]:
+        before = {lesson["id"]: pipeline.said(lesson["id"]) for lesson in store.lessons()}
+        change()
+        found = sum(a != b for n, old in before.items() for a, b in [(old, pipeline.said(n))])
+        return {"found": found, **pipeline.corrected(before)}
+
+    @app.post("/api/corrections")
+    def add_correction(body: CorrectionIn) -> dict[str, int]:
+        wrong, right = (" ".join(x.split()) for x in (body.wrong, body.right))
+        if len(wrong) < 2 or wrong == right:
+            raise HTTPException(422, "Enter what it says now, and what it should say.")
+        return correcting(lambda: store.add_correction(wrong, right))
+
+    @app.delete("/api/corrections/{number}")
+    def delete_correction(number: int) -> dict[str, int]:
+        return correcting(lambda: store.delete_correction(number))
+
     @app.post("/api/review")
     def reviewed(body: AnswerIn) -> dict[str, str]:
         need(body.lesson)
@@ -483,6 +513,11 @@ def create_app(
     @app.get("/api/exams/{exam_id}")
     def one_exam(exam_id: int) -> dict[str, Any]:
         return exam_detail(need_exam(exam_id), store.notes())
+
+    @app.get("/api/exams/{exam_id}/mock")
+    def mock_exam(exam_id: int, count: Annotated[int, Query(ge=5, le=90)] = 20) -> dict[str, Any]:
+        exam = need_exam(exam_id)
+        return {"name": exam["name"], "questions": mock.questions(exam, store.notes(), count)}
 
     @app.put("/api/exams/{exam_id}/done")
     def tick(exam_id: int, body: DoneIn) -> dict[str, bool]:

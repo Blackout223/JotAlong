@@ -31,7 +31,8 @@ class LogseqExporter(FileExporter):
         return self.root() / "assets"
 
     def image(self, caption: str, file: Path, note: Path) -> str:
-        return f"![{caption}](../assets/{file.name})"
+        size = self.size(file)
+        return f"![{caption}](../assets/{file.name})" + (f"{{:height {size[1]}, :width {size[0]}}}" if size else "")
 
     def body(self, text: str) -> str:
         return outline(plain_callouts(text))

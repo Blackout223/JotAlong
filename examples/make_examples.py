@@ -246,7 +246,7 @@ def main() -> None:
     home.mkdir(parents=True, exist_ok=True)
     notes = home / "notes"
     config = Config(home)
-    config.update({"notes_dir": str(notes), "speech": "off", "engine": "rules"})
+    config.update({"notes_dir": str(notes), "speech": "off", "engine": "rules", "timestamps": True})
     config.update({"model": args.model, "vision_model": args.vision_model})
     store = Store(home)
     pipeline = Pipeline(store, config)

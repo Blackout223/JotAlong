@@ -3,7 +3,7 @@
 New here? Start with [How to run JotAlong](../RUNNING.md). To see what you will get, look at the [examples](examples.md).
 
 **Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
-[shorter notes](#make-notes-shorter-or-hide-the-timestamps) · [test yourself](#test-yourself) ·
+[shorter notes](#length-timestamps-and-screenshots) · [test yourself](#test-yourself) ·
 [course guides](#course-guides-and-the-library) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
 [with AI](#set-up-ai) · [import a file](#import-a-file) · [problems](#when-something-is-wrong)
 
@@ -45,17 +45,28 @@ These notes are written without AI, so they appear quickly. The final note is wr
 
 Browsers require that click for every tab. The first use downloads the speech model, about 150 MB for `base`.
 
-## Make notes shorter, or hide the timestamps
+## Length, timestamps and screenshots
 
 Above every note are two switches:
 
 - **Length.** *Short* tells every fact once, in few words, with the key terms in bold. *Full* keeps everything.
-- **Timestamps.** Turn them off for a cleaner note.
+- **Timestamps.** Times in the video that you can click. They are off until you turn them on.
 
 They change the note at once, also in your notes app, and nothing is lost: you can switch back at any time. No AI model is needed for it.
 
-To choose for every new note, open **Settings**. **Use this length and timestamps for all my notes** changes the ones you already
-have. A note that you edited is left alone.
+**Screenshots** are shown small, so that they do not push the text off the page. Click one to see it in full. In Obsidian, Joplin and
+Logseq they are small too, and **Settings** has **Small**, **Medium** and **Original size**.
+
+To choose for every new note, open **Settings**. **Use this look for all my notes** changes the ones you already have. A note that you
+edited is left alone.
+
+## Fix a misheard word
+
+Captions and speech recognition get names wrong, such as "cube control" for `kubectl`. Open a lesson, choose **Transcript**, then
+**Fix a misheard word**. Type what it says and what it should say, and press **Fix everywhere**.
+
+It is corrected in every lesson, also in new ones, and the notes are brought up to date. Notes that you edited are left alone, and so is
+code read from the screen. The list below the form shows your corrections. **Remove** brings the old words back.
 
 **Similar things stand side by side.** When a lesson explains things that are alternatives, such as NodePort and LoadBalancer, the note
 gets a small table under **Side by side**. With AI, the table compares them point by point, and an empty cell means that the lesson did
@@ -95,6 +106,11 @@ Every question you answer comes back in **Daily review**, over all your lessons.
 
 Only your first answer to a question counts. Writing a note again can change its questions, and a changed question counts as new.
 
+### Weak spots
+
+**Weak spots** lists the questions you missed, grouped by topic, with a link to the lesson that explains each one. **Practise these**
+asks only those. A question leaves the page when you know it twice in a row.
+
 ## See what an exam still needs
 
 Open **Exams** and add one. CompTIA Security+ SY0-701 and the CKA are built in. For any other exam, choose **Another exam** and paste its
@@ -104,6 +120,17 @@ Each objective shows the lessons that are about it, or **No notes yet**. JotAlon
 not mean that you know it, so you tick an objective yourself when you do.
 
 ![An exam with the lessons found for each objective](images/exam.png)
+
+### Take a mock exam
+
+Press **Mock exam** on the page of an exam, choose a length and press **Start**. You get a definition and pick the term that fits, with
+one minute for each question. At the end you see your score for each domain, and what to look at again. Terms you missed also appear
+in **Weak spots**.
+
+![A question of a mock exam with four answers and the time left](images/mock-exam.png)
+
+The questions come from your own notes. They test what you have covered, and are not questions of the real exam. An exam needs lessons
+with at least five key concepts first.
 
 ## Course guides and the library
 

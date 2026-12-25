@@ -10,6 +10,7 @@ import urllib.request
 from pathlib import Path
 
 import pytest
+from jotalong_core.models import Cue
 
 pytestmark = pytest.mark.browser
 playwright = pytest.importorskip("playwright.sync_api")
@@ -95,6 +96,7 @@ def course(site, lesson_media):
 
 
 def test_watching_a_lesson_produces_a_note(browser, live, course):
+    live[2].config.update({"timestamps": True})
     context, _ = browser()
     dashboard = pair(context, live)
     page = context.new_page()
@@ -392,7 +394,9 @@ def test_course_guide_and_library(browser, live):
     assert get(live, f"courses/{course['id']}")["guide"]["edited"]
     page.click("nav a:has-text('1. Pods')")
     page.wait_for_selector(".note h2")
-    assert ":0" in page.inner_text(".note")
+    assert not re.search(r"\b\d\d:\d\d", page.inner_text(".note")), "no times by default"
+    page.check("#look-times")
+    wait_for(lambda: ":0" in page.inner_text(".note"), what="the note with times")
     page.uncheck("#look-times")
     wait_for(lambda: not re.search(r"\b\d\d:\d\d", page.inner_text(".note")), what="the note without times")
     assert not page.is_checked("#look-times")
@@ -596,6 +600,87 @@ def test_daily_review_and_exams(browser, live):
     page.wait_for_selector("text=ticked 1.")
     page.check("#only-missing")
     assert page.locator(".objectives li").count() == 26
+
+
+def test_screenshots_stay_small_until_somebody_clicks(browser, live):
+    from PIL import Image
+
+    store = live[2].store
+    lesson = store.open_lesson({"key": "k", "url": "https://learn.test/1", "title": "Ports"})
+    for name, size in (("wide", (1920, 1080)), ("tall", (900, 1800))):
+        Image.new("RGB", size, "navy").save(store.lesson_dir(lesson) / f"{name}.jpg")
+    wide, tall = (
+        store.add_frame(lesson, n, f"{lesson}/{x}.jpg", "00", "scene") for n, x in enumerate(("wide", "tall"))
+    )
+    text = f"# Ports\n\n![Wide](frame:{wide})\n\nThe text.\n\n![Tall](frame:{tall})\n"
+    store.save_note(lesson, "rules", {}, text)
+    store.set_state(lesson, "done")
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/lesson/{lesson}")
+    wait_for(lambda: page.locator(".note .shot img").count() == 2, what="the screenshots")
+    for box in page.locator(".note .shot img").all():
+        size = box.bounding_box()
+        assert size["width"] <= 422 and size["height"] <= 242
+    page.get_by_role("button", name="Enlarge: Wide").click()
+    assert page.locator("dialog.zoom img").bounding_box()["width"] > 900
+    page.keyboard.press("Escape")
+    page.wait_for_selector("dialog.zoom", state="detached")
+
+
+def test_corrections_mock_exam_and_weak_spots(browser, live):
+    store = live[2].store
+    lesson = store.open_lesson({"key": "k", "url": "https://learn.test/1", "title": "CoreDNS and Ingress"})
+    said = {
+        "Pod": "A Pod is the smallest unit that you can deploy in Kubernetes.",
+        "Ingress": "An Ingress is a set of rules for web traffic from outside.",
+        "NodePort": "NodePort opens the same port on every node of the cluster.",
+        "CoreDNS": "CoreDNS turns the names of things into addresses for everyone.",
+        "Secret": "A Secret keeps passwords and tokens away from the image.",
+    }
+    concepts = [{"term": t, "definition": {"text": d, "t": 3}} for t, d in said.items()]
+    asked = [{"question": f"What is {t}?", "answer": d, "t": 3} for t, d in said.items()]
+    store.save_note(lesson, "ai:x", {"concepts": concepts, "questions": asked}, "# CoreDNS")
+    store.add_cues(lesson, [Cue(0, 4, "Type cube control now.")])
+    store.set_state(lesson, "done")
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/lesson/{lesson}")
+    page.click("main >> text=Transcript")
+    page.click("text=Fix a misheard word")
+    page.get_by_label("It says").fill("cube control")
+    page.get_by_label("It should say").fill("kubectl")
+    page.click("text=Fix everywhere")
+    page.wait_for_selector("text=Type kubectl now.")
+    page.wait_for_selector("text=Found in 1 lesson. 1 note is being brought up to date.")
+    page.click("text=Fix a misheard word")
+    page.wait_for_selector("text=cube control → kubectl")
+
+    page.click("aside >> text=Exams")
+    page.locator("main select").select_option("cka")
+    page.get_by_role("button", name="Add", exact=True).click()
+    page.click("text=Mock exam")
+    page.get_by_role("button", name="Start").click()
+    page.wait_for_selector("text=Question 1 of 5.")
+    for n in range(5):
+        text = page.locator(".quiz h2").inner_text()
+        right = next(t for t, d in said.items() if text.split("_____")[-1].strip(" .") in d)
+        choice = right if n else next(x for x in page.locator(".options label").all_inner_texts() if x != right)
+        if not n:
+            missed = right
+        page.get_by_label(choice, exact=True).check()
+        page.click("text=Next" if n < 4 else "text=Finish")
+    page.wait_for_selector("text=80% right")
+    assert page.locator(".library section strong").inner_text() == missed
+    wait_for(lambda: len(store.rows("SELECT 1 FROM reviews")) == 5, what="the answers to be stored")
+
+    page.click("aside >> text=Weak spots")
+    page.wait_for_selector(f"text=What is {missed}?")
+    page.click("text=Practise these")
+    page.click("text=Show the answer")
+    page.click("text=I knew it")
+    page.click("text=Back to your weak spots")
+    page.wait_for_selector("text=Missed 1 time")
 
 
 def test_listening_to_a_video_without_captions(browser, live, course):

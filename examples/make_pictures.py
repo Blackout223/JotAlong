@@ -35,6 +35,7 @@ PICTURES = [
     ("search", "#/search/firewall", "", 560),
     ("ask", "#/ask/What is the difference between a threat and a vulnerability?", "", 600),
     ("exam", "#/exam/1", "Services and networking", 560),
+    ("mock-exam", "#/mock/1", "", 460),
 ]
 
 
@@ -65,6 +66,9 @@ def main(home: Path) -> None:
                 page.wait_for_timeout(300)
             else:
                 page.evaluate("scrollTo(0, 0)")
+            if name == "mock-exam":
+                page.get_by_role("button", name="Start").click()
+                page.wait_for_selector(".quiz")
             page.screenshot(path=OUT / f"{name}.png")
             print("wrote", name)
         browser.close()

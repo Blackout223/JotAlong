@@ -81,7 +81,9 @@ class ObsidianExporter(FileExporter):
         }
 
     def image(self, caption: str, file: Path, note: Path) -> str:
-        return f"![[{self._link(file)}|{caption}]]"
+        # Obsidian takes a number after the line as the width in pixels.
+        size = self.size(file)
+        return f"![[{self._link(file)}|{size[0] if size else caption}]]"
 
     def _link(self, file: Path, name: str = "") -> str:
         """The path in the vault, or only the name if the path holds a sign that ends a link. Obsidian finds both."""

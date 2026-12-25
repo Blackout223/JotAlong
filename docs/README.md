@@ -7,13 +7,16 @@
 | See what the notes look like | [Examples](examples.md) |
 | Set it up for the first time | [How to run JotAlong](../RUNNING.md) |
 | Take notes from a video without captions | [Videos without captions](user-guide.md#videos-without-captions) |
-| Make notes shorter, or hide the timestamps | [Two switches](user-guide.md#make-notes-shorter-or-hide-the-timestamps) |
+| Make notes shorter, show timestamps, or change the size of screenshots | [Three switches](user-guide.md#length-timestamps-and-screenshots) |
 | See the notes while I watch | [Live notes](user-guide.md#live-notes-beside-the-video) |
 | Ask a question about my lessons | [Ask your notes](user-guide.md#ask-your-notes) |
 | Practise what a lesson taught | [Practice task](user-guide.md#get-a-practice-task-with-ai) |
 | Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |
 | Remember it for longer | [Daily review](user-guide.md#daily-review) |
+| See what I keep getting wrong | [Weak spots](user-guide.md#weak-spots) |
 | See what I still need for an exam | [Exams](user-guide.md#see-what-an-exam-still-needs) |
+| Practise for an exam against the clock | [Mock exam](user-guide.md#take-a-mock-exam) |
+| Correct a word that was misheard | [Fix a misheard word](user-guide.md#fix-a-misheard-word) |
 | Update to a newer version | [Update](../RUNNING.md#update-to-a-newer-version) |
 | Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
 | Send notes to Joplin, Logseq, Notion or Anki | [Other apps](user-guide.md#other-apps) |

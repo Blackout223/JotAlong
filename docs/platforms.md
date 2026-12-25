@@ -15,7 +15,7 @@ and the course. This page says what was checked, and how.
 | **Any other site** | From the tab title | Through the extension | With made-up pages |
 
 "With a made-up page" means that nobody has confirmed it on the real site, because the lessons are behind a login. If a name is wrong there,
-note-taking still works. You can correct the name under **Details**, and [telling us](../../../issues) helps everyone.
+note-taking still works. You can correct the name under **Details**, and [telling us](https://github.com/Blackout223/JotAlong/issues) helps everyone.
 
 ## What JotAlong does with a player
 

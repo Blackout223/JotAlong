@@ -1,0 +1,206 @@
+/** What every page of the dashboard uses: elements, the connection to JotAlong, and small pieces of text. */
+import { render } from "./markdown.js";
+
+/** What the pages share. `opened` counts pages, so that an answer or a timer of an earlier page or tab never
+ * replaces the current one. `route` draws the current page again.
+ */
+export const app = { status: {}, opened: 0, route: null };
+
+export const $ = (id) => document.getElementById(id);
+export const view = $("view");
+export const beside = location.search === "?live"; // the small window that the extension opens beside the video
+document.body.classList.toggle("beside", beside);
+
+// The access token arrives once in the address, then lives in this browser only.
+export function takeKey(address) {
+  const given = address.match(/#token=([\w-]+)\s*$/);
+  if (!given) return false;
+  localStorage.setItem("jotalong-token", given[1]);
+  history.replaceState(null, "", "#/");
+  return true;
+}
+
+/** Build an element: h("p", { className: "meta" }, "text", child) */
+export function h(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith("aria-") || key === "role" || key === "for") node.setAttribute(key, value);
+    else node[key] = value;
+  }
+  node.append(...children.filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+export class NoKey extends Error {
+  message = "This browser does not have the key to your notes.";
+}
+
+export async function api(method, path, body) {
+  let response;
+  try {
+    response = await fetch(`/api/${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("jotalong-token") || ""}`,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("JotAlong is not running. Start it again to continue.");
+  }
+  const text = await response.text();
+  const isJson = response.headers.get("content-type")?.includes("json");
+  const data = isJson ? JSON.parse(text) : text;
+  if (response.ok) return data;
+  if (response.status === 401) throw new NoKey();
+  throw new Error(typeof data.detail === "string" ? data.detail : "That did not work.");
+}
+
+let toastTimer;
+export function toast(message) {
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 5000);
+}
+
+export const button = (label, action, className = "") =>
+  h("button", {
+    type: "button",
+    className,
+    onclick: async (event) => {
+      event.currentTarget.disabled = true;
+      const target = event.currentTarget;
+      try {
+        await action();
+      } catch (error) {
+        toast(error.message);
+      }
+      target.disabled = false;
+    },
+  }, label);
+
+export const clock = (t) => {
+  const s = Math.floor(t || 0);
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${mm}:${ss}` : `${mm}:${ss}`;
+};
+
+export const ago = (iso) => {
+  const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
+  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (minutes < 60) return format.format(-minutes, "minute");
+  if (minutes < 1440) return format.format(-Math.round(minutes / 60), "hour");
+  return format.format(-Math.round(minutes / 1440), "day");
+};
+
+export const lessonName = (l) => (l.number ? `${l.number}. ${l.title}` : l.title);
+
+export const STATES = {
+  watching: "Watching",
+  captured: "Ready to write",
+  queued: "Waiting to be written",
+  processing: "Writing notes",
+  failed: "No note",
+};
+const PHASES = { live: "Live", review: "Review", complete: "Complete", problem: "No note" };
+/** Live while you watch, Review while the note is made, Complete when it is ready. */
+export const phaseNode = (l) =>
+  h("span", { className: `phase ${l.phase}` }, l.phase === "live" && app.status.paused ? "Paused" : PHASES[l.phase]);
+
+/** What Review still has to do. */
+export const leftText = ({ sound, pictures }) =>
+  [sound && `${sound} piece${sound === 1 ? "" : "s"} of sound`, pictures && `${pictures} screenshot${pictures === 1 ? "" : "s"}`]
+    .filter(Boolean).join(" and ");
+
+export const stateText = (l) => STATES[l.state] || (l.edited ? "Edited by you" : "Note ready");
+
+async function picture(id, alt) {
+  const response = await fetch(`/api/frames/${id}`, {
+    headers: { Authorization: `Bearer ${localStorage.getItem("jotalong-token")}` },
+  });
+  return response.ok ? h("img", { src: URL.createObjectURL(await response.blob()), alt }) : null;
+}
+
+/** Screenshots are shown small, so that the text stays in view. A click shows one in full. */
+export const frameNode = (id, alt) => {
+  const holder = h("span", { className: "shot" });
+  picture(id, alt).then((img) => {
+    if (!img) return;
+    const open = h("button", { type: "button", title: "Enlarge", onclick: () => enlarge(img) }, img);
+    open.setAttribute("aria-label", `Enlarge: ${alt || "screenshot"}`);
+    holder.append(open);
+  });
+  return holder;
+};
+
+function enlarge(img) {
+  const box = h("dialog", { className: "zoom", onclick: () => box.close(), onclose: () => box.remove() },
+    h("img", { src: img.src, alt: img.alt }), h("button", { type: "button" }, "Close"));
+  document.body.append(box);
+  box.showModal();
+}
+
+let refresh;
+/** Look for news every two seconds, and draw the page again only when `news` of the answer has changed. */
+export function follow(path, shown, news, message, reload) {
+  const mine = app.opened;
+  clearTimeout(refresh);
+  refresh = setTimeout(async () => {
+    const free = () => mine === app.opened && !document.hidden && !view.querySelector("textarea, form");
+    if (free()) {
+      try {
+        const [now, next] = await Promise.all([api("GET", "status"), api("GET", path)]);
+        if (free()) {
+          app.status = now;
+          if (news(next) !== news(shown)) return reload();
+          message();
+        }
+      } catch {
+        // JotAlong is being started again. Keep looking.
+      }
+    }
+    if (mine === app.opened) follow(path, shown, news, message, reload);
+  }, 2000);
+}
+
+/** Export a lesson or a course guide to the notes app. */
+export async function send(path, force = false) {
+  const result = await api("POST", `${path}/export?force=${force}`);
+  if (result.status === "kept") {
+    if (confirm(`${result.message}\n\nReplace it anyway? A backup of your version is kept.`)) await send(path, true);
+    return;
+  }
+  toast(result.status === "unchanged" ? "Already up to date." : `Saved to ${result.target}`);
+  if (result.open_url) location.href = result.open_url;
+}
+
+export function editor(path, markdown, body, done) {
+  const area = h("textarea", { className: "editor", value: markdown, spellcheck: true });
+  area.setAttribute("aria-label", "Note in Markdown");
+  body.replaceChildren(
+    area,
+    h("div", { className: "bar" },
+      button("Save changes", async () => {
+        await api("PUT", path, { markdown: area.value });
+        toast("Changes saved.");
+        await done();
+      }, "primary"),
+      button("Cancel", done)));
+  area.focus();
+}
+
+export const field = (label, input, help) => {
+  input.id ||= `f-${label.replace(/\W+/g, "-").toLowerCase()}`;
+  return h("div", { className: "field" }, h("label", { for: input.id }, label), input, help && h("small", {}, help));
+};
+
+export const placeNode = (p) =>
+  h("span", {},
+    h("a", { href: `#/lesson/${p.lesson}` }, [p.course, p.title].filter(Boolean).join(": ")),
+    p.t === null ? "" : " at ",
+    p.t === null ? "" : p.link ? h("a", { href: p.link, target: "_blank", rel: "noreferrer" }, clock(p.t)) : clock(p.t));
+
+export const block = (code) => render(`\`\`\`\`\`\`\n${code}\n\`\`\`\`\`\``);

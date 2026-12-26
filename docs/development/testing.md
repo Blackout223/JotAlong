@@ -43,7 +43,7 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 - captions drawn by the player instead of text tracks
 - an app that is not running for a while, also when the page or the whole browser closes meanwhile
 - links back to a moment
-- the learning page with an imported file, a file that is chosen there, and a page that answers like YouTube's player
+- notes side by side with the transcript and code, and that no video is loaded there
 - the glossary, the concept map, a question over two courses, and the question before a course is sent
 - a lab with its ticks and its folder, scenarios, and the progress page
 - a document with an edited chapter, a renewed one, an earlier version and a download
@@ -102,8 +102,6 @@ and remove them, but nobody has logged in again or clicked the shortcut there ye
 - **Real course sites.** They need accounts, change without notice, and may not be automated. Try them by hand before a release.
 - **Real Joplin, Logseq and Obsidian.** Files and API calls are checked against their documentation.
 - **Whisper with its real model.** The tests use a stand-in. Import a video without captions to try the real one.
-- **YouTube's own player on the learning page.** By hand, the real player loaded, took the start time and reported it back. It never
-  played, because the test computer cannot reach YouTube's video servers, so a jump during playback was only tried with the stand-in.
 - **Brave, and screen reading or speech in every font and voice.**
 - **The click that allows recording.** Browsers do not let a test make it, so a switch replaces it.
 - **Whether a note is good.** Tests catch lost terms and invented facts. Reading notes is still needed.

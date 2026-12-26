@@ -3,7 +3,7 @@
 New here? Start with [How to run JotAlong](../RUNNING.md). To see what you will get, look at the [examples](examples.md).
 
 **Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
-[shorter notes](#length-timestamps-and-screenshots) · [learn with the video](#learn-with-the-video) · [test yourself](#test-yourself) ·
+[shorter notes](#length-timestamps-and-screenshots) · [side by side](#notes-side-by-side) · [test yourself](#test-yourself) ·
 [course guides](#course-guides-and-the-library) · [documents](#documents) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
 [with AI](#set-up-ai) · [import a file](#import-a-file) · [command line](#the-command-line) · [plugins](#plugins) · [problems](#when-something-is-wrong)
 
@@ -144,27 +144,12 @@ lesson on multi-factor authentication. To turn it on:
 JotAlong then prepares your lessons, which takes a few seconds for each. What was found this way says so. It only works with a model on
 this computer, because all your transcripts go through it.
 
-## Learn with the video
+## Notes side by side
 
-Open a lesson and press **Learn with the video**. You see the video, the notes, the transcript, the screenshots and the code side by side.
-Click any time to go there. While the video plays, the sentence, screenshot and command of that moment are marked. Untick **Follow the
-video** to scroll by yourself.
+Open a lesson and press **Side by side**. Your notes are on the left, and the transcript, the screenshots and the code on the right. Click any time,
+and each part shows what was said, on screen or typed at that moment. That way you can check a note without watching again.
 
-| Key | What it does |
-| --- | --- |
-| Space or `K` | Play or pause |
-| `J` and `L` | 10 seconds back or on |
-| Left and right arrow | 5 seconds back or on |
-
-Which videos play there:
-
-- **YouTube:** press **Play the video here**. Only then is it loaded from YouTube, which then knows that you watch it. Some owners do not
-  allow this. Then open the lesson in its own tab.
-- **Files you imported:** they play at once.
-- **Other sites,** such as Udemy: they do not let their videos play in other pages. Open the lesson beside this page, or choose a video file
-  that you have on this computer.
-
-JotAlong takes no new notes from a video that plays on this page.
+There is no video on this page or in your notes, because the notes are there to replace it. A link at the top of each note opens the lesson on its own site.
 
 ## Practise with a lab
 

@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import hmac
 import json
-import re
-import secrets
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -40,7 +38,6 @@ from .storage import Store, now
 from .timeline import clean_text
 
 WEB = Path(__file__).parent / "web"
-PLAYABLE = {".mp4", ".m4v", ".webm", ".mov", ".mkv", ".ogv", ".mp3", ".m4a", ".wav", ".ogg"}
 MAX_BODY = 12 * 1024 * 1024
 Seconds = Annotated[float, Field(ge=0, le=7 * 86400, allow_inf_nan=False)]
 
@@ -189,8 +186,7 @@ def create_app(
                 return JSONResponse({"detail": "too large"}, 413)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none';"
-            " frame-src https://www.youtube-nocookie.com"  # the learning page, once the person presses play there
+            "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -500,21 +496,6 @@ def create_app(
             "exports": store.rows("SELECT destination, target, updated FROM exports WHERE lesson_id = ?", lesson_id),
         }
 
-    videos: dict[str, Path] = {}  # by a secret name, because a video element cannot send the access token
-
-    def video_of(lesson: Any) -> dict[str, str]:
-        """How the learning page can play a lesson: from YouTube, from a file that was imported, or not at all."""
-        if lesson.platform == "youtube" and re.fullmatch(r"youtube:[\w-]{6,20}", lesson.key):
-            return {"kind": "youtube", "id": lesson.key.partition(":")[2]}
-        # Only the import on the command line stores a file address. The capture API takes http and https alone.
-        if lesson.url.startswith("file:"):
-            path = Path(lesson.key.partition(":")[2])
-            if path.suffix.lower() in PLAYABLE and path.is_file():
-                name = next((n for n, p in videos.items() if p == path), None) or secrets.token_urlsafe(24)
-                videos[name] = path
-                return {"kind": "file", "url": f"/video/{name}"}
-        return {"kind": "none"}
-
     @app.get("/api/lessons/{lesson_id}/study")
     def study(lesson_id: int) -> dict[str, Any]:
         """Everything of a lesson with its time, for the page that shows it all side by side."""
@@ -524,7 +505,6 @@ def create_app(
         code = sorted((*note.commands, *note.snippets), key=lambda c: c.t or 0)
         return {
             "lesson": vars(lesson),
-            "video": video_of(lesson),
             "markdown": stored["markdown"] if stored else "",
             "topics": [{"title": t.title, "t": t.start} for t in note.topics],
             "transcript": [{"t": c.start, "text": c.text} for c in data.cues],
@@ -533,12 +513,6 @@ def create_app(
                 {"code": c.code, "lang": c.lang, "name": c.name, "t": c.t, "careful": warning(c.code)} for c in code
             ],
         }
-
-    @app.get("/video/{name}", include_in_schema=False)
-    def video(name: str) -> FileResponse:
-        if name not in videos or not videos[name].is_file():
-            raise HTTPException(404, "no such video")
-        return FileResponse(videos[name])
 
     @app.patch("/api/lessons/{lesson_id}")
     def rename(lesson_id: int, body: RenameIn) -> dict[str, bool]:

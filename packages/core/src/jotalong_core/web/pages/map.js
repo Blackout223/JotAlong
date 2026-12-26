@@ -106,7 +106,7 @@ function about(terms, key) {
       h("h2", {}, "Learning path"),
       h("ol", { className: "path" }, ...steps.map((s) => h("li", {},
         s.key === key ? h("strong", {}, s.term) : h("a", { href: to(s.key) }, s.term), " ",
-        h("small", {}, h("a", { href: `#/learn/${s.lesson}/${Math.floor(s.t || 0)}` }, s.title), s.t === null ? "" : ` at ${clock(s.t)}`,
+        h("small", {}, h("a", { href: `#/side/${s.lesson}/${Math.floor(s.t || 0)}` }, s.title), s.t === null ? "" : ` at ${clock(s.t)}`,
           s.course && `, ${s.course}`)))),
     ] : []),
     h("h2", {}, new Set(t.explained.map((e) => e.teacher || e.course)).size > 1 ? "How each one explains it" : "Explanation"),

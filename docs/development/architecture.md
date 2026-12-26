@@ -203,7 +203,7 @@ program, because without a window there is nothing to close.
 ### The dashboard
 
 `web/app.js` chooses the page, `web/pages/` has one file for each, and `web/ui.js` has what they share. They are plain modules that the browser
-loads as they are. The learning page talks to YouTube's player with messages, so no script of YouTube runs in JotAlong.
+loads as they are. No page plays a video: the notes are there to replace it.
 
 [course.py](../../packages/core/src/jotalong_core/course.py) compares names and copies entries, so it is part of the core and works
 with every engine. An engine with a `course` method may add to the guide afterwards. Its part is stored separately. That way a new
@@ -277,8 +277,8 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 | A title such as `../../x` | Names are cleaned, and a value can never add a folder |
 | The model address is changed to another machine | Refused unless external AI is allowed. Redirects are not followed |
 | A course goes to an AI service by accident | Asked once for each course and service, see [consent.py](../../packages/core/src/jotalong_core/consent.py). Until then the rules write the note. No answer counts as no |
-| A website reads a video file through JotAlong | Only files imported on the command line are served, each under a random name that needs the token to get. The capture API takes no file addresses |
-| The embedded YouTube player | Loaded only after a click, in a frame of its own. It is the only address that the content policy allows in a frame |
+| A website reads a file through JotAlong | Only screenshots are served, by number and with the token. The capture API takes no file addresses |
+| A page of JotAlong loads something from another site | The content policy allows no frames, scripts or media from anywhere else |
 | Commands of a video run by themselves | Nothing runs them. The lab folder has no script of JotAlong, and its container files hold only fixed text and package names from a list |
 | A document as a web page contains text of a video | Everything is escaped, links other than web addresses are dropped, and the page itself forbids scripts and connections |
 | A name of a model or a plugin holds an option for another program | Model names must match a pattern and go to Ollama as data. Only the command line adds plugins, never the API |

@@ -179,42 +179,31 @@ a.button { padding: 7px 12px; border: 1px solid var(--accent); border-radius: 6p
 .wide { grid-template-columns: minmax(0, 1fr); }
 .wide > aside { display: none; }
 .wide main { padding: 14px 20px; }
-.learn { max-width: none; display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 10px 20px; }
-.learn header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 20px; }
-.learn h1 { margin: 0; font-size: 21px; }
-.learn header p { margin: 0; }
-.learn .bar { margin: 0; gap: 14px; font-size: 14px; }
-.learn .bar select { width: auto; max-width: 240px; padding: 4px 8px; }
-.learn .check { align-items: center; gap: 6px; }
-.learn .panel > h2 { margin: 0 0 4px; font-size: 14px; color: var(--soft); }
-.learn .scroll { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; scroll-behavior: smooth; }
-.learn .panel { display: flex; flex-direction: column; min-height: 0; }
-.left, .right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 16px; min-height: 0; }
-.stage { aspect-ratio: 16 / 9; max-height: 52vh; width: 100%; background: var(--side); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.stage video, .stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #000; }
-.poster { height: 100%; display: grid; place-items: center; padding: 20px; text-align: center; }
-.poster .meta { max-width: 420px; margin: 10px auto 0; }
+.side { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 20px; }
+.side header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 20px; }
+.side h1 { margin: 0; font-size: 21px; }
+.side header p { margin: 0; }
+.side .bar { margin: 0; gap: 14px; font-size: 14px; }
+.side .bar select { width: auto; max-width: 240px; padding: 4px 8px; }
+.side .panel { display: flex; flex-direction: column; min-height: 0; }
+.side .panel > h2 { margin: 0 0 4px; font-size: 14px; color: var(--soft); }
+.side .scroll { flex: 1; min-height: 0; max-height: 60vh; overflow: auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; scroll-behavior: smooth; }
+.right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 16px; min-height: 0; }
 .time { padding: 0 6px; border: 0; background: none; color: var(--accent); font-size: 13px; font-variant-numeric: tabular-nums; }
 .line { margin: 0; padding: 4px 6px; border-radius: 6px; }
-.learn .on { background: var(--wash); }
-.seen .scroll { display: flex; align-items: flex-start; gap: 12px; }
-.seen figure { flex: 0 0 190px; padding: 4px; border-radius: 8px; }
-.seen .shot img { max-height: 110px; }
-.learn .written h2:first-child, .learn .written h3:first-child { margin-top: 0; }
-.learn .written .scroll h2 { margin-top: 22px; font-size: 18px; color: var(--ink); }
+.side .on { background: var(--wash); }
+.seen figure { margin: 0 0 10px; padding: 4px; border-radius: 8px; }
+.seen .shot { display: block; height: 132px; } /* known before the picture is loaded, so that a time can be scrolled to */
+.seen .shot img { max-height: 130px; }
+.side .written h2:first-child, .side .written h3:first-child { margin-top: 0; }
+.side .written .scroll h2 { margin-top: 22px; font-size: 18px; color: var(--ink); }
 .code-panel .scroll > div { padding: 4px 6px; border-radius: 8px; }
 .code-panel p { margin-bottom: 4px; }
-.keys { grid-column: 1 / -1; margin: 0; }
 @media (min-width: 1000px) {
-  .learn { height: calc(100vh - 28px); grid-template-rows: auto minmax(0, 1fr) auto; }
-  .left { grid-template-rows: auto minmax(0, 1fr); }
-  .right { grid-template-rows: minmax(0, 1fr) minmax(0, 36%); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .right .written { grid-column: 1 / -1; }
-}
-@media (max-width: 999px) {
-  .learn { grid-template-columns: minmax(0, 1fr); }
-  .learn .scroll { max-height: 60vh; }
-  .stage { position: sticky; top: 0; z-index: 1; }
+  .side { height: calc(100vh - 28px); grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); grid-template-rows: auto minmax(0, 1fr); }
+  .side .scroll { max-height: none; }
+  .right { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .right .said { grid-column: 1 / -1; }
 }
 
 /* Practice */

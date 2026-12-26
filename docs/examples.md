@@ -8,7 +8,7 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 
 **Jump to:** [linked lessons](#1-lessons-that-know-about-each-other) · [screen](#2-what-was-on-the-screen) ·
 [commands and code](#3-commands-scripts-and-configuration) · [course guide](#4-a-guide-for-the-whole-course) ·
-[library and search](#5-find-anything-again) · [learning page](#6-learn-with-the-video) ·
+[library and search](#5-find-anything-again) · [side by side](#6-everything-side-by-side) ·
 [glossary and concept map](#7-one-glossary-and-a-concept-map) · [lab](#8-a-lab-from-a-lesson) · [documents](#9-documents-for-a-course) · [with AI](#what-ai-adds)
 
 **Open the full notes:**
@@ -100,12 +100,12 @@ The **Library** collects every concept, command and file from all your courses, 
 
 ![The answer to What is a Pod, from two courses, each with its lesson and time](images/ask.png)
 
-## 6. Learn with the video
+## 6. Everything side by side
 
-**Learn with the video** on a lesson puts everything on one page. What belongs to the moment is marked while the video plays, and a click on
-any time goes there:
+**Side by side** on a lesson shows your notes next to what they were made from. Click a time, and the transcript, the screenshots and the code go to
+that moment:
 
-![The learning page: the video with its transcript below, and the notes, screenshots and code next to it](images/learn.png)
+![A note on the left, and the transcript, screenshots and code of the same moment on the right](images/side-by-side.png)
 
 ## 7. One glossary and a concept map
 

@@ -21,7 +21,7 @@ computer.**
 | **Writes your documents.** A handbook, cheat sheet, lab manual and four more, as a web page, PDF, Markdown or ZIP | [See it](docs/examples.md#9-documents-for-a-course) |
 | **Helps you remember.** Short notes, and questions that come back every few days | [How it works](docs/user-guide.md#daily-review) |
 | **Answers your questions.** From several lessons at once, each part with its lesson and time | [See it](docs/examples.md#5-find-anything-again) |
-| **Puts everything side by side.** Video, notes, transcript, screenshots and code on one page, at the same moment | [See it](docs/examples.md#6-learn-with-the-video) |
+| **Puts everything side by side.** Notes, transcript, screenshots and code on one page, at the same moment | [See it](docs/examples.md#6-everything-side-by-side) |
 | **Compares your instructors.** One glossary over all courses, which points out where explanations differ | [See it](docs/examples.md#7-one-glossary-and-a-concept-map) |
 | **Shows what to learn first.** A concept map, and a path of lessons to each term | [See it](docs/examples.md#7-one-glossary-and-a-concept-map) |
 | **Turns a lesson into a lab.** Its commands and files as steps to repeat, with a clean-up, on a page or as a folder | [See it](docs/examples.md#8-a-lab-from-a-lesson) |
@@ -34,9 +34,9 @@ You can edit everything it writes. JotAlong never replaces your changes without 
 
 ## What it looks like
 
-**Learn with the video.** Click a sentence, a screenshot, a command or a time in the note, and the video goes there:
+**See where a note comes from.** Click a time, and you see what was said and shown at that moment. You don't need the video for it:
 
-![The learning page: the video with its transcript below, and the notes, screenshots and code next to it](docs/images/learn.png)
+![A note on the left, and the transcript, screenshots and code of the same moment on the right](docs/images/side-by-side.png)
 
 **Ask your notes.** The answer comes from your own lessons, with the lesson, the time and what was on screen. This is without AI:
 
@@ -118,7 +118,7 @@ sound into text on your computer. Type `y` when the start window asks about this
 - No account, no telemetry, and no server of ours.
 - Sound is turned into text on your computer and then deleted.
 - An online AI service is possible, but off until you allow it. JotAlong then still asks once for each course before it sends anything.
-- The learning page loads a YouTube video only when you press play there.
+- JotAlong keeps no video and plays none. Your notes hold text and screenshots, and a link back to the lesson.
 - JotAlong never runs a command from a video. A lab is a page to follow, or a folder of files.
 - JotAlong reads what your browser already shows you. It does not download videos or get around DRM or logins.
 
@@ -126,7 +126,7 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 
 ## Status
 
-This is version 1.0. Its features are complete, and your notes, the API and plugins keep working in every later 1.x version.
+This is version 1.1. Its features are complete, and your notes, the API and plugins keep working in every later 1.x version.
 
 Automated tests run on Windows, Mac and Linux, and in a real browser with made-up course pages. It has not been tried on every site with a real
 account, see [video sites](docs/platforms.md), and the start files are not signed, so your computer warns about them once.

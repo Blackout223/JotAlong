@@ -11,7 +11,7 @@
 | See the notes while I watch | [Live notes](user-guide.md#live-notes-beside-the-video) |
 | Know what happens when something is interrupted | [Interruptions](user-guide.md#if-something-is-interrupted) |
 | Save everything, or move to another computer | [Backups](user-guide.md#backups) |
-| See the video, notes, transcript and code together | [Learn with the video](user-guide.md#learn-with-the-video) |
+| See where a note comes from, without the video | [Side by side](user-guide.md#notes-side-by-side) |
 | Compare how instructors explain a term | [Glossary](user-guide.md#glossary) |
 | Know what to learn before something | [Concept map](user-guide.md#concept-map) |
 | Decide which courses an online AI may read | [Permission for each course](user-guide.md#an-ai-service-on-the-internet) |

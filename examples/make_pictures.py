@@ -28,10 +28,6 @@ from jotalong_core.storage import Store
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
-
-import make_video  # noqa: E402
-
 OUT = ROOT / "docs" / "images"
 FILES = ROOT / "examples" / "documents"
 # File name, page, heading to scroll to, height
@@ -51,7 +47,7 @@ PICTURES = [
     ("lab", "#/lab/6", "", 1000),
     ("scenario", "#/scenarios/lesson/6", "", 640),
     ("progress", "#/progress", "", 760),
-    ("learn", "#/learn/6/108", "", 820),
+    ("side-by-side", "#/side/6/108", "", 820),
     ("exam", "#/exam/1", "Services and networking", 560),
     ("mock-exam", "#/mock/1", "", 460),
     ("documents", "#/documents/3", "", 900),
@@ -111,10 +107,6 @@ def main(home: Path) -> None:
         store.run(
             "UPDATE lessons SET teacher = ? WHERE course_id = (SELECT id FROM courses WHERE name = ?)", teacher, course
         )
-    # The learning page plays the lesson that the tests use too. It is the same script as this example.
-    video, _ = make_video.build(Path(os.environ.get("JOTALONG_TEST_MEDIA", ROOT / "tests" / ".media")))
-    file = (f"file:{video}", video.as_uri())
-    store.run("UPDATE lessons SET key = ?, url = ?, platform = 'file' WHERE title = 'Deployments and Services'", *file)
     if not store.rows("SELECT id FROM exams"):
         cka = BUILT_IN["cka"]
         store.run("INSERT INTO exams (name, source, text) VALUES (?,?,?)", cka["name"], cka["source"], cka["text"])
@@ -134,7 +126,7 @@ def main(home: Path) -> None:
         page.goto(f"http://127.0.0.1:{port}/#token={access_token(home)}")
         page.wait_for_selector(".lessons")
         for name, place, heading, height in PICTURES:
-            page.set_viewport_size({"width": 1440 if name == "learn" else 1100, "height": height})
+            page.set_viewport_size({"width": 1440 if name == "side-by-side" else 1100, "height": height})
             page.goto(f"http://127.0.0.1:{port}/{place}")
             page.wait_for_timeout(600)
             if heading:
@@ -144,9 +136,6 @@ def main(home: Path) -> None:
                 page.evaluate("scrollTo(0, 0)")
             if name == "library-concepts":
                 page.get_by_label("Which terms").select_option("several")
-            if name == "learn":
-                page.wait_for_selector(".stage video")
-                page.wait_for_timeout(2500)
             if name == "mock-exam":
                 page.get_by_role("button", name="Start").click()
                 page.wait_for_selector(".quiz")

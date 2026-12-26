@@ -90,7 +90,7 @@ def _next(store: Store, today: date, labs: list, missed: list, untested: list) -
         add(f"Answer the {count} question{'' if count == 1 else 's'} of today's review.", "#/review")
     for spot in review.weak(store)[:1]:
         t = spot["questions"][0]["t"]
-        place = f"#/learn/{spot['lesson']}/{int(t)}" if t is not None else f"#/lesson/{spot['lesson']}"
+        place = f"#/side/{spot['lesson']}/{int(t)}" if t is not None else f"#/lesson/{spot['lesson']}"
         about = spot["topic"] if spot["topic"] == spot["title"] else f"{spot['topic']} in {spot['title']}"
         times = f"{spot['missed']} time{'' if spot['missed'] == 1 else 's'}"
         add(f"Look at {about} again. You missed its questions {times}.", place)

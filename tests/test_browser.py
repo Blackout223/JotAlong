@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from jotalong_core import scenarios
 from jotalong_core.models import Code, Cue, Note
+from PIL import Image
 
 pytestmark = pytest.mark.browser
 playwright = pytest.importorskip("playwright.sync_api")
@@ -980,7 +981,7 @@ def test_code_changes_open_and_a_screenshot_can_be_deleted(browser, live):
 
 
 def study_lesson(live, **info) -> int:
-    """A lesson with everything that the learning page shows."""
+    """A lesson with everything that the page side by side shows."""
     from jotalong_core.models import Cue
 
     store = live[2].store
@@ -998,92 +999,45 @@ def study_lesson(live, **info) -> int:
     return lesson
 
 
-def test_the_learning_page_plays_an_imported_file(browser, live, lesson_media):
-    video = lesson_media[0]
-    lesson = study_lesson(live, key=f"file:{video}", url=video.as_uri(), platform="file")
-    context, _ = browser()
-    page = pair(context, live)
-    page.goto(f"{live[0]}/#/lesson/{lesson}")
-    page.click("text=Learn with the video")
-    wait_for(lambda: page.evaluate("document.querySelector('.stage video')?.readyState >= 1"), 10)
-    now = "document.querySelector('.stage video').currentTime"
-    page.click(".said .time >> nth=12")
-    wait_for(lambda: page.evaluate(f"{now} === 60"), 10)
-    wait_for(
-        lambda: page.evaluate("document.querySelectorAll('.learn .on').length === 2"), 10
-    )  # the sentence and the command
-    assert page.inner_text(".said .on").endswith("Sentence at 60 seconds.")
-    page.click(".written a:has-text('00:40')")
-    wait_for(lambda: page.evaluate(f"{now} === 40"), 10)
-    assert len(context.pages) == 2 or page.url.endswith(f"/learn/{lesson}"), "a time in the note stays on this page"
-    page.click(".learn h1")
-    page.keyboard.press("l")
-    wait_for(lambda: page.evaluate(f"{now} === 50"), 10)
-    page.get_by_label("Go to a topic").select_option(label="01:00 Second")
-    wait_for(lambda: page.evaluate(f"{now} === 60"), 10)
-    page.click("text=Back to the lesson")
-    page.wait_for_selector(".tabs")
-    assert not page.locator("body.wide").count()
-
-
-PLAYER = """<p id="p">waiting</p><script>
-  let t = Number(new URLSearchParams(location.search).get("start")), state = 1;
-  if (!document.referrer) document.body.textContent = "Error 153";
-  addEventListener("message", ({ data }) => {
-    const m = JSON.parse(data);
-    if (m.event === "listening") setInterval(() => {
-      p.textContent = `${state} ${t}`;
-      parent.postMessage(JSON.stringify({ event: "infoDelivery", info: { currentTime: t, playerState: state } }), "*");
-    }, 100);
-    if (m.func === "seekTo") t = m.args[0];
-    if (m.func === "pauseVideo") state = 2;
-    if (m.func === "playVideo") state = 1;
-  });
-</script><video src="/v.webm" width="640" height="360" autoplay muted></video>"""
-
-
-def test_the_learning_page_loads_youtube_only_when_asked(browser, live, lesson_media):
-    """With a page that answers like YouTube's player. The real one cannot be reached from the tests."""
+def test_notes_stand_beside_what_was_said_and_shown(browser, live):
     lesson = study_lesson(
         live, key="youtube:abcdefghijk", platform="youtube", url="https://www.youtube.com/watch?v=abcdefghijk"
     )
     context, _ = browser()
+    page = pair(context, live)
     asked = []
-
-    def answer(route):
-        asked.append(route.request.url)
-        if route.request.url.endswith("/v.webm"):
-            return route.fulfill(path=lesson_media[0], content_type="video/webm")
-        route.fulfill(body=PLAYER, content_type="text/html")
-
-    context.route("https://www.youtube-nocookie.com/**", answer)
-    page = pair(context, live)
-    page.goto(f"{live[0]}/#/learn/{lesson}/40")
-    page.wait_for_selector("text=This loads it from YouTube")
-    page.wait_for_timeout(500)
-    assert asked == []
-    page.click("text=Play the video here")
-    player = page.frame_locator(".stage iframe").locator("#p")
-    wait_for(lambda: page.evaluate("document.querySelector('.said .on')?.textContent.includes('at 40 seconds')"), 10)
-    wait_for(lambda: player.inner_text() == "1 40", 10)
-    assert "/embed/abcdefghijk?" in asked[0]
-    page.click(".said .time >> nth=20")
-    wait_for(lambda: player.inner_text() == "1 100", 10)
-    page.click(".learn h1")
-    page.keyboard.press("k")
-    wait_for(lambda: player.inner_text() == "2 100", 10)
-    page.wait_for_timeout(3000)
-    assert live[2].store.lesson(lesson).state == "done", "learning is not watching again"
-
-
-def test_the_learning_page_takes_a_file_for_other_sites(browser, live, lesson_media):
-    lesson = study_lesson(live)
-    context, _ = browser()
-    page = pair(context, live)
-    page.goto(f"{live[0]}/#/learn/{lesson}/20")
-    page.wait_for_selector("text=This site does not let its videos play in other pages.")
-    page.set_input_files("input[type=file]", str(lesson_media[0]))
-    wait_for(lambda: page.evaluate("document.querySelector('.stage video')?.currentTime === 20"), 10)
+    page.on("request", lambda r: asked.append(r.url))
+    page.goto(f"{live[0]}/#/lesson/{lesson}")
+    page.click("text=Side by side")
+    page.wait_for_selector(".side .written")
+    assert page.locator(".side .on").count() == 0
+    page.click(".said .time >> nth=12")
+    assert page.inner_text(".said .on").endswith("Sentence at 60 seconds.")
+    assert "kubectl get pods" in page.inner_text(".code-panel .on")
+    page.click(".written a:has-text('00:40')")
+    assert page.inner_text(".said .on").endswith("Sentence at 40 seconds.")
+    assert len(context.pages) == 2 or page.url.endswith(f"/side/{lesson}"), "a time in the note stays on this page"
+    page.get_by_label("Go to a topic").select_option(label="01:00 Second")
+    assert page.inner_text(".said .on").endswith("Sentence at 60 seconds.")
+    assert page.locator("video, iframe").count() == 0
+    page.click("text=Back to the lesson")
+    page.wait_for_selector(".tabs")
+    assert not page.locator("body.wide").count()
+    for n in range(12):
+        store = live[2].store
+        picture = store.media / f"{n}.jpg"
+        Image.new("RGB", (640, 360), "navy").save(picture)
+        store.add_frame(lesson, n * 10, picture.name, "", "scene")
+    page.goto(f"{live[0]}/#/side/{lesson}/110")
+    page.wait_for_selector(".seen .on img")
+    in_view = """() => { const a = document.querySelector(".seen .on").getBoundingClientRect(),
+      b = document.querySelector(".seen .scroll").getBoundingClientRect(); return a.top >= b.top - 1 && a.bottom <= b.bottom + 1; }"""
+    wait_for(lambda: page.evaluate(in_view), 10, "the screenshot of that moment in view")
+    page.goto(f"{live[0]}/#/side/{lesson}/20")
+    page.wait_for_selector(".said .on:has-text('at 20 seconds')")
+    page.set_viewport_size({"width": 360, "height": 720})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "it fits on a phone"
+    assert not [u for u in asked if live[0] not in u], "nothing is loaded from the site of the video"
 
 
 def test_the_glossary_the_map_and_an_answer(browser, live):

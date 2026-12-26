@@ -42,7 +42,7 @@ export async function lessonPage(id, tab = "note") {
   }, note ? "" : "primary");
 
   const bar = h("div", { className: "bar" },
-    note && h("a", { className: "button primary", href: `#/learn/${id}` }, "Learn with the video"),
+    note && button("Side by side", () => (location.hash = `#/side/${id}`)),
     write,
     note?.questions > 0 && button("Test yourself", () => (location.hash = `#/test/lesson/${id}`)),
     note && button("Practise", () => (location.hash = `#/lab/${id}`)),

@@ -92,7 +92,7 @@ export async function labPage(id) {
       if (step.topic && step.topic !== topic) nodes.push(h("h3", {}, (topic = step.topic)));
       nodes.push(h("section", { className: "step" },
         tickable(id, step, done, `**${n + 1}.** ${step.title}`, tell,
-          step.t !== null && h("a", { className: "watch", href: `#/learn/${id}/${Math.floor(step.t)}` }, `Watch at ${clock(step.t)}`)),
+          step.t !== null && h("a", { className: "watch", href: `#/side/${id}/${Math.floor(step.t)}` }, `See it at ${clock(step.t)}`)),
         h("div", { className: "note" }, render(step.body))));
     });
     nodes.push(h("h2", {}, "Clean up"));

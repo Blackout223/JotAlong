@@ -95,6 +95,11 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Plugins for documents and file formats, with settings of their own, that stay when JotAlong is updated
 - [x] A check of the stored data, and how long the work takes on your computer
 
+## Done in 1.1, notes without the video
+
+- [x] The video player is gone from JotAlong. **Side by side** shows the notes next to the transcript, screenshots and code instead
+- [x] No page of JotAlong loads anything from a video site any more. In the API, `study` no longer has the field `video`
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its file in `platforms/`

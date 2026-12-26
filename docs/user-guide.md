@@ -80,8 +80,31 @@ They change the note at once, also in your notes app, and nothing is lost: you c
 **Screenshots** are shown small, so that they do not push the text off the page. Click one to see it in full. In Obsidian, Joplin and
 Logseq they are small too, and **Settings** has **Small**, **Medium** and **Original size**.
 
+**Delete a screenshot** you don't need on the **Screenshots** tab of a lesson. It also leaves the note, and is not taken again. Text and code
+read from it stay until you press **Write again**, and a copy that is already in your notes folder stays there.
+
+**Too many screenshots, or too few?** In **Settings**, **How many screenshots** has *Few*, *Normal* and *Many*. *Many* helps when an
+instructor scrolls through long files. **Least seconds between two screenshots** spaces them out. `Alt+Shift+S` always takes one.
+
 To choose for every new note, open **Settings**. **Use this look for all my notes** changes the ones you already have. A note that you
 edited is left alone.
+
+## Commands and code
+
+JotAlong never runs a command. It copies what was on screen, and tells you when to be careful:
+
+| In the note | What it means |
+| --- | --- |
+| **Careful, this deletes data or resources.** | The command can delete, overwrite, cost money or make a system less secure. The list of such commands is fixed, so a command without this line can still do harm |
+| *joined from 4 screenshots* | The instructor scrolled, so no single screenshot shows the whole file |
+| *This is part 1 of 2 of this file* | No screenshot showed how the parts connect. The missing lines are not guessed |
+| *Line 5 was also read as ...* | Two screenshots gave different characters. Compare them with the video |
+| *Line 7 was hard to read* | The text was blurry or small |
+| *Read from the screen as ..., and corrected* | A fixed rule undid a known reading mistake. You see both versions |
+| **web.yaml changed at 12:30** | The instructor changed the file. Open the line to see what was added and removed |
+
+Press **Copy** next to a block to copy it. When a note says that an earlier version of JotAlong wrote it, **Write again** reads the same
+screenshots with the newer rules.
 
 ## Fix a misheard word
 
@@ -283,6 +306,7 @@ everything, delete the folder shown at the end of the settings page.
 | "CC?" on the toolbar button, or a note that says no captions arrived for a part | Captions stopped during the video. Turn them on, keep the video's tab in view and play that part again |
 | No screenshots, or a warning about them | The site protects its picture. Notes from captions still work |
 | A command has a wrong character | It was read from the picture, and `l`, `1`, `O` and `0` can be confused. Check it against the screenshot |
+| A file is cut in parts, or lines are missing | Set **How many screenshots** to *Many* in **Settings** and play that part again |
 | Commands are missing | Start with `--extra ocr` |
 | Wrong title or course | Open the lesson and choose **Details** |
 | "There was not enough text" | The video had no captions and no sound was heard |

@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .models import Code, Concept, Item, Lesson, LessonData, Note, Question, Relation, Visual
+from .risk import warning
 from .timeline import to_sentences
 
 MAX_BUILDS_ON = 6
@@ -289,6 +290,7 @@ def build_library(notes: Iterable[tuple[Lesson, Note]]) -> dict[str, list[dict[s
                 key,
                 {
                     "code": c.code,
+                    "careful": warning(c.code),
                     "program": program(c.code),
                     "said": "",
                     "explanation": "",
@@ -301,7 +303,14 @@ def build_library(notes: Iterable[tuple[Lesson, Note]]) -> dict[str, list[dict[s
             entry["shown"].append(place(lesson, c.t))
         for c in note.snippets:
             files.append(
-                {"code": c.code, "lang": c.lang, "name": c.name, "problem": c.problem, "shown": [place(lesson, c.t)]}
+                {
+                    "code": c.code,
+                    "lang": c.lang,
+                    "name": c.name,
+                    "problem": " ".join(x for x in (c.problem, *c.doubts) if x),
+                    "careful": warning(c.code),
+                    "shown": [place(lesson, c.t)],
+                }
             )
     return {
         "concepts": sorted(concepts.values(), key=lambda x: x["term"].lower()),

@@ -5,7 +5,7 @@ course: "Kubernetes for Developers"
 lesson: 3
 source: "https://course.example/kubernetes-for-developers-3"
 platform: generic
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - service

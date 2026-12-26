@@ -107,6 +107,11 @@ class LookIn(BaseModel):
     timestamps: bool
 
 
+def _older(made_with: str) -> bool:
+    """Was this note made by rules that have become better since? The last number of a version is for repairs."""
+    return made_with.split(".")[:2] != __version__.split(".")[:2]
+
+
 def create_app(
     home: Path, edition: str, port: int, overrides: dict[str, Any] | None = None, allow_ai: bool = True
 ) -> FastAPI:
@@ -176,6 +181,8 @@ def create_app(
         return {
             "id": store.open_lesson(values),
             "capture_frames": config["capture_frames"],
+            "screenshot_changes": config["screenshot_changes"],
+            "screenshot_gap": config["screenshot_gap"],
             "speech_ready": pipeline.transcriber() is not None,
         }
 
@@ -336,6 +343,7 @@ def create_app(
             "note": {
                 **{k: note[k] for k in ("markdown", "engine", "edited", "updated")},
                 "look": note["data"].get("look") or {"length": "full", "timestamps": True},
+                "older": _older(note["data"].get("made_with", "")),
                 "questions": sum(bool(q["answer"]) for q in note["data"].get("questions", [])),
             }
             if note
@@ -621,10 +629,22 @@ def create_app(
 
     @app.get("/api/frames/{frame_id}")
     def frame(frame_id: int) -> FileResponse:
-        rows = store.rows("SELECT path FROM frames WHERE id = ?", frame_id)
-        if not rows or not (store.media / rows[0]["path"]).is_file():
+        try:
+            file = store.media / store.frame(frame_id)[1]
+        except KeyError:
+            raise HTTPException(404, "no such screenshot") from None
+        if not file.is_file():
             raise HTTPException(404, "no such screenshot")
-        return FileResponse(store.media / rows[0]["path"], media_type="image/jpeg")
+        return FileResponse(file, media_type="image/jpeg")
+
+    @app.delete("/api/frames/{frame_id}")
+    def delete_frame(frame_id: int) -> dict[str, str]:
+        try:
+            return {"message": pipeline.delete_frame(frame_id)}
+        except KeyError:
+            raise HTTPException(404, "no such screenshot") from None
+        except NoteError as error:
+            raise HTTPException(409, str(error)) from None
 
     @app.get("/api/search")
     def search(q: Annotated[str, Query(max_length=200)]) -> list[dict[str, Any]]:

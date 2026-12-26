@@ -18,6 +18,13 @@ MAX_OWN = 8
 _IN_LINK = str.maketrans("[]|", "()/")  # signs that would end a link
 
 
+_FENCED = re.compile(r"^(> )?(`{3,}).*\n(?:.*\n)*?(?:> )?\2$", re.M)
+_BROKEN = (
+    "\n\n*An invisible sign was added inside each \\<% here, because the Templater plugin could run it. Copy this code"
+    " from JotAlong instead.*"
+)
+
+
 def find_vaults() -> list[str]:
     """Vault folders that Obsidian itself remembers on this computer."""
     home = Path.home()
@@ -79,6 +86,11 @@ class ObsidianExporter(FileExporter):
             "path_template": f"{folder}/{{title}}",
             "attachments_template": f"{folder}/Attachments",
         }
+
+    def body(self, text: str) -> str:
+        """Break up "<%". The Templater plugin runs what follows it in every new note, also inside code."""
+        text = _FENCED.sub(lambda m: m[0] + (_BROKEN if "<%" in m[0] else ""), text)
+        return text.replace("<%", "<\u2060%")
 
     def image(self, caption: str, file: Path, note: Path) -> str:
         # Obsidian takes a number after the line as the width in pixels.

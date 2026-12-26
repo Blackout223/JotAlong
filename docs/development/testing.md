@@ -6,6 +6,8 @@
 | `test_rules_engine` | Notes of the model-free edition, commands, code | |
 | `test_real_speech` | Captions without punctuation, vague remarks, what was said about a command | |
 | `test_start_files` | The files to double-click. CI also runs each on its own system without uv | Linux or Mac |
+| `test_files` | Files joined from screenshots, changes, doubtful places, that nothing is invented | |
+| `test_safety` | Harmful commands, and text that could run in a notes app | |
 | `test_ai_engine` | Invented statements, broken answers, missing model, permission for external services | A fake model |
 | `test_course` | Links between lessons, course guides, library, kinds of screenshots, upgrading an old database | |
 | `test_study` | Daily review and exams | |

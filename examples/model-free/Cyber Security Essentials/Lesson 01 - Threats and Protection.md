@@ -5,7 +5,7 @@ course: "Cyber Security Essentials"
 lesson: 1
 source: "https://course.example/cyber-security-essentials-1"
 platform: generic
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - multi-factor-authentication

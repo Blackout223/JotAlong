@@ -88,6 +88,8 @@ globalThis.JotAlong = JotAlong;
       if (answer.id) {
         this.id = answer.id;
         this.settings = answer;
+        this.frames.wanted = answer.screenshot_changes;
+        this.frames.gap = answer.screenshot_gap || 0;
         this.status = "recording";
         this.tellPosition();
       } else {
@@ -171,7 +173,10 @@ globalThis.JotAlong = JotAlong;
       if (this.frames.blocked) {
         // The browser protects this picture from the page. A picture of the visible tab still works
         // when the player is not inside another site's frame.
-        if (window === window.top && !document.hidden && this.ticks % 10 === 0) await this.tabPicture("scene");
+        if (window === window.top && !document.hidden && this.ticks % 10 === 0 && !this.frames.early()) {
+          this.frames.takenAt = this.video.currentTime;
+          await this.tabPicture("scene");
+        }
         return;
       }
       if (!this.frames.check()) return;

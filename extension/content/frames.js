@@ -10,7 +10,8 @@ globalThis.JotAlong = JotAlong;
   const W = 48;
   const H = 27;
   const LEVEL = 12; // brightness difference that counts, of 255
-  const CHANGED = 0.012; // share of the picture that must differ from the last screenshot
+  // Share of the picture that must differ from the last screenshot, by how many the person wants.
+  const CHANGED = { few: 0.05, normal: 0.012, many: 0.005 };
   const STILL = 0.004; // share that may still move while we call the picture settled
   const BUSY = 0.35; // cells that move this often belong to a webcam or animation
 
@@ -22,6 +23,15 @@ globalThis.JotAlong = JotAlong;
       this.previous = null; // cells a moment ago
       this.motion = new Float32Array(W * H);
       this.blocked = false;
+      this.wanted = "normal";
+      this.gap = 0; // seconds of video between two screenshots
+      this.takenAt = null;
+    }
+
+    /** Is it too early for another automatic screenshot? Going back in the video does not count as early. */
+    early() {
+      const since = this.takenAt === null ? Infinity : this.video.currentTime - this.takenAt;
+      return since >= 0 && since < this.gap;
     }
 
     sample() {
@@ -64,8 +74,10 @@ globalThis.JotAlong = JotAlong;
         this.motion[i] = this.motion[i] * 0.9 + moved * 0.1;
       }
       if (this.differs(cells, previous) > STILL) return false;
-      if (this.last && this.differs(cells, this.last) < CHANGED) return false;
+      if (this.last && this.differs(cells, this.last) < (CHANGED[this.wanted] ?? CHANGED.normal)) return false;
+      if (this.early()) return false; // it is still new later, unless the picture went back
       this.last = cells;
+      this.takenAt = this.video.currentTime;
       return true;
     }
 

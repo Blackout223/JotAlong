@@ -509,3 +509,55 @@ def test_several_videos_at_one_address_are_told_apart_by_length(client):
         "Demo (3)",
     ]
     assert opened(90, several_videos=False) == first, "an address with a video id always means the same video"
+
+
+def test_a_deleted_screenshot_leaves_the_note_and_does_not_come_back(client):
+    client.put("/api/settings", json={"note_length": "full"})
+    lesson = client.post("/api/capture/lesson", json=LESSON).json()["id"]
+    client.post(f"/api/capture/{lesson}/cues", json=cues())
+    send = lambda t, data: client.post(f"/api/capture/{lesson}/frame", params={"t": t}, content=data)  # noqa: E731
+    first, second = send(5, picture()).json()["id"], send(20, picture("maroon", "another one")).json()["id"]
+    client.post(f"/api/capture/{lesson}/finish")
+    until(client, lesson, "done")
+    note = client.get(f"/api/lessons/{lesson}").json()["note"]["markdown"]
+    assert f"(frame:{first})" in note and f"(frame:{second})" in note
+    file = client.pipeline.store.media / client.pipeline.store.frame(first)[1]
+    assert client.delete(f"/api/frames/{first}").status_code == 200
+    detail = client.get(f"/api/lessons/{lesson}").json()
+    assert f"(frame:{first})" not in detail["note"]["markdown"] and f"(frame:{second})" in detail["note"]["markdown"]
+    assert [f["id"] for f in detail["frames"]] == [second] and not file.exists()
+    assert client.get(f"/api/frames/{first}").status_code == client.delete(f"/api/frames/{first}").status_code == 404
+    assert send(6, picture()).json()["result"] == "duplicate"
+
+    client.put(f"/api/lessons/{lesson}/note", json={"markdown": f"# Mine\n\n![Shot](frame:{second})\n\nMy words.\n"})
+    client.delete(f"/api/frames/{second}")
+    note = client.get(f"/api/lessons/{lesson}").json()["note"]
+    assert (note["markdown"], note["edited"]) == ("# Mine\n\nMy words.\n", 1)
+
+
+def test_a_screenshot_cannot_be_deleted_while_the_note_is_written(client):
+    lesson = client.post("/api/capture/lesson", json=LESSON).json()["id"]
+    frame = client.post(f"/api/capture/{lesson}/frame", params={"t": 1}, content=picture()).json()["id"]
+    client.pipeline.stop()
+    client.pipeline.store.set_state(lesson, "processing")
+    assert client.delete(f"/api/frames/{frame}").status_code == 409
+    assert client.get(f"/api/frames/{frame}").status_code == 200
+
+
+def test_how_many_screenshots_are_wanted(client):
+    save = lambda **s: client.put("/api/settings", json=s).status_code  # noqa: E731
+    assert save(screenshot_changes="all") != 200 and save(screenshot_gap=-1) != 200
+    assert save(screenshot_changes="few", screenshot_gap=20) == 200
+    answer = client.post("/api/capture/lesson", json=LESSON).json()
+    assert (answer["screenshot_changes"], answer["screenshot_gap"]) == ("few", 20)
+
+
+def test_notes_from_an_earlier_version_say_so(client):
+    lesson = client.post("/api/capture/lesson", json=LESSON).json()["id"]
+    client.post(f"/api/capture/{lesson}/cues", json=cues())
+    client.post(f"/api/capture/{lesson}/finish")
+    until(client, lesson, "done")
+    assert client.get(f"/api/lessons/{lesson}").json()["note"]["older"] is False
+    store = client.pipeline.store
+    store.save_note(lesson, "rules", {**store.note(lesson)["data"], "made_with": "0.7.0"}, "# Old")
+    assert client.get(f"/api/lessons/{lesson}").json()["note"]["older"] is True

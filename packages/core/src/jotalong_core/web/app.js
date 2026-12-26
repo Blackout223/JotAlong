@@ -353,7 +353,8 @@ async function lessonPage(id, tab = "note") {
       : h("p", { className: "lead" }, "No speech was captured for this lesson."));
   } else {
     body.append(h("div", { className: "shots" },
-      ...data.frames.map((f) => h("figure", {}, frameNode(f.id, f.text.slice(0, 200) || "Screenshot"), h("figcaption", {}, clock(f.t))))));
+      ...data.frames.map((f) => h("figure", {}, frameNode(f.id, f.text.slice(0, 200) || "Screenshot"),
+        h("figcaption", {}, clock(f.t), " ", deleteShot(f, reload))))));
   }
 
   const busy = ["queued", "processing"].includes(lesson.state);
@@ -378,6 +379,19 @@ async function lessonPage(id, tab = "note") {
     tab === "transcript" && d.transcript, tab === "screenshots" && d.frames,
   ]);
   follow(`lessons/${id}`, data, news, message, reload);
+}
+
+function deleteShot(frame, reload) {
+  const node = button("Delete", async () => {
+    if (!confirm("Delete this screenshot and take it out of the note? Text and code read from it stay until you press Write again. " +
+      "A copy that is already in your notes folder stays there.")) return;
+    const { message } = await api("DELETE", `frames/${frame.id}`);
+    toast(message || "Screenshot deleted.");
+    await reload();
+  });
+  node.className = "small";
+  node.setAttribute("aria-label", `Delete the screenshot at ${clock(frame.t)}`);
+  return node;
 }
 
 /** Correct a word that captions or speech recognition got wrong, in all lessons at once. */
@@ -434,7 +448,8 @@ function lookBar(id, note, reload) {
   length.onchange = times.onchange = change;
   return h("div", { className: "look" },
     h("label", { for: "look-length" }, "Length"), length,
-    h("span", { className: "check" }, times, h("label", { for: "look-times" }, "Timestamps")));
+    h("span", { className: "check" }, times, h("label", { for: "look-times" }, "Timestamps")),
+    note.older && h("span", { className: "meta" }, "An earlier version of JotAlong wrote this note. Write again uses the newer rules."));
 }
 
 /** Questions one at a time. Those you did not know come back until you do. */
@@ -720,6 +735,7 @@ const LIBRARY = {
     label: "Commands",
     text: (x) => [x.code, x.said, x.explanation],
     node: (x) => [
+      x.careful && h("p", { className: "problem" }, x.careful),
       block(x.code),
       x.said && h("p", {}, h("em", {}, "Said in the lesson: "), x.said),
       x.explanation && h("p", {}, h("em", {}, "Added by AI: "), x.explanation),
@@ -731,6 +747,7 @@ const LIBRARY = {
     text: (x) => [x.name, x.lang, x.code],
     node: (x) => [
       h("h2", {}, x.name || x.lang),
+      x.careful && h("p", { className: "problem" }, x.careful),
       block(x.code),
       x.problem && h("p", { className: "problem" }, x.problem),
       h("p", {}, h("small", {}, ...x.shown.map(placeNode))),
@@ -1195,6 +1212,9 @@ async function settingsPage() {
   h("fieldset", {},
     h("legend", {}, "What is captured"),
     check("capture_frames", "Take screenshots when the picture changes"),
+    field("How many screenshots", choose("screenshot_changes", [["few", "Few: only when most of the picture is new"], ["normal", "Normal"], ["many", "Many: also after a small change, such as one line of code"]]),
+      "More screenshots help to put long files together, and take more space and time to read."),
+    field("Least seconds between two screenshots", text("screenshot_gap", { type: "number", min: 0, max: 600 }), "0 takes one whenever the picture changed. The screenshots you take yourself always count."),
     field("Most screenshots in one note", text("max_screenshots", { type: "number", min: 0, max: 50 })),
     field("Reading text on screen", choose("ocr", plugins(status.ocr))),
     field("Speech to text for videos without captions", choose("speech", plugins(status.transcribers)),

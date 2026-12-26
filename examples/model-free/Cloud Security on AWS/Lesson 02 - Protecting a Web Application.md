@@ -5,7 +5,7 @@ course: "Cloud Security on AWS"
 lesson: 2
 source: "https://course.example/cloud-security-on-aws-2"
 platform: generic
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - web-application

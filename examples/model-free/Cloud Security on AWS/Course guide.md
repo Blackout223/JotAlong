@@ -2,7 +2,7 @@
 jotalong_id: f0a1cba320cac732
 title: "Course guide"
 course: "Cloud Security on AWS"
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - course-guide
@@ -68,6 +68,17 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 ```
 
 *Check this against the video:* Brackets that could not be read from the screen were added. If the file goes on below, that part is missing.
+
+> **As it was read from the screen**
+>
+> ```json
+> "Version": "2012-10-17",
+> "Statement": [
+>   {
+>     "Effect": "Allow",
+>     "Action": "s3:GetObject",
+>     "Resource": "arn:aws:s3:::reports/*"
+> ```
 
 ## Diagrams
 

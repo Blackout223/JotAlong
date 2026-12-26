@@ -55,6 +55,20 @@ A file in an editor keeps its name and indentation. This is an access policy fro
 
 ![An IAM policy in JSON, with a note that some brackets were added](images/lesson-code.png)
 
+When an instructor scrolls through a file and changes it, the note joins the screenshots and shows the change. This is from a file of 24
+lines that never fitted on the screen:
+
+> **web.yaml** · Read from the screen, joined from 4 screenshots
+>
+> **web.yaml changed at 03:20: 1 line added, 1 removed**
+>
+> ```diff
+>  spec:
+> -  replicas: 1
+> +  replicas: 3
+>    selector:
+> ```
+
 The text is read from a picture, so check a command before you run it: `l`, `1`, `O` and `0` can be confused. When something in a
 file could not be read, the note says so, as it does here.
 

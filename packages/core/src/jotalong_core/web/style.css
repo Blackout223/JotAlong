@@ -147,3 +147,4 @@ thead th { background: var(--side); font-weight: 600; }
   main { padding-top: 26px; }
   .lessons li { flex-direction: column; gap: 2px; }
 }
+figcaption .small { padding: 1px 8px; font-size: 13px; }

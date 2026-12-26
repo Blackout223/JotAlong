@@ -2,7 +2,7 @@
 jotalong_id: "10d6762c2be56514"
 title: "Course guide"
 course: "Kubernetes for Developers"
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - course-guide

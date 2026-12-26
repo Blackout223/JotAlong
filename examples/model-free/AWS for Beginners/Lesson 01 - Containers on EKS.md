@@ -5,7 +5,7 @@ course: "AWS for Beginners"
 lesson: 1
 source: "https://course.example/aws-for-beginners-1"
 platform: generic
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - eks

@@ -5,7 +5,7 @@ course: "Kubernetes for Developers"
 lesson: 2
 source: "https://course.example/kubernetes-for-developers-2"
 platform: generic
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - pods

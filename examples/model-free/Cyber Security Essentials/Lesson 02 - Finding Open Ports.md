@@ -5,7 +5,7 @@ course: "Cyber Security Essentials"
 lesson: 2
 source: "https://course.example/cyber-security-essentials-2"
 platform: generic
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - port

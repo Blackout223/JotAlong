@@ -891,3 +891,38 @@ def test_listening_to_a_video_without_captions(browser, live, course, running):
     lesson, t, rate, data = kept[0]
     assert (lesson, rate, data[:4]) == (1, 1.0, b"RIFF")
     assert 12 <= (len(data) - 44) / 32000 <= 29
+
+
+def test_code_changes_open_and_a_screenshot_can_be_deleted(browser, live):
+    from jotalong_core.models import Code, Note, Revision
+    from jotalong_core.render import code_block
+    from PIL import Image
+
+    store = live[2].store
+    lesson = store.open_lesson({"key": "k", "url": "https://learn.test/1", "title": "Deployments"})
+    Image.new("RGB", (640, 360), "navy").save(store.lesson_dir(lesson) / "a.jpg")
+    shot = store.add_frame(lesson, 5, f"{lesson}/a.jpg", "00", "scene")
+    file = Code("replicas: 3\nname: web", "yaml", 5, name="web.yaml", history=[Revision(65, "replicas: 1\nname: web")])
+    clean = Code("kubectl delete pod web", "bash", 9)
+    text = f"# D\n\n{code_block(file, 'Screen:')}\n\n{code_block(clean, 'Screen:')}\n\n![Shot](frame:{shot})\n"
+    store.save_note(lesson, "rules", Note("D", "rules", commands=[clean], snippets=[file]).to_dict(), text)
+    store.set_state(lesson, "done")
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/lesson/{lesson}")
+    assert not page.locator("text=+replicas: 3").is_visible()
+    page.click("text=web.yaml changed at 01:05: 1 line added, 1 removed")
+    page.wait_for_selector("text=+replicas: 3")
+    assert page.locator("text=Careful, this deletes data or resources.").is_visible()
+    page.wait_for_selector("text=An earlier version of JotAlong wrote this note.")
+    page.click("main >> text=Screenshots (1)")
+    page.on("dialog", lambda d: d.accept())
+    page.get_by_role("button", name="Delete the screenshot at").click()
+    page.wait_for_selector("text=Screenshots (0)")
+    page.goto(f"{live[0]}/#/library/commands")
+    page.wait_for_selector("text=Careful, this deletes data or resources.")
+    page.goto(f"{live[0]}/#/settings")
+    page.get_by_label("How many screenshots").select_option("many")
+    page.get_by_role("button", name="Save settings").click()
+    page.wait_for_selector("text=Settings saved.")
+    assert live[2].config["screenshot_changes"] == "many" and live[2].config["screenshot_gap"] == 0

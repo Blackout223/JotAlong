@@ -57,6 +57,15 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Backups, and going back to one
 - [x] Other programs go first when the computer is busy
 
+## Done in 0.8, code you can trust
+
+- [x] A file that scrolls is joined from its screenshots, and what was never shown is named
+- [x] How a file changed during a lesson
+- [x] Characters that are uncertain, and the original beside every correction
+- [x] A warning on commands that delete, overwrite, cost money or weaken security
+- [x] Fewer or more screenshots, and deleting one
+- [x] Text from a video cannot start the Dataview or Templater plugins of Obsidian
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its file in `platforms/`
@@ -69,7 +78,6 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 ## Later
 
 - [ ] Sentence patterns for more languages without AI
-- [ ] Join a file that scrolls past into one
 - [ ] Match abbreviations with their full names between lessons
 - [ ] Take edits of a lesson note over into the course guide
 - [ ] System sound as a source, for players outside the browser

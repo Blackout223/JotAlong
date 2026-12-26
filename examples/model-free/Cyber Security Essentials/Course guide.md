@@ -2,7 +2,7 @@
 jotalong_id: "206160131ffc8808"
 title: "Course guide"
 course: "Cyber Security Essentials"
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - course-guide

@@ -9,10 +9,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
-from jotalong_core.media import layout_text
+from jotalong_core.media import layout_rows, layout_text
 from jotalong_core.models import Code, Concept, Frame, Item
 from jotalong_core.timeline import Sentence
 
+from .files import READABLE, SURE, Row, View, join_views, quoted, screen_rows, shorten
 from .text import clean_sentence, content_stems, find_tools, stem, words
 from .vocabulary import COMMANDS, SCREEN_COMMANDS, STOPWORDS
 
@@ -297,9 +298,16 @@ def is_prompt(line: str) -> bool:
 
 
 def screen_command(line: str) -> str:
-    """The command in a line of screen text, or an empty string."""
-    line = line.strip()
-    line = _ONE_FOR_L.sub("-l", _GAP.sub(" ", line))
+    """The command in a line of screen text, or an empty string. Two mistakes that text recognition makes are undone."""
+    return _command(_ONE_FOR_L.sub("-l", _GAP.sub(" ", line.strip())))
+
+
+def as_read(line: str) -> str:
+    """The same command without those corrections."""
+    return _PROMPT.sub("", line.strip()).strip()
+
+
+def _command(line: str) -> str:
     bare = _PROMPT.sub("", line).strip()
     prompted = bare != line
     parts = bare.split()
@@ -349,7 +357,10 @@ def find_commands(sentences: list[Sentence], frames: list[Frame], limit: int = 3
     for frame in sorted(frames, key=lambda f: f.t):
         for line in frame.lines:
             if line.conf >= 0.6 and (text := screen_command(line.text)):
-                commands.append(Code(text, "bash", frame.t, "screen"))
+                read = as_read(line.text)
+                doubts = ["This was hard to read."] if line.conf < SURE else []
+                original = read if read != text else ""
+                commands.append(Code(text, "bash", frame.t, "screen", original=original, doubts=doubts))
     commands = _with_output(_merge_typing(commands), frames)
     seen = [_squash(c.code) for c in commands]
     for sentence in sentences:
@@ -433,7 +444,12 @@ def _merge_typing(commands: list[Code]) -> list[Code]:
         flat = _squash(command.code)
         for i, other in enumerate(out):
             old = _squash(other.code)
-            if old == flat or old.startswith(flat):
+            if old == flat:
+                if not command.doubts:  # read well this time
+                    other.doubts = [d for d in other.doubts if d.startswith("Also")]
+                _also_read(other, command)
+                break
+            if old.startswith(flat):
                 break
             if flat.startswith(old) and (command.t or 0) - (other.t or 0) < 90:
                 out[i] = replace(command, t=other.t)
@@ -441,10 +457,20 @@ def _merge_typing(commands: list[Code]) -> list[Code]:
             # Same length and nearly equal: one OCR misreading, not two commands. Digits must agree.
             same_digits = re.findall(r"\d+", old) == re.findall(r"\d+", flat)
             if same_digits and len(flat) > 12 and SequenceMatcher(None, old, flat).ratio() > 0.94:
+                _also_read(other, command)
                 break
         else:
             out.append(command)
+    for command in out:
+        command.doubts = shorten(command.doubts)
     return out
+
+
+def _also_read(kept: Code, other: Code) -> None:
+    """Keep the second reading for the person to compare, because the rules cannot know which one is right."""
+    doubt = f"Also read as {quoted(other.code)}."
+    if re.sub(r"\s", "", kept.code) != re.sub(r"\s", "", other.code) and doubt not in kept.doubts:
+        kept.doubts.append(doubt)
 
 
 @dataclass
@@ -509,16 +535,20 @@ _SHEBANG = re.compile(r"^\s*#!\s*/\S*(?:bin/|env )(?:ba|z|k|da)?sh\b")
 
 
 def _file_name(lines: list[str], lang: str) -> str:
-    """The file name in a tab or title bar, or in a command such as "cat deployment.yaml"."""
+    """The file name in a tab or title bar, or in a command such as "cat deployment.yaml".
+
+    Several names, as in a list of files, say nothing about which one is open.
+    """
     name = _FILES.get(lang)
     if not name:
         return ""
+    alone: list[str] = []
     for line in lines:
-        if match := re.fullmatch(rf"\W*(?:\S+ )?({name})\W*\w?", line.strip()):
-            return match[1]
         if match := re.search(rf"\b(?:cat|vim?|nano|less|code) (?:\S*/)?({name})\b", line):
             return match[1]
-    return ""
+        if match := re.fullmatch(rf"\W*(?:\S+ )?({name})\W*\w?", line.strip()):
+            alone.append(match[1])
+    return alone[0] if len(set(alone)) == 1 else ""
 
 
 def _parse_yaml(code: str) -> None:
@@ -571,67 +601,60 @@ def close_json(code: str) -> str:
     return whole
 
 
-def _script(lines: list[str]) -> list[str]:
-    """A shell script, from its first line down. Its lines look like anything, so only "#!" gives it away."""
-    start = next((i for i, x in enumerate(lines) if _SHEBANG.match(x)), None)
-    return lines[start:] if start is not None and len(lines) - start >= 3 else []
-
-
 def find_snippets(frames: list[Frame], limit: int = 8) -> list[Code]:
-    """Blocks of code or configuration on screen. The fullest view of a growing file wins."""
-    out: list[Code] = []
-    for frame in sorted(frames, key=lambda f: f.t):
-        lines = [_strip_number(x) for x in layout_text([x for x in frame.lines if x.conf >= 0.5])]
-        best: Code | None = None
-        if script := _script(lines):
-            best = Code(_dedent(script), "bash", frame.t, "screen")
-        for kind in [] if best else _KINDS:
-            block = _longest_run(lines, kind.line)
-            text = "\n".join(block)
-            if (
-                len(block) >= 3
-                and _PROOF[kind.lang].search(text)
-                and (best is None or len(block) > best.code.count("\n") + 1)
-            ):
-                best = Code(_dedent(block), kind.lang, frame.t, "screen")
-        if not best:
+    """Files and blocks of code on screen. What several screenshots show of one file is joined."""
+    views = [v for f in frames if (v := _view(f))]
+    return join_views(views, _check)[:limit]
+
+
+def _check(code: Code) -> None:
+    code.problem = code_problem(code.code, code.lang)
+    if code.problem and code.lang == "json" and (whole := close_json(code.code)):
+        code.original, code.code = code.code, whole
+        code.problem = "Brackets that could not be read from the screen were added. If the file goes on below, that part is missing."
+
+
+def _view(frame: Frame) -> View | None:
+    """The code on one screenshot, or nothing."""
+    rows, numbered = screen_rows(frame)
+    lines = [r.text for r in rows]
+    around = [x.text for x in layout_rows([x for x in frame.lines if x.conf >= READABLE])]
+    first = next((i for i, x in enumerate(lines) if _SHEBANG.match(x)), None)
+    if first is not None and len([x for x in lines[first:] if x]) >= 3:
+        return View(frame.t, "bash", _file_name(around, "bash"), _trim(rows[first:]))
+    best: tuple[int, str, int, int] | None = None
+    for kind in _KINDS:
+        start, end, size = _longest_run(lines, kind.line)
+        if size < 3 or not _PROOF[kind.lang].search("\n".join(lines[start:end])):
             continue
-        best.name = _file_name(lines, best.lang)
-        mine = {_squash(x) for x in best.code.split("\n")}
-        for i, other in enumerate(out):
-            theirs = {_squash(x) for x in other.code.split("\n")}
-            if other.lang == best.lang and len(mine & theirs) >= 0.6 * min(len(mine), len(theirs)):
-                if len(mine) > len(theirs):
-                    out[i] = replace(best, t=other.t, name=best.name or other.name)
-                break
-        else:
-            out.append(best)
-    for code in out[:limit]:
-        code.problem = code_problem(code.code, code.lang)
-        if code.problem and code.lang == "json" and (whole := close_json(code.code)):
-            code.code = whole
-            code.problem = (
-                "Brackets that could not be read from the screen were added. If the file goes on below, that part"
-                " is missing."
-            )
-    return out[:limit]
+        if best is None or size > best[0]:
+            best = (size, kind.lang, start, end)
+    if best is None:
+        return None
+    size, lang, start, end = best
+    # With line numbers down the side, all of it is the file, also the lines that look like nothing.
+    if numbered and size >= 0.5 * len([x for x in lines if x]):
+        start, end = 0, len(rows)
+    return View(frame.t, lang, _file_name(around, lang), _trim(rows[start:end]))
 
 
-def _strip_number(line: str) -> str:
-    """Remove an editor's line number, keeping the indentation of what follows."""
-    return re.sub(r"^\s*\d{1,4}(?=\s{2,}\S|\s*$)", "", line)
+def _trim(rows: list[Row]) -> list[Row]:
+    filled = [i for i, r in enumerate(rows) if r.text]
+    return rows[filled[0] : filled[-1] + 1]
 
 
-def _longest_run(lines: list[str], pattern: re.Pattern[str]) -> list[str]:
-    best: list[str] = []
-    run: list[str] = []
-    for line in lines:
+def _longest_run(lines: list[str], pattern: re.Pattern[str]) -> tuple[int, int, int]:
+    """Where the longest stretch of lines like this begins and ends, and how many lines it has. Blank ones may be in it."""
+    best = (0, 0, 0)
+    start = size = 0
+    for i, line in enumerate(lines):
         if line.strip() and pattern.match(line) and not screen_command(line):
-            run.append(line)
-            best = max(best, run, key=len)
+            start = i if not size else start
+            size += 1
+            best = max(best, (start, i + 1, size), key=lambda x: x[2])
         elif line.strip():
-            run = []
-    return list(best)
+            size = 0
+    return best
 
 
 def _dedent(lines: list[str]) -> str:

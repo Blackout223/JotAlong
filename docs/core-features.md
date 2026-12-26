@@ -44,14 +44,21 @@ This feature is done by rules in **both** versions. A model may explain a comman
 - Above a command stands what the instructor said about it, word for word, when they explained it within a minute. Revision questions about
   commands use that sentence as the answer.
 - A command typed over several screenshots, or a file that grows through a course, is kept once, in its fullest version.
+- A file that scrolls is joined where its screenshots overlap. Line numbers and blank lines are used to place each line. Parts that never
+  overlap stay apart, and the note says so.
+- When the instructor changes a file, the note keeps what it was before, and shows which lines were added and removed.
+- A line that was read in two ways, badly or not at all is named. When a rule corrects a known reading mistake, the original stands beside it.
+- Commands that delete, overwrite, cost money or weaken security carry a warning, from a fixed list.
 - Each entry says where it was seen. A command that was only heard says so, because its spelling is a guess.
 - JSON, Python and YAML are parsed. If that fails, the note says the code may be cut off or misread.
 - Brackets missing around JSON are added when that makes the file whole, because a line with a single bracket is easily missed. The
   note says so. Nothing else in a file is ever added.
 - The course guide sorts commands by program, and the library shows all of them over all courses.
 
-**Limits.** Text is read from a picture, and `l`, `1`, `O` and `0` can be confused. A file that scrolls is kept as the parts that were
-seen, not joined. Parsing finds broken code, not a wrong value.
+**Limits.** Text is read from a picture, and `l`, `1`, `O` and `0` can be confused. A character that was misread the same way each time is
+not noticed. Lines deleted at the very end of a file can stay in the note, because they look the same as lines below the edge of the
+screen. A change smaller than a misread character counts as a second reading. Parsing finds broken code, not a wrong value. The list of
+harmful commands cannot be complete.
 
 ## 4. Documentation from lessons and courses
 

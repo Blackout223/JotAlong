@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import statistics
+from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image
@@ -59,7 +60,26 @@ def text_metrics(lines: list[OcrLine]) -> tuple[float, float]:
     return char or 1, statistics.median(w - n * char for n, w in sized)
 
 
+@dataclass
+class ScreenRow:
+    text: str
+    y: float  # its middle
+    conf: float  # of its least certain part
+    parts: list[tuple[float, str]]  # where each piece of text begins, in characters from the left
+
+
+def side_by_side(parts: list[tuple[float, str]]) -> str:
+    text = ""
+    for column, part in parts:
+        text += " " * max(round(column) - len(text), 1 if text else 0) + part
+    return text
+
+
 def layout_text(lines: list[OcrLine]) -> list[str]:
+    return [row.text for row in layout_rows(lines)]
+
+
+def layout_rows(lines: list[OcrLine]) -> list[ScreenRow]:
     """Text lines top to bottom, with indentation rebuilt from each line's horizontal position.
 
     OCR returns boxes, not spaces. YAML and Python are meaningless without their indentation.
@@ -77,11 +97,9 @@ def layout_text(lines: list[OcrLine]) -> list[str]:
             rows.append([line])
     out = []
     for row in rows:
-        text = ""
-        for part in sorted(row, key=lambda x: x.x):
-            column = round((part.x - left) / char)
-            text += " " * max(column - len(text), 1 if text else 0) + part.text.strip()
-        out.append(text)
+        parts = [((x.x - left) / char, x.text.strip()) for x in sorted(row, key=lambda x: x.x)]
+        middle = statistics.mean(x.y + x.h / 2 for x in row)
+        out.append(ScreenRow(side_by_side(parts), middle, min(x.conf for x in row), parts))
     return out
 
 

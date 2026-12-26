@@ -23,6 +23,8 @@ DEFAULTS: dict[str, Any] = {
     "vosk_model": "",
     "ocr": "auto",
     "capture_frames": True,
+    "screenshot_changes": "normal",  # few | normal | many. How much of the picture must change for a new screenshot.
+    "screenshot_gap": 0,  # seconds of video between two automatic screenshots
     "max_screenshots": 8,
     "destination": "markdown",
     "notes_dir": "",  # empty means Documents/JotAlong
@@ -111,6 +113,10 @@ class Config:
                 raise ValueError("note_length must be short or full")
             if key == "screenshot_size" and value not in ("small", "medium", "original"):
                 raise ValueError("screenshot_size must be small, medium or original")
+            if key == "screenshot_changes" and value not in ("few", "normal", "many"):
+                raise ValueError("screenshot_changes must be few, normal or many")
+            if key == "screenshot_gap" and type(value) is int and not 0 <= value <= 600:
+                raise ValueError("screenshot_gap must be between 0 and 600 seconds")
             if type(value) is not type(DEFAULTS[key]):
                 raise ValueError(f"{key} must be {type(DEFAULTS[key]).__name__}")
         # "Copy as path" in Windows puts quotes around a path.

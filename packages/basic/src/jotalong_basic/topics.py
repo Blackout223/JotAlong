@@ -10,6 +10,7 @@ from jotalong_core.media import screen_title
 from jotalong_core.models import Frame
 from jotalong_core.timeline import Sentence
 
+from .extract import find_snippets
 from .slides import is_page, read_slide
 from .text import content_stems, find_tools, key_phrases
 
@@ -27,10 +28,13 @@ _MOVE_ON = re.compile(
 
 
 def slide_title(frame: Frame) -> str:
-    """The heading of a slide. The logo of a web page is not one."""
+    """The heading of a slide. The logo of a web page is not one, and neither is a line of code."""
     if slide := read_slide(frame):
-        return slide.title
-    return "" if is_page(frame.lines) else screen_title(frame.lines)
+        title = slide.title
+    else:
+        title = "" if is_page(frame.lines) else screen_title(frame.lines)
+    code = [x.strip() for snippet in find_snippets([frame]) for x in snippet.code.split("\n")] if title else []
+    return "" if title in code else title
 
 
 def split_topics(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[int, int]]:

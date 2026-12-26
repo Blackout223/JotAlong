@@ -7,17 +7,24 @@ Each exporter rewrites those for its own application.
 
 from __future__ import annotations
 
+import difflib
 import re
 
 from .condense import condense
 from .models import Code, Concept, Frame, Item, Lesson, LessonData, Note, Practice, Relation, Visual
+from .risk import warning
 from .templates import Template
 from .timeline import merge_ranges, stamp, to_sentences
+
+# With the Dataview plugin, Obsidian runs inline code that starts like this.
+_RUNS = re.compile(r"\s*\$?=")
 
 
 def esc(text: str) -> str:
     """Keep captured text from being read as Markdown or HTML. Paired backticks stay, as inline code."""
     parts = text.split("`") if text.count("`") % 2 == 0 else [text.replace("`", "'")]
+    if any(_RUNS.match(p) for p in parts[1::2]):
+        parts = [text.replace("`", "'")]
     parts = [p if i % 2 else re.sub(r"([<\[\]*])", r"\\\1", p) for i, p in enumerate(parts)]
     return re.sub(r"^(\s*)([#>+-]|\d+\.)(?=\s)", r"\1\\\2", "`".join(parts))
 
@@ -76,13 +83,16 @@ def practice_text(practice: Practice) -> str:
         out.append(f"You need: {esc(practice.needs)}")
     if practice.costs:
         out.append("**This can cost money.** Look at the prices first, and remove everything afterwards.")
+    commands = "\n".join(x for step in practice.steps for x in re.findall(r"`([^`]+)`", step))
+    if careful := warning(commands):
+        out.append(f"**{careful.replace('this ', 'one of the commands ')}**")
     out.append("\n".join(f"{n}. {esc(step)}" for n, step in enumerate(practice.steps, 1)))
     if practice.check:
         out.append(f"**It worked when:** {esc(practice.check)}")
     if practice.clean_up:
         out.append(f"**Afterwards:** {esc(practice.clean_up)}")
     if practice.unknown:
-        out.append("*The lesson did not show these, so check them first:* " + ", ".join(practice.unknown))
+        out.append("*The lesson did not show these, so check them first:* " + esc(", ".join(practice.unknown)))
     return "\n\n".join(out)
 
 
@@ -91,14 +101,52 @@ def code_block(item: Code, source: str, output: bool = True, times: bool = True)
     if item.said:
         at = "" if item.said_at is None or not times else f" *(said at {stamp(item.said_at)})*"
         parts.append(f"> {esc(item.said)}{at}")
-    parts += [source, fence(item.code, item.lang)]
-    if item.problem:
-        parts.append(f"*Check this against the video:* {esc(item.problem)}")
+    parts.append(source)
+    if careful := warning(item.code):
+        parts.append(f"**{careful}**")
+    parts.append(fence(item.code, item.lang))
+    unsure = " ".join(x for x in (item.problem, *item.doubts) if x)
+    if unsure:
+        parts.append(f"*Check this against the video:* {esc(unsure)}")
+    if item.original and "\n" not in item.original:
+        parts.append(f"*Read from the screen as* {inline_code(item.original)}*, and corrected.*")
+    elif item.original:
+        parts.append(folded("As it was read from the screen", fence(item.original, item.lang)))
     if item.output and output:
         parts += ["Output on screen:", fence(item.output, "text")]
     if item.explanation:
         parts.append(f"*What it does (added by AI):* {esc(item.explanation)}")
+    if output:
+        parts += changes(item, times)
     return "\n\n".join(parts)
+
+
+def inline_code(text: str) -> str:
+    text = text.replace("`", "'")
+    return f"'{esc(text)}'" if _RUNS.match(text) else f"`{text}`"
+
+
+def folded(title: str, body: str) -> str:
+    """Shown when somebody opens it."""
+    return f"> [!note]- {title}\n" + "\n".join(f"> {line}".rstrip() for line in body.split("\n"))
+
+
+def changes(item: Code, times: bool = True) -> list[str]:
+    """How a file changed during the lesson, one part for each change."""
+    out = []
+    for n, before in enumerate(item.history):
+        after = item.history[n + 1].code if n + 1 < len(item.history) else item.code
+        lines = list(difflib.unified_diff(before.code.split("\n"), after.split("\n"), lineterm="", n=2))[2:]
+        added, gone = (sum(x[0] == sign and bool(x[1:].strip()) for x in lines) for sign in "+-")
+        if not added and not gone:
+            continue
+        told = [f"{count} {word}" for count, word in ((added, "added"), (gone, "removed")) if count]
+        told[0] = told[0].replace(" ", " line " if told[0].startswith("1 ") else " lines ", 1)
+        when = f" at {stamp(before.t)}" if times else ""
+        name = f"{item.name} changed" if item.name else "The file changed"
+        shown = "\n".join("..." if x.startswith("@@") else x for x in lines[1:])
+        out.append(folded(f"{esc(name)}{when}: {', '.join(told)}", fence(shown, "diff")))
+    return out
 
 
 def about_visual(visual: Visual) -> list[str]:
@@ -297,7 +345,9 @@ class Renderer:
     def code(self, item: Code) -> str:
         name = f"**{esc(item.name)}** · " if item.name else ""
         when = f" at {self.time(item.t)}" if self.times else ""
-        return code_block(item, f"{name}{SOURCES.get(item.origin, 'From the lesson')}{when}:", times=self.times)
+        joined = f", joined from {item.joined} screenshots" if item.joined > 1 else ""
+        source = f"{name}{SOURCES.get(item.origin, 'From the lesson')}{when}{joined}:"
+        return code_block(item, source, times=self.times)
 
     def _technical(self) -> str:
         note, out = self.note, []

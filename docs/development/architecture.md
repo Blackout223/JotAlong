@@ -102,6 +102,23 @@ are English, so other languages get topics, commands and key terms, but few defi
 If a part fails twice, the rules fill that part. The check compares words, so it catches invented versions and facts, but **not**
 a sentence that uses the right words to say something wrong. That is why AI notes say what they are.
 
+### How a file is put together
+
+[files.py](../../packages/basic/src/jotalong_basic/files.py) treats each screenshot as a view of a file: rows with their text, their column
+and, when the editor shows them, their numbers.
+
+1. **Same file?** The language and name must not differ, and most lines must be shared, or the end of one must be the start of the other.
+2. **Lay the view over the file.** Shared lines anchor it. Rows above and below make the file longer. Between two anchors, a row at the same
+   height is another reading of a line. When the height differs, lines were added or removed.
+3. **Reading or change?** Text that differs only in letters that look alike is another reading, and the readings vote. Anything else is a
+   change, and the file before it is kept. Changes within 45 seconds count as one, because people type slowly.
+4. **Say what is uncertain.** Lines with a second reading, a weak one or none are named.
+
+The files stay part of the structured note instead of a table of their own. That keeps the database as it is, and **Write again** builds them
+anew from the stored screenshots. `made_with` in a note records which version of the rules did so.
+
+A test hides random lines, changes letters and scrolls unevenly, and checks that every line in the result is a line of the real file.
+
 ### Short and full
 
 The full note is stored as data. `condense.py` makes the short form from it when the note is printed: a term gets its meaning at the
@@ -179,6 +196,7 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 | A website calls the API | Every call needs a random token. No cross-origin permission is ever given |
 | DNS rebinding | Requests with another `Host` are refused |
 | A hacked page misuses the extension | Page scripts never see the token and can send only a short list of messages |
+| Captured text starts an Obsidian plugin | Inline code that Dataview would run loses its backticks. `<%`, which Templater runs, gets an invisible sign inside, and the note says so |
 | Captured text contains HTML or links | Escaped in Markdown. The dashboard builds elements, never HTML, under a strict content policy |
 | A title such as `../../x` | Names are cleaned, and a value can never add a folder |
 | The model address is changed to another machine | Refused unless external AI is allowed. Redirects are not followed |

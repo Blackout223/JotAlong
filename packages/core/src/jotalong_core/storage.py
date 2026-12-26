@@ -413,9 +413,20 @@ class Store:
     def frame_hashes(self, lesson_id: int) -> list[str]:
         return [r["hash"] for r in self.rows("SELECT hash FROM frames WHERE lesson_id = ?", lesson_id)]
 
+    def frame(self, frame_id: int) -> tuple[int, str]:
+        """The lesson and the file of a screenshot. Raises KeyError when there is none."""
+        rows = self.rows("SELECT lesson_id, path FROM frames WHERE id = ? AND path <> ''", frame_id)
+        if not rows:
+            raise KeyError(frame_id)
+        return rows[0]["lesson_id"], rows[0]["path"]
+
+    def forget_frame(self, frame_id: int) -> None:
+        """Only the tiny grey copy stays, so that the same picture is not taken again when the video goes on."""
+        self.run("UPDATE frames SET path = '', lines = '[]', ocr_done = 1, reason = 'deleted' WHERE id = ?", frame_id)
+
     def frames(self, lesson_id: int) -> list[Frame]:
         out = []
-        for r in self.rows("SELECT * FROM frames WHERE lesson_id = ? ORDER BY t, id", lesson_id):
+        for r in self.rows("SELECT * FROM frames WHERE lesson_id = ? AND path <> '' ORDER BY t, id", lesson_id):
             lines = [OcrLine(**x) for x in json.loads(r["lines"])]
             out.append(Frame(r["id"], r["t"], r["path"], r["reason"], lines, "\n".join(x.text for x in lines)))
         return out

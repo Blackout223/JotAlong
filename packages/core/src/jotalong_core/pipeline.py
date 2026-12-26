@@ -32,7 +32,8 @@ from .timeline import stamp, without_words
 
 log = logging.getLogger(__name__)
 
-SAME_PICTURE = 0.006  # share of the picture that may differ, about one short word
+# Share of the picture that may differ, by how many screenshots are wanted. The middle one is about one short word.
+SAME_PICTURE = {"few": 0.03, "normal": 0.006, "many": 0.002}
 MAX_FRAMES = 300
 MIN_WORDS = 25
 PATIENCE = {False: 60, True: 600}  # seconds a note waits for sound and screenshots, by whether a model writes it
@@ -74,7 +75,8 @@ class Pipeline:
         picture = signature(image)
         known = self.store.frame_hashes(lesson_id)
         if reason != "manual":
-            if any(changed(picture, other) <= SAME_PICTURE for other in known):
+            same = SAME_PICTURE.get(self.config["screenshot_changes"], SAME_PICTURE["normal"])
+            if any(changed(picture, other) <= same for other in known):
                 return None, "duplicate"
             if len(known) >= MAX_FRAMES:
                 return None, "full"
@@ -83,6 +85,28 @@ class Pipeline:
         frame_id = self.store.add_frame(lesson_id, t, f"{lesson_id}/{name}", picture, reason)
         self.wake()
         return frame_id, "saved"
+
+    def delete_frame(self, frame_id: int) -> str:
+        """Take a screenshot out of the note, too. What was read from it stays until the note is written again."""
+        lesson_id, path = self.store.frame(frame_id)
+        note = self.store.note(lesson_id)
+        if self.store.lesson(lesson_id).state in ("queued", "processing"):
+            raise NoteError("This note is being written. Try again when it is ready.")
+        self.store.forget_frame(frame_id)
+        (self.store.media / path).unlink(missing_ok=True)
+        if not note:
+            return ""
+        if note["edited"]:
+            text = re.sub(rf"!\[[^\]]*\]\(frame:{frame_id}\)\n*", "", note["markdown"])
+            if text == note["markdown"]:
+                return ""
+            self.store.edit_note(lesson_id, text)
+            try:
+                return self.export(lesson_id).message
+            except (ExportError, OSError) as error:
+                return f"Not exported: {error}"
+        look = note["data"].get("look") or {"length": "full", "timestamps": True}
+        return self.restyle(lesson_id, look["length"], look["timestamps"])
 
     def add_audio(self, lesson_id: int, t: float, rate: float, data: bytes) -> None:
         if self.store.rows("SELECT 1 FROM audio WHERE lesson_id = ? AND t = ? AND rate = ?", lesson_id, t, rate):
@@ -353,6 +377,7 @@ class Pipeline:
 
         before = self.store.note(lesson_id)
         note = engine.generate(data, progress)
+        note.made_with = __version__
         if data.cues and (missing := without_words(data.cues, data.watched, data.lesson.duration)):
             parts = ", ".join(f"{stamp(a)} to {stamp(b)}" for a, b in missing[:5])
             note.warnings.insert(

@@ -5,7 +5,7 @@ course: "Cloud Security on AWS"
 lesson: 1
 source: "https://course.example/cloud-security-on-aws-1"
 platform: generic
-created: 2026-12-24
+created: 2026-12-26
 tags:
   - jotalong
   - iam
@@ -82,6 +82,17 @@ arn:aws:iam::123456789012:user/sam
 ```
 
 *Check this against the video:* Brackets that could not be read from the screen were added. If the file goes on below, that part is missing.
+
+> **As it was read from the screen**
+>
+> ```json
+> "Version": "2012-10-17",
+> "Statement": [
+>   {
+>     "Effect": "Allow",
+>     "Action": "s3:GetObject",
+>     "Resource": "arn:aws:s3:::reports/*"
+> ```
 
 ## How the ideas connect
 

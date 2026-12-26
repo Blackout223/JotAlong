@@ -98,6 +98,14 @@ class Concept:
 
 
 @dataclass
+class Revision:
+    """A file as it was until somebody changed it."""
+
+    t: float  # when the change was seen
+    code: str
+
+
+@dataclass
 class Code:
     code: str
     lang: str = ""
@@ -109,6 +117,10 @@ class Code:
     said: str = ""  # what the instructor said about a command, word for word
     said_at: float | None = None
     problem: str = ""  # why the text may be incomplete or misread
+    original: str = ""  # what the screen reader returned, when a rule corrected it
+    doubts: list[str] = field(default_factory=list)  # places that were hard to read, or read in two ways
+    history: list[Revision] = field(default_factory=list)  # how a file looked before each change, oldest first
+    joined: int = 0  # number of screenshots, when no single one showed the whole file
 
 
 @dataclass
@@ -174,6 +186,7 @@ class Practice:
 class Note:
     title: str
     engine: str
+    made_with: str = ""  # the version of JotAlong whose rules read this lesson
     overview: list[Item] = field(default_factory=list)
     concepts: list[Concept] = field(default_factory=list)
     topics: list[Topic] = field(default_factory=list)
@@ -203,7 +216,7 @@ class Note:
         note.overview, note.examples, note.takeaways = (
             [_build(Item, x) for x in raw.get(k, [])] for k in ("overview", "examples", "takeaways")
         )
-        note.commands, note.snippets = ([_build(Code, x) for x in raw.get(k, [])] for k in ("commands", "snippets"))
+        note.commands, note.snippets = ([_code(x) for x in raw.get(k, [])] for k in ("commands", "snippets"))
         note.questions, note.flashcards = (
             [_build(Question, x) for x in raw.get(k, [])] for k in ("questions", "flashcards")
         )
@@ -226,6 +239,12 @@ class Note:
             for x in raw.get("topics", [])
         ]
         return note
+
+
+def _code(raw: dict[str, Any]) -> Code:
+    code = _build(Code, raw)
+    code.history = [_build(Revision, x) for x in raw.get("history", [])]
+    return code
 
 
 def _build(cls: Any, raw: dict[str, Any]) -> Any:

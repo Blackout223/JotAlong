@@ -61,8 +61,7 @@ def define(term: str, text: str) -> str:
 def relation_line(relation: Relation) -> str:
     target, _, title = relation.b.partition("|")
     other = f"[{esc(title)}]({target})" if target.startswith("lesson:") else f"**{esc(relation.b)}**"
-    label = " *(added by AI)*" if relation.origin == "extra" else ""
-    return f"- **{esc(relation.a)}** {esc(relation.relation)} {other}{label}"
+    return f"- **{esc(relation.a)}** {esc(relation.relation)} {other}"
 
 
 def table(head: list[str], rows: list[list[str]]) -> str:
@@ -116,7 +115,7 @@ def code_block(item: Code, source: str, output: bool = True, times: bool = True)
     if item.output and output:
         parts += ["Output on screen:", fence(item.output, "text")]
     if item.explanation:
-        parts.append(f"*What it does (added by AI):* {esc(item.explanation)}")
+        parts.append(f"*What it does:* {esc(item.explanation)}")
     if output:
         parts += changes(item, times)
     return "\n\n".join(parts)
@@ -204,7 +203,7 @@ class Renderer:
         return f" ({when})" if (when := self.time(t)) else ""
 
     def item(self, item: Item, term: str = "") -> str:
-        label = {"screen": " *(on screen)*", "user": " *(you)*", "extra": " *(added by AI)*"}.get(item.origin, "")
+        label = {"screen": " *(on screen)*", "user": " *(you)*"}.get(item.origin, "")
         term = term or item.term
         return f"{define(term, item.text) if term else esc(item.text)}{label}{self.at(item.t)}"
 
@@ -256,9 +255,7 @@ class Renderer:
 
     def header(self) -> str:
         lesson, note = self.lesson, self.note
-        facts = [f"[Watch the lesson]({address(lesson.url)})" if lesson.url.startswith("http") else esc(lesson.url)]
-        if lesson.course:
-            facts.append(esc(lesson.course))
+        facts = [esc(lesson.course)] if lesson.course else []
         if lesson.duration:
             facts.append(stamp(lesson.duration))
             seen = sum(b - a for a, b in merge_ranges(self.data.watched))
@@ -267,13 +264,14 @@ class Renderer:
         ai = note.engine != "rules"
         how = (
             "Written by an AI model from this lesson. Commands and code are copied from the source, not"
-            " rewritten. Anything the lesson did not say is labelled as added by AI."
+            " rewritten. It can also explain things that the lesson did not say."
             if ai
             else "Built by rules, without AI. Points come from the slides and from what the instructor said,"
             " shortened by fixed rules." + (" Open a time to hear the full sentence." if self.times else "")
         )
         serious = [w for w in note.warnings if not (self.short and w.startswith("Statements by the model left out"))]
-        lines = [" · ".join(facts), "", f"> [!abstract]{'' if serious else '-'} About this note\n> {how}"]
+        lines = [" · ".join(facts), ""] if facts else []
+        lines += [f"> [!abstract]{'' if serious else '-'} About this note\n> {how}"]
         lines += [f"> {esc(w)}" for w in note.warnings]
         return "\n".join(lines)
 
@@ -324,7 +322,7 @@ class Renderer:
         for c in (c for c in self.note.concepts if c.term not in shown):
             out.append(f"- {self.item(c.definition, c.term)}")
             if c.simpler:
-                out.append(f"    - *In simpler words (added by AI):* {esc(c.simpler)}")
+                out.append(f"    - *In simpler words:* {esc(c.simpler)}")
         return "\n".join(out)
 
     def _topics(self) -> str:

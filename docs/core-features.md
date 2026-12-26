@@ -84,7 +84,7 @@ course page to renew it.
 
 | Promise | How it is kept |
 | --- | --- |
-| Accuracy | Rules copy the slides and shorten the instructor's sentences, without adding statements. AI statements are compared with the lesson, then dropped or labelled "added by AI" when it does not back them |
+| Accuracy | Rules copy the slides and shorten the instructor's sentences, without adding statements. AI statements are compared with the lesson, and dropped when it does not back them. An explanation by the model itself can stay, without a label |
 | Sources | Every concept, command, file and takeaway names its lesson and time |
 | Original code | Copied by rules. A test checks that a model cannot change a command |
 | Your edits | An edited note, guide or chapter is never replaced without asking. In your notes app, text below the last line is never touched |

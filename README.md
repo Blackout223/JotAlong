@@ -73,7 +73,7 @@ JotAlong comes in two versions. Both take notes by themselves, and everything ab
 | **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, tables that compare similar things, answers in full sentences, search by meaning, practice tasks, more scenarios, and an overview of each course |
 | **A short lesson takes** | Seconds | Minutes without a graphics card |
 | **You also need** | Nothing | [Ollama](https://ollama.com/download), which is free, and a model of about 3 GB |
-| **Mistakes** | It can miss things, but it does not make up sentences | It can be subtly wrong. What it adds is labelled |
+| **Mistakes** | It can miss things, but it does not make up sentences | It can be subtly wrong, and it can add an explanation of its own |
 | **Choose it with** | `1` in the start window | `2` in the start window |
 
 **Not sure? Start without AI.** You can switch at any time, and your lessons and settings stay.

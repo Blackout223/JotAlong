@@ -3,7 +3,7 @@ import { api, app, block, h, placeNode, view } from "../ui.js";
 
 const who = (e) => e.teacher || e.course || e.title;
 
-const told = (e) => h("p", {}, e.text, e.origin === "extra" ? h("em", {}, " (added by AI)") : "", h("br"),
+const told = (e) => h("p", {}, e.text, h("br"),
   h("small", {}, placeNode(e)));
 
 /** One explanation, or several next to each other, by who gave them. */
@@ -41,7 +41,7 @@ export const LIBRARY = {
       x.careful && h("p", { className: "problem" }, x.careful),
       block(x.code),
       x.said && h("p", {}, h("em", {}, "Said in the lesson: "), x.said),
-      x.explanation && h("p", {}, h("em", {}, "Added by AI: "), x.explanation),
+      x.explanation && h("p", {}, h("em", {}, "What it does: "), x.explanation),
       h("p", {}, h("small", {}, x.origin === "said" ? "Heard, so check the spelling. " : "", ...x.shown.map(placeNode))),
     ],
   },

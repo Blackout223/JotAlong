@@ -17,7 +17,7 @@ tags:
 
 # Deployments and Services
 
-[Watch the lesson](https://course.example/kubernetes-for-developers-2) · Kubernetes for Developers
+Kubernetes for Developers
 
 > **About this note**
 >

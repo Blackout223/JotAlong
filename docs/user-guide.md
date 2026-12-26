@@ -149,7 +149,7 @@ this computer, because all your transcripts go through it.
 Open a lesson and press **Side by side**. Your notes are on the left, and the transcript, the screenshots and the code on the right. Click any time,
 and each part shows what was said, on screen or typed at that moment. That way you can check a note without watching again.
 
-There is no video on this page or in your notes, because the notes are there to replace it. A link at the top of each note opens the lesson on its own site.
+There is no video on this page or in your notes, because the notes are there to replace it.
 
 ## Practise with a lab
 
@@ -449,8 +449,9 @@ taken back from a service that already has it.
 
 ### How to read an AI note
 
-A line below a point says why it matters or how it is done. Text marked *(added by AI)* was not found in the lesson. "In simpler words" is always the model's own. The rest was checked against
-the lesson word by word, which catches invented facts but not every misunderstanding. The timestamps let you check quickly.
+A line below a point says why it matters or how it is done. "In simpler words" is always the model's own, and an explanation
+can hold something that the lesson did not say. It carries no mark. Everything is compared with the lesson word by word, which catches most invented facts
+but not every misunderstanding, so check what matters. The timestamps let you check quickly.
 
 ## Import a file
 

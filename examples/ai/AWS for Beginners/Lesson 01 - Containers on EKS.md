@@ -15,7 +15,7 @@ tags:
 
 # Containers on EKS
 
-[Watch the lesson](https://course.example/aws-for-beginners-1) · AWS for Beginners
+AWS for Beginners
 
 > **About this note**
 >

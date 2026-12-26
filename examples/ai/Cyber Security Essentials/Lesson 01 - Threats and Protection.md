@@ -15,7 +15,7 @@ tags:
 
 # Threats and Protection
 
-[Watch the lesson](https://course.example/cyber-security-essentials-1) · Cyber Security Essentials
+Cyber Security Essentials
 
 > **About this note**
 >

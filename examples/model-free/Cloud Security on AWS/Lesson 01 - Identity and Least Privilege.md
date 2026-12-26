@@ -15,7 +15,7 @@ tags:
 
 # Identity and Least Privilege
 
-[Watch the lesson](https://course.example/cloud-security-on-aws-1) · Cloud Security on AWS
+Cloud Security on AWS
 
 > **About this note**
 >

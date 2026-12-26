@@ -17,7 +17,7 @@ tags:
 
 # Finding Open Ports
 
-[Watch the lesson](https://course.example/cyber-security-essentials-2) · Cyber Security Essentials
+Cyber Security Essentials
 
 > **About this note**
 >

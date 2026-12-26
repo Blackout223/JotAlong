@@ -17,7 +17,7 @@ tags:
 
 # Protecting a Web Application
 
-[Watch the lesson](https://course.example/cloud-security-on-aws-2) · Cloud Security on AWS
+Cloud Security on AWS
 
 > **About this note**
 >

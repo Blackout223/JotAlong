@@ -14,13 +14,13 @@ tags:
 
 > **About this guide**
 >
-> The overview, the themes and the connections were written by an AI model from your lesson notes, and anything those notes did not say is labelled. The rest is copied from the notes.
+> The overview, the themes and the connections were written by an AI model from your lesson notes, and can say things those notes did not. The rest is copied from the notes.
 
 ## Overview
 
 The course teaches how to control access in the cloud with IAM and protect web applications using WAFs and security groups. It explains why databases must stay private and warns against using broad wildcards in policies.
 
-Lesson 1 establishes the foundation of access control using IAM policies and least privilege principles. Lesson 2 applies these security concepts by introducing WAFs and security groups to protect web applications from harmful requests. *(added by AI)*
+Lesson 1 establishes the foundation of access control using IAM policies and least privilege principles. Lesson 2 applies these security concepts by introducing WAFs and security groups to protect web applications from harmful requests.
 
 ## Lessons
 
@@ -34,9 +34,9 @@ Lesson 1 establishes the foundation of access control using IAM policies and lea
     - Builds on **IAM**
 - **Least privilege** is the rule that a policy allows only the actions that a job needs. ([1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md) at [00:18](https://course.example/cloud-security-on-aws-1?t=18))
 - A **security group** is a virtual firewall controlling server traffic. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:13](https://course.example/cloud-security-on-aws-2?t=13))
-    - *In simpler words (added by AI):* Acts like a digital bouncer for your computer's connections.
+    - *In simpler words:* Acts like a digital bouncer for your computer's connections.
 - A **WAF** blocks harmful requests before they reach your servers. ([2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) at [00:06](https://course.example/cloud-security-on-aws-2?t=6))
-    - *In simpler words (added by AI):* Like a gatekeeper that stops bad traffic early.
+    - *In simpler words:* Like a gatekeeper that stops bad traffic early.
 
 ## Command reference
 
@@ -98,7 +98,7 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 ## Revision questions
 
-### Across the course, written by AI
+### Across the course
 
 > **What is the restriction regarding using wildcards in IAM policies?**
 >

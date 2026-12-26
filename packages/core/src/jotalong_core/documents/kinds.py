@@ -42,12 +42,6 @@ def joined(parts: Iterable[str]) -> str:
     return "\n\n".join(x for x in parts if x)
 
 
-def _source(lesson: Lesson) -> str:
-    if lesson.url.startswith("http"):
-        return f"[Watch the lesson]({lesson.url.replace('(', '%28').replace(')', '%29').replace(' ', '%20')})"
-    return ""
-
-
 def deeper(text: str, by: int = 1) -> str:
     """Move the headings down, but not a # inside code."""
     out, inside = [], ""
@@ -87,7 +81,7 @@ class Handbook(_Kind):
     def build(self, course: Course) -> list[Chapter]:
         out = [Chapter(BEGINNING, "About this course", self._beginning(course))]
         for lesson, note in course.notes:
-            text = joined([_source(lesson), self._lesson(course, lesson, note)])
+            text = self._lesson(course, lesson, note)
             out.append(Chapter(*by_lesson(lesson), text))
         parts = GuideRenderer(course.guide, course.times)
         if words := parts.concepts_text():
@@ -131,7 +125,7 @@ class CheatSheet(_Kind):
 
     def _entry(self, course: Course, entry: GuideCode) -> str:
         code = entry.code
-        about = f"{esc(code.explanation)} *(added by AI)*" if code.explanation else esc(code.said)
+        about = esc(code.explanation or code.said)
         notes = [f"**{x}**" for x in [warning(code.code)] if x]
         if code.origin == "said":
             notes.append("Heard, not seen, so check the spelling.")
@@ -208,9 +202,8 @@ class Configuration(_Kind):
             if found is None:
                 continue
             used.add(found[0].text)
-            label = " *(added by AI)*" if found[0].origin == "extra" else ""
             here = ", ".join(inline_code(v) for v in values[:3])
-            rows.append([inline_code(name), here, f"{esc(found[0].text)}{label}"])
+            rows.append([inline_code(name), here, esc(found[0].text)])
         return rows
 
 
@@ -278,8 +271,7 @@ class Troubleshooting(_Kind):
 
     def _item(self, course: Course, lesson: Lesson, item: Item) -> str:
         when = f" ({x})" if (x := Renderer.time(_Times(course, lesson), item.t)) else ""
-        label = " *(added by AI)*" if item.origin == "extra" else ""
-        return f"{define(item.term, item.text) if item.term else esc(item.text)}{label}{when}"
+        return f"{define(item.term, item.text) if item.term else esc(item.text)}{when}"
 
     def _errors(self, course: Course, lesson: Lesson, note: Note) -> str:
         shown = [c for c in note.commands if c.output and _ERROR.search(c.output)]
@@ -289,7 +281,7 @@ class Troubleshooting(_Kind):
 
     def _error(self, command: Code) -> str:
         said = f"What was said: {esc(command.said)}" if command.said else ""
-        explained = f"*Added by AI:* {esc(command.explanation)}" if command.explanation else ""
+        explained = f"*What it does:* {esc(command.explanation)}" if command.explanation else ""
         return joined(["The screen showed:", fence(command.output, "text"), said, explained])
 
 

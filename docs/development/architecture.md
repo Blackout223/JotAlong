@@ -94,8 +94,8 @@ are English, so other languages get topics, commands and key terms, but few defi
 1. Topics from the same splitter, joined or cut to at most 900 words, which small models handle well.
 2. One request per part. The answer must follow a JSON schema and name the lines behind each statement.
    The model gets the points of the slides as an outline, and is asked for short study notes instead of a report or transcript.
-3. Check every statement: do its words, numbers and names occur in the lesson? If not, it is dropped or labelled
-   "added by AI". A slide whose points the model skipped is copied into the note as it was on screen.
+3. Check every statement: do its words, numbers and names occur in the lesson? If not, it is dropped, or
+   stored as `extra`. The notes print no label for that. A slide whose points the model skipped is copied into the note as it was on screen.
 4. One request to tie the parts together: overview, takeaways, questions, relations.
 5. Optionally, a vision model describes up to four pictures, diagrams first.
 

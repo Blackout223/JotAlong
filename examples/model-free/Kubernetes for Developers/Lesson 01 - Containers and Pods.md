@@ -14,7 +14,7 @@ tags:
 
 # Containers and Pods
 
-[Watch the lesson](https://course.example/kubernetes-for-developers-1) · Kubernetes for Developers
+Kubernetes for Developers
 
 > **About this note**
 >

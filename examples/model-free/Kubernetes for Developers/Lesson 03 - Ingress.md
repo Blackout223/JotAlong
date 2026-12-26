@@ -17,7 +17,7 @@ tags:
 
 # Ingress
 
-[Watch the lesson](https://course.example/kubernetes-for-developers-3) · Kubernetes for Developers
+Kubernetes for Developers
 
 > **About this note**
 >

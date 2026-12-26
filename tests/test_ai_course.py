@@ -49,10 +49,10 @@ def write(app):
     return guide(app)
 
 
-def test_a_model_adds_themes_and_its_inventions_are_labelled(course):
+def test_a_model_adds_themes_without_labels_in_the_text(course):
     text = write(course)
     assert "How Pods and Deployments run containers in Kubernetes.\n" in text
-    assert "blockchain rituals beforehand. *(added by AI)*" in text
+    assert "blockchain rituals beforehand.\n" in text and "added by AI" not in text
     assert "### Keeping Pods alive" in text and "Covered in [1. Pods](lesson:1), [2. Deployments](lesson:2)." in text
     assert "Nowhere" not in text and "Penguins" not in text
     assert "Why not create Pods yourself?" in text and "**Deployment** keeps the wanted number of **Pod**" in text

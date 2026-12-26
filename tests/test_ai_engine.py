@@ -7,6 +7,8 @@ from jotalong_ai.providers import OllamaProvider, OpenAiCompatibleProvider, Prov
 from jotalong_core import plugins
 from jotalong_core.config import DEFAULTS
 from jotalong_core.models import Cue, Frame, Item, Lesson, LessonData, Note, OcrLine, Topic
+from jotalong_core.render import Renderer
+from jotalong_core.templates import BUILT_IN
 from jotalong_core.timeline import Sentence, to_sentences
 from test_rules_engine import script_cues  # noqa: F401
 
@@ -254,3 +256,13 @@ def test_a_definition_of_another_term_is_refused():
     assert _about_another("WAF", "IAM controls access in the cloud using policies.", ["WAF", "IAM"])
     assert not _about_another("WAF", "A web application firewall that blocks harmful requests.", ["WAF", "IAM"])
     assert not _about_another("IAM policy", "IAM policy documents list what is allowed.", ["IAM"])
+
+
+@pytest.mark.parametrize("short", [True, False])
+def test_the_note_has_no_link_to_the_video_and_no_label(fake, data, short):
+    note = generate(data)
+    assert note.overview[-1].origin == "extra", "it is still known what the lesson did not say"
+    text = Renderer(data, note, BUILT_IN["study"], short=short, times=False).render()
+    assert note.overview[-1].text in text or short
+    assert "Watch the lesson" not in text and "added by AI" not in text
+    assert "](http" not in text

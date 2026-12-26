@@ -15,7 +15,7 @@ from PIL import Image
 
 NOTE = """# IAM
 
-[Watch the lesson](https://learn.test/2)
+IAM for beginners · 12:00
 
 > [!abstract] About this note
 > Built by rules.
@@ -23,7 +23,7 @@ NOTE = """# IAM
 ## Key concepts
 
 - **Role**: A role grants temporary access. ([00:10](https://learn.test/2?start=10))
-    - *In simpler words (added by AI):* A visitor badge.
+    - *In simpler words:* A visitor badge.
 
 ### Commands
 

@@ -25,8 +25,7 @@ const KINDS = { concept: "Definition", point: "In the note", code: "Command", sa
 /** One part of a lesson, with every place that says it. */
 const partNode = (p, number, minor) =>
   h("section", { className: minor ? "minor" : "" },
-    h("p", {}, ...p.text.split("\n").flatMap((line, i) => (i ? [h("br"), line] : [p.kind === "code" ? h("code", {}, line) : line])),
-      p.added && h("em", {}, " (added by AI)")),
+    h("p", {}, ...p.text.split("\n").flatMap((line, i) => (i ? [h("br"), line] : [p.kind === "code" ? h("code", {}, line) : line]))),
     h("p", {}, h("small", {}, number ? `[${number}] ` : "", `${KINDS[p.kind]}: `, placeNode(p), p.teacher && `, ${p.teacher}`,
       p.near && ". Found by meaning, in other words than yours",
       p.also.length > 0 && h("br"), p.also.length > 0 && h("span", {}, "Also in ", ...p.also.flatMap((a, i) => [i ? ", " : "", placeNode(a)])))));

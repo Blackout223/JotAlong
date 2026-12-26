@@ -17,11 +17,11 @@ tags:
 
 # Protecting a Web Application
 
-[Watch the lesson](https://course.example/cloud-security-on-aws-2) · Cloud Security on AWS
+Cloud Security on AWS
 
 > **About this note**
 >
-> Written by an AI model from this lesson. Commands and code are copied from the source, not rewritten. Anything the lesson did not say is labelled as added by AI.
+> Written by an AI model from this lesson. Commands and code are copied from the source, not rewritten. It can also explain things that the lesson did not say.
 > Statements by the model left out because the lesson did not back them: 3.
 
 ## Overview

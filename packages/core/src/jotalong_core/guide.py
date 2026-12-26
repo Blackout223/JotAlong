@@ -47,7 +47,7 @@ class GuideRenderer:
         return f"{self.link(place.lesson)}{when}"
 
     def item(self, item: Item, lesson_id: int) -> str:
-        label = {"screen": " *(on screen)*", "user": " *(you)*", "extra": " *(added by AI)*"}.get(item.origin, "")
+        label = {"screen": " *(on screen)*", "user": " *(you)*"}.get(item.origin, "")
         when = f" ({stamp_link(self.lessons[lesson_id], item.t)})" if item.t is not None and self.times else ""
         return f"{esc(item.text)}{label}{when}"
 
@@ -58,7 +58,7 @@ class GuideRenderer:
         count = len(guide.lessons)
         how = (
             "The overview, the themes and the connections were written by an AI model from your lesson notes, and"
-            " anything those notes did not say is labelled. The rest is copied from the notes."
+            " can say things those notes did not. The rest is copied from the notes."
             if guide.engine != "rules"
             else "Put together by rules from your lesson notes. Nothing in it was written by AI for this guide."
         )
@@ -70,15 +70,13 @@ class GuideRenderer:
         return "\n".join(lines + [f"> {esc(w)}" for w in guide.warnings])
 
     def overview_text(self) -> str:
-        label = {"extra": " *(added by AI)*"}
-        return "\n\n".join(f"{esc(i.text)}{label.get(i.origin, '')}" for i in self.guide.overview)
+        return "\n\n".join(f"{esc(i.text)}" for i in self.guide.overview)
 
     def themes_text(self) -> str:
         out = []
         for theme in self.guide.themes:
-            label = " *(added by AI)*" if theme.text.origin == "extra" else ""
             covered = ", ".join(self.link(n) for n in theme.lessons)
-            out.append(f"### {esc(theme.title)}\n\n{esc(theme.text.text)}{label}\n\nCovered in {covered}.")
+            out.append(f"### {esc(theme.title)}\n\n{esc(theme.text.text)}\n\nCovered in {covered}.")
         return "\n\n".join(out)
 
     def lessons_text(self) -> str:
@@ -92,10 +90,9 @@ class GuideRenderer:
     def concepts_text(self) -> str:
         out = []
         for c in self.guide.concepts:
-            label = " *(added by AI)*" if c.definition.origin == "extra" else ""
-            out.append(f"- {define(c.term, c.definition.text)}{label} ({self.place(c.place)})")
+            out.append(f"- {define(c.term, c.definition.text)} ({self.place(c.place)})")
             if c.simpler:
-                out.append(f"    - *In simpler words (added by AI):* {esc(c.simpler)}")
+                out.append(f"    - *In simpler words:* {esc(c.simpler)}")
             if c.also:
                 out.append(f"    - Also explained in {', '.join(self.place(p) for p in c.also)}")
             if c.mentions:
@@ -145,7 +142,7 @@ class GuideRenderer:
             f"> [!question]- {esc(q.question)}\n> {esc(q.answer)} ({self.link(n)})"
             for q, n in self.guide.linked_questions
         ]
-        first = "### Across the course, written by AI\n\n" + "\n\n".join(combined) if combined else ""
+        first = "### Across the course\n\n" + "\n\n".join(combined) if combined else ""
         return "\n\n".join(x for x in (first, self._by_lesson(groups, "\n\n")) if x)
 
     def tools_text(self) -> str:

@@ -156,7 +156,7 @@ graphics card (`qwen3.5:4b`, and `qwen3.5:2b` for pictures).
 
 | | Without AI | With AI |
 | --- | --- | --- |
-| **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | "A WAF blocks harmful requests before they reach your servers." The full form adds an everyday explanation, labelled as added by AI |
+| **A concept** | "A WAF is a web application firewall that blocks harmful requests before they reach your servers." | "A WAF blocks harmful requests before they reach your servers." The full form adds an everyday explanation |
 | **A point** | What the instructor said, shortened: "Users first reach the WAF, the WAF passes good requests to the web server, and only the web server can reach the database" | The idea in new words: "Good requests pass through WAF to the web server, which alone touches the database" |
 | **A question** | "What is a WAF?" | "What happens to good requests?" |
 | **A course guide** | Starts with the list of lessons | Starts with an overview of what the course teaches |
@@ -180,4 +180,4 @@ Compare the whole lesson
 [with AI](../examples/ai/Cloud%20Security%20on%20AWS/Lesson%2002%20-%20Protecting%20a%20Web%20Application.md).
 
 **The AI makes mistakes.** It can misread a picture, and small models do not always get the arrows of a diagram right. That is why
-everything it adds is labelled, and a redrawn diagram always sits next to the screenshot.
+a redrawn diagram always sits next to the screenshot.

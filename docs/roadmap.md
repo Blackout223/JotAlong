@@ -99,6 +99,7 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 
 - [x] The video player is gone from JotAlong. **Side by side** shows the notes next to the transcript, screenshots and code instead
 - [x] No page of JotAlong loads anything from a video site any more. In the API, `study` no longer has the field `video`
+- [x] Notes and course documents no longer link to the video at the top, and carry no "added by AI" labels (1.1.1)
 
 ## Next: easy to install
 

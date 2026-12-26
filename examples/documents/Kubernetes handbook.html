@@ -36,11 +36,13 @@ a{color:inherit;text-decoration-color:var(--line)}}
 <nav><ul><li><a href="#c1">About this course</a></li><li><a href="#c2">1. Containers and Pods</a></li><li><a href="#c3">2. Deployments and Services</a></li><li><a href="#c4">3. Ingress</a></li><li><a href="#c5">Glossary</a></li></ul></nav>
 <section class="chapter" id="c1">
 <h2>About this course</h2>
-<p>Notes for our team. <strong>Start with Deployments,</strong> and come back to Pods when something breaks.</p>
+<h3>Lessons</h3>
+<ul><li><a href="#c2">1. Containers and Pods</a>: In this lesson we&#x27;re going to learn what containers and Pods are. (<a href="https://course.example/kubernetes-for-developers-1?t=0">00:00</a>)</li><li><a href="#c3">2. Deployments and Services</a>: In this lesson we&#x27;re going to learn about Deployments and Services in Kubernetes. (<a href="https://course.example/kubernetes-for-developers-2?t=8">00:08</a>)</li><li><a href="#c4">3. Ingress</a>: In this lesson we&#x27;re going to learn how traffic from the internet reaches our Pods. (<a href="https://course.example/kubernetes-for-developers-3?t=0">00:00</a>)</li></ul>
+<h3>Tools and technologies</h3>
+<ul><li><strong>kubectl</strong>: <a href="#c2">1. Containers and Pods</a>, <a href="#c3">2. Deployments and Services</a></li><li><strong>Kubernetes</strong>: <a href="#c2">1. Containers and Pods</a>, <a href="#c3">2. Deployments and Services</a></li><li><strong>Nginx</strong>: <a href="#c3">2. Deployments and Services</a></li></ul>
 </section>
 <section class="chapter" id="c2">
 <h2>1. Containers and Pods</h2>
-<p><a href="https://course.example/kubernetes-for-developers-1">Watch the lesson</a></p>
 <h3>Key concepts</h3>
 <ul><li>A <strong>container</strong> is a package that holds an application together with everything it needs to run. (<a href="https://course.example/kubernetes-for-developers-1?t=5">00:05</a>)</li><li>A <strong>Pod</strong> is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. (<a href="https://course.example/kubernetes-for-developers-1?t=11">00:11</a>)</li></ul>
 <h3>Lesson notes</h3>
@@ -62,7 +64,6 @@ web-1   1/1     Running   8s</code></pre>
 </section>
 <section class="chapter" id="c3">
 <h2>2. Deployments and Services</h2>
-<p><a href="https://course.example/kubernetes-for-developers-2">Watch the lesson</a></p>
 <h3>Overview</h3>
 <p>By the end you will be able to roll out a new version of an application without any downtime. (<a href="https://course.example/kubernetes-for-developers-2?t=14">00:14</a>)</p>
 <h3>Key concepts</h3>
@@ -134,7 +135,6 @@ spec:
 </section>
 <section class="chapter" id="c4">
 <h2>3. Ingress</h2>
-<p><a href="https://course.example/kubernetes-for-developers-3">Watch the lesson</a></p>
 <h3>Key concepts</h3>
 <ul><li>An <strong>Ingress</strong> is a set of rules that sends web traffic to the right Service. (<a href="https://course.example/kubernetes-for-developers-3?t=6">00:06</a>)</li><li>A <strong>Service</strong> keeps the same address while Pods are replaced by a Deployment. (<a href="https://course.example/kubernetes-for-developers-3?t=20">00:20</a>)</li><li>The <strong>Deployment</strong> keeps the Pods alive, the Service finds them, and the Ingress opens the door. (<a href="https://course.example/kubernetes-for-developers-3?t=38">00:38</a>)</li></ul>
 <h3>Lesson notes</h3>

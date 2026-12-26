@@ -117,10 +117,18 @@ def test_a_killed_app_goes_on_where_it_was(tmp_path):
         process.kill() if sys.platform == "win32" else os.kill(process.pid, signal.SIGKILL)
         process.wait()
         # As if it stopped in the middle of writing, whatever it managed to do.
-        db = sqlite3.connect(home / "jotalong.db")
-        db.execute("UPDATE lessons SET state = 'processing'")
-        db.commit()
-        db.close()
+        for last in [False] * 20 + [True]:
+            db = sqlite3.connect(home / "jotalong.db")
+            try:
+                db.execute("UPDATE lessons SET state = 'processing'")
+                db.commit()
+                break
+            except sqlite3.OperationalError:  # Windows can need a moment to let go of the files of a killed program
+                if last:
+                    raise
+                time.sleep(0.25)
+            finally:
+                db.close()
         process = start()
         for _ in range(100):
             now = call(f"lessons/{lesson}")

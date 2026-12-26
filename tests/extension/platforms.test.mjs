@@ -54,6 +54,7 @@ test("YouTube", () => {
   });
   const info = describe(doc, "https://www.youtube.com/watch?v=abc123&list=PL1&t=50s");
   assert.deepEqual([info.key, info.title, info.course], ["youtube:abc123", "Pods explained", "Some Channel"]);
+  assert.equal(info.teacher, "Some Channel");
   assert.equal(info.time_link, "https://www.youtube.com/watch?v=abc123&t={t}s");
 });
 

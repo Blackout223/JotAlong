@@ -3,6 +3,8 @@
 
 (() => {
   const MIN_SECONDS = 45; // shorter clips are previews, adverts and background loops
+  // The learning page of JotAlong plays lessons that have their notes already.
+  if ([...(location.ancestorOrigins || [])].some((x) => /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(x))) return;
   const { ask } = JotAlong;
   const top = window === window.top;
   let session = null;
@@ -105,7 +107,7 @@
       const info = await describe();
       if (!session) return;
       if (info.key !== session.info.key) return moveOn();
-      if (info.title !== session.info.title || info.course !== session.info.course) await session.rename(info);
+      if (["title", "course", "teacher"].some((k) => info[k] !== session.info[k])) await session.rename(info);
       if (!session || !held) return;
       if (session.video.readyState < 1) return; // nothing is known about the new video yet
       if (session.replaced && Date.now() - session.loaded.since < 5000) return; // the address may still change

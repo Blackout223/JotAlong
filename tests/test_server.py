@@ -561,3 +561,42 @@ def test_notes_from_an_earlier_version_say_so(client):
     store = client.pipeline.store
     store.save_note(lesson, "rules", {**store.note(lesson)["data"], "made_with": "0.7.0"}, "# Old")
     assert client.get(f"/api/lessons/{lesson}").json()["note"]["older"] is True
+
+
+def test_a_video_is_served_only_by_its_secret_name(client, tmp_path):
+    video = tmp_path / "lesson.mp4"
+    video.write_bytes(bytes(range(256)) * 40)
+    secret = tmp_path / "secret.txt"
+    secret.write_text("x")
+    store = client.app.state.pipeline.store
+
+    def study(path, url=None):
+        info = {"key": f"file:{path}", "url": url or path.as_uri(), "title": "V", "platform": "file"}
+        return client.get(f"/api/lessons/{store.open_lesson(info)}/study").json()["video"]
+
+    found = study(video)
+    assert found["kind"] == "file" and study(video) == found
+    part = client.get(found["url"], headers={"Range": "bytes=256-259", "Authorization": ""})
+    assert part.status_code == 206 and part.content == bytes([0, 1, 2, 3])
+    assert client.get("/video/lesson.mp4").status_code == client.get(f"/video/{'x' * 32}").status_code == 404
+    assert study(secret) == study(tmp_path / "gone.mp4") == {"kind": "none"}
+    # What a page sends to the capture API can never name a file here.
+    web = {**LESSON, "key": f"file:{tmp_path / 'other.mp4'}", "platform": "file"}
+    (tmp_path / "other.mp4").write_bytes(b"x")
+    lesson = client.post("/api/capture/lesson", json=web).json()["id"]
+    assert client.get(f"/api/lessons/{lesson}/study").json()["video"] == {"kind": "none"}
+
+
+def test_what_the_learning_page_gets(client):
+    lesson = client.post("/api/capture/lesson", json={**LESSON, "teacher": "Ana"}).json()["id"]
+    client.post(f"/api/capture/{lesson}/cues", json=cues())
+    empty = client.get(f"/api/lessons/{lesson}/study").json()
+    assert empty["markdown"] == "" and empty["transcript"] and empty["lesson"]["teacher"] == "Ana"
+    client.post(f"/api/lessons/{lesson}/write")
+    until(client, lesson, "done")
+    full = client.get(f"/api/lessons/{lesson}/study").json()
+    assert full["markdown"].startswith("# ") and full["topics"][0]["t"] >= 0
+    assert client.get("/api/lessons/999/study").status_code == 404
+    client.patch(f"/api/lessons/{lesson}", json={"title": "T", "course": "C", "teacher": " Tom "})
+    client.patch(f"/api/lessons/{lesson}", json={"title": "T2", "course": "C"})
+    assert client.get(f"/api/lessons/{lesson}").json()["lesson"]["teacher"] == "Tom"

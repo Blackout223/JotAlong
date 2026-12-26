@@ -42,6 +42,7 @@ Vosk's Python package was last released in 2022. It still works, but Whisper is 
 | Model | Licence | Kind |
 | --- | --- | --- |
 | Qwen3.5 0.8B to 9B (**default: 4B**) | [Apache 2.0](https://www.promptquorum.com/local-llms/small-local-llm-models) | Open weight, no use limits |
+| EmbeddingGemma 300M, for the search by meaning | [Gemma Terms of Use](https://ai.google.dev/gemma/terms) | Optional and not part of JotAlong. Not an open source licence: it has rules on use. `nomic-embed-text` is Apache 2.0, and works less well |
 | Gemma 4 E2B, E4B | [Apache 2.0](https://www.promptquorum.com/local-llms/small-local-llm-models) | Open weight, no use limits |
 | Phi-4 Mini | [MIT](https://www.promptquorum.com/local-llms/small-local-llm-models) | Open weight, no use limits |
 | Llama family | Llama Community Licence | Open weight, **with limits**. Not open source, so not recommended here |

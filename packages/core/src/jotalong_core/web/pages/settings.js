@@ -135,7 +135,10 @@ export async function settingsPage() {
     field("Model for describing screenshots", text("vision_model"), "Leave empty to skip this. It adds about a minute per screenshot without a graphics card."),
     field("Key", text("provider_key", { type: "password" }), "Only needed for some services."),
     check("allow_external", "Allow an AI service outside this computer",
-      "The transcript and the text on screen of each lesson are then sent to the address above. Off by default."),
+      "Off by default. JotAlong then still asks once for each course before it sends anything of it to the address above."),
+    field("Model for searching by meaning", text("search_model"),
+      "Leave empty to search by words only. With embeddinggemma, Ask your notes also finds parts that use other words than your question. " +
+      "To get it, run: ollama pull embeddinggemma. It only works with a model on this computer."),
     test("provider", "Save and test the model")),
   h("fieldset", {},
     h("legend", {}, "Where notes go"),

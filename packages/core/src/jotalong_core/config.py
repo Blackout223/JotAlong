@@ -44,6 +44,7 @@ DEFAULTS: dict[str, Any] = {
     "provider_key": "",
     "model": "qwen3.5:4b",
     "vision_model": "",  # empty turns screenshot descriptions off
+    "search_model": "",  # finds parts by their meaning. Empty means by words only.
     "allow_external": False,
 }
 OLD_NAMES = ("LessonCairn", "AutoNotes")  # what the app was called in December 2026, newest first

@@ -25,6 +25,8 @@ Status: ✅ works and is tested, 🟡 works with the limit described, ⬜ not bu
 | F17 | Import video, audio and subtitle files | ✅ |
 | F20 | Write a guide for a whole course, and keep it up to date | ✅ |
 | F21 | Keep command output, file names and scripts, and point out code that does not parse | ✅ |
+| F22 | Answer questions from several lessons, compare instructors, and show what to learn first | ✅ |
+| F23 | Show video, notes, transcript, screenshots and code of a lesson on one page | 🟡 on YouTube and with files; other sites do not allow it |
 | F18 | Export to Notion | ⬜ needs an account and a cloud service, so it is left to a plugin |
 | F19 | One-click installer for people who do not use a terminal | ⬜ see the [roadmap](../roadmap.md) |
 
@@ -33,7 +35,7 @@ Status: ✅ works and is tested, 🟡 works with the limit described, ⬜ not bu
 | | Requirement | How it is met |
 | --- | --- | --- |
 | N1 | No account, subscription, telemetry or required cloud service | There is no code for any of them |
-| N2 | Nothing leaves the computer without permission | One module opens connections, and a test enforces that |
+| N2 | Nothing leaves the computer without permission | One module opens connections, and a test enforces that. An outside AI service needs a yes for each course |
 | N3 | The editions stay separate | Separate packages, and a test reads their imports |
 | N4 | A crash loses nothing | Waiting work is stored in the database, and the extension resends until confirmed |
 | N5 | Watching is not disturbed | The page does one small comparison per second, and only while a lesson plays |

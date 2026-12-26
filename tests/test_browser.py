@@ -734,8 +734,8 @@ def test_questions_to_the_notes_and_tables(browser, live):
     page.click("aside >> text=Ask your notes")
     page.fill("main input", "What is a NodePort?")
     page.click("main >> text=Ask >> nth=-1")
-    page.wait_for_selector(".library >> text=opens a port on every node")
-    page.click(".library >> text=CKA: Services")
+    page.wait_for_selector(".answer >> text=opens a port on every node")
+    page.click(".answer >> text=CKA: Services")
     page.wait_for_selector("main table")
     assert page.locator("td").all_inner_texts() == ["Run", "a | b"] and page.locator("ol li").count() == 2
     page.goto(f"{live[0]}/#/ask/penguins")
@@ -926,3 +926,159 @@ def test_code_changes_open_and_a_screenshot_can_be_deleted(browser, live):
     page.get_by_role("button", name="Save settings").click()
     page.wait_for_selector("text=Settings saved.")
     assert live[2].config["screenshot_changes"] == "many" and live[2].config["screenshot_gap"] == 0
+
+
+def study_lesson(live, **info) -> int:
+    """A lesson with everything that the learning page shows."""
+    from jotalong_core.models import Cue
+
+    store = live[2].store
+    lesson = store.open_lesson(
+        {"key": "x:1", "url": "https://learn.test/1", "title": "Pods", "course": "Kubernetes", "teacher": "Ana", **info}
+    )
+    store.add_cues(lesson, [Cue(t, t + 4, f"Sentence at {t} seconds.") for t in range(0, 200, 5)])
+    pod = {"term": "Pod", "definition": {"text": "A Pod is the smallest unit, around one container.", "t": 40}}
+    base = {"term": "Container", "definition": {"text": "A container is a package for an application.", "t": 10}}
+    code = [{"code": "kubectl get pods", "lang": "bash", "t": 60}]
+    topics = [{"title": "First", "start": 0, "end": 60}, {"title": "Second", "start": 60, "end": 200}]
+    data = {"concepts": [pod, base], "commands": code, "topics": topics}
+    store.save_note(lesson, "rules", data, "# Pods\n\nA Pod is small. ([00:40](https://learn.test/1?t=40))")
+    store.set_state(lesson, "done")
+    return lesson
+
+
+def test_the_learning_page_plays_an_imported_file(browser, live, lesson_media):
+    video = lesson_media[0]
+    lesson = study_lesson(live, key=f"file:{video}", url=video.as_uri(), platform="file")
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/lesson/{lesson}")
+    page.click("text=Learn with the video")
+    wait_for(lambda: page.evaluate("document.querySelector('.stage video')?.readyState >= 1"), 10)
+    now = "document.querySelector('.stage video').currentTime"
+    page.click(".said .time >> nth=12")
+    wait_for(lambda: page.evaluate(f"{now} === 60"), 10)
+    wait_for(
+        lambda: page.evaluate("document.querySelectorAll('.learn .on').length === 2"), 10
+    )  # the sentence and the command
+    assert page.inner_text(".said .on").endswith("Sentence at 60 seconds.")
+    page.click(".written a:has-text('00:40')")
+    wait_for(lambda: page.evaluate(f"{now} === 40"), 10)
+    assert len(context.pages) == 2 or page.url.endswith(f"/learn/{lesson}"), "a time in the note stays on this page"
+    page.click(".learn h1")
+    page.keyboard.press("l")
+    wait_for(lambda: page.evaluate(f"{now} === 50"), 10)
+    page.get_by_label("Go to a topic").select_option(label="01:00 Second")
+    wait_for(lambda: page.evaluate(f"{now} === 60"), 10)
+    page.click("text=Back to the lesson")
+    page.wait_for_selector(".tabs")
+    assert not page.locator("body.wide").count()
+
+
+PLAYER = """<p id="p">waiting</p><script>
+  let t = Number(new URLSearchParams(location.search).get("start")), state = 1;
+  if (!document.referrer) document.body.textContent = "Error 153";
+  addEventListener("message", ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.event === "listening") setInterval(() => {
+      p.textContent = `${state} ${t}`;
+      parent.postMessage(JSON.stringify({ event: "infoDelivery", info: { currentTime: t, playerState: state } }), "*");
+    }, 100);
+    if (m.func === "seekTo") t = m.args[0];
+    if (m.func === "pauseVideo") state = 2;
+    if (m.func === "playVideo") state = 1;
+  });
+</script><video src="/v.webm" width="640" height="360" autoplay muted></video>"""
+
+
+def test_the_learning_page_loads_youtube_only_when_asked(browser, live, lesson_media):
+    """With a page that answers like YouTube's player. The real one cannot be reached from the tests."""
+    lesson = study_lesson(
+        live, key="youtube:abcdefghijk", platform="youtube", url="https://www.youtube.com/watch?v=abcdefghijk"
+    )
+    context, _ = browser()
+    asked = []
+
+    def answer(route):
+        asked.append(route.request.url)
+        if route.request.url.endswith("/v.webm"):
+            return route.fulfill(path=lesson_media[0], content_type="video/webm")
+        route.fulfill(body=PLAYER, content_type="text/html")
+
+    context.route("https://www.youtube-nocookie.com/**", answer)
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/learn/{lesson}/40")
+    page.wait_for_selector("text=This loads it from YouTube")
+    page.wait_for_timeout(500)
+    assert asked == []
+    page.click("text=Play the video here")
+    player = page.frame_locator(".stage iframe").locator("#p")
+    wait_for(lambda: page.evaluate("document.querySelector('.said .on')?.textContent.includes('at 40 seconds')"), 10)
+    wait_for(lambda: player.inner_text() == "1 40", 10)
+    assert "/embed/abcdefghijk?" in asked[0]
+    page.click(".said .time >> nth=20")
+    wait_for(lambda: player.inner_text() == "1 100", 10)
+    page.click(".learn h1")
+    page.keyboard.press("k")
+    wait_for(lambda: player.inner_text() == "2 100", 10)
+    page.wait_for_timeout(3000)
+    assert live[2].store.lesson(lesson).state == "done", "learning is not watching again"
+
+
+def test_the_learning_page_takes_a_file_for_other_sites(browser, live, lesson_media):
+    lesson = study_lesson(live)
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/learn/{lesson}/20")
+    page.wait_for_selector("text=This site does not let its videos play in other pages.")
+    page.set_input_files("input[type=file]", str(lesson_media[0]))
+    wait_for(lambda: page.evaluate("document.querySelector('.stage video')?.currentTime === 20"), 10)
+
+
+def test_the_glossary_the_map_and_an_answer(browser, live):
+    study_lesson(live)
+    pod = {"term": "Pod", "definition": {"text": "A Pod is the largest unit, around one container.", "t": 5}}
+    other = study_lesson(live, key="y:1", title="Pods again", course="Cloud", teacher="Tom")
+    live[2].store.save_note(other, "rules", {"concepts": [pod]}, "# Pods again")
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/library/concepts")
+    page.wait_for_selector(".compare")
+    assert page.locator(".compare h3").all_inner_texts() == ["Ana", "Tom"]
+    page.get_by_label("Which terms").select_option("several")
+    assert page.locator(".library section").count() == 1
+    page.click(".library .more")
+    page.wait_for_selector("svg.map")
+    assert page.locator("svg.map .here text").text_content() == "Pod"
+    page.click("svg.map a:has-text('Container')")
+    page.wait_for_selector("h1:has-text('Container')")
+    page.get_by_label("Find a term").fill("pod")
+    page.click(".found a")
+    page.wait_for_selector(".path li >> nth=1")
+    assert page.locator(".path li").first.inner_text().startswith("Container")
+    page.keyboard.press("/")
+    assert page.evaluate("document.activeElement.id") == "q"
+
+    page.goto(f"{live[0]}/#/ask/What is a Pod%3F")
+    page.wait_for_selector(".answer")
+    said = page.inner_text(".answer")
+    assert "Kubernetes: Pods at 00:40" in said and "Cloud: Pods again at 00:05" in said
+    page.get_by_label("Where to look").select_option(label="Cloud")
+    page.click("form.ask button")
+    wait_for(lambda: page.evaluate("!document.querySelector('.answer')?.textContent.includes('Kubernetes: Pods')"), 10)
+    assert "Cloud" in page.inner_text(".answer")
+
+
+def test_the_dashboard_asks_before_a_course_is_sent(browser, live):
+    lesson = study_lesson(live)
+    context, _ = browser()
+    page = pair(context, live)
+    pipeline = live[2]
+    pipeline.config.update({"provider_url": "https://ai.example.com", "allow_external": True, "engine": "ai"})
+    page.goto(f"{live[0]}/#/lesson/{lesson}")
+    page.wait_for_selector("h2:has-text('Send this course to ai.example.com?')")
+    page.click("text=Keep it on this computer")
+    page.wait_for_selector("text=This course stays on this computer")
+    page.click("text=Whole course")
+    page.wait_for_selector("text=Send it to ai.example.com")
+    assert pipeline.store.consent(None, pipeline.store.course_of(lesson), "ai.example.com") is False

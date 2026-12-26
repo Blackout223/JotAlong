@@ -1,12 +1,38 @@
 /** Everything learned, over all courses. */
-import { api, block, h, placeNode, view } from "../ui.js";
+import { api, app, block, h, placeNode, view } from "../ui.js";
+
+const who = (e) => e.teacher || e.course || e.title;
+
+const told = (e) => h("p", {}, e.text, e.origin === "extra" ? h("em", {}, " (added by AI)") : "", h("br"),
+  h("small", {}, placeNode(e)));
+
+/** One explanation, or several next to each other, by who gave them. */
+export const explained = (all) => {
+  const groups = Map.groupBy(all, who);
+  if (groups.size < 2) return h("div", {}, ...all.map(told));
+  return h("div", { className: "compare" },
+    ...[...groups].map(([name, items]) => h("div", {}, h("h3", {}, name), ...items.map(told))));
+};
+
+export const differs = (d) =>
+  h("div", { className: "callout differs" },
+    h("p", {}, h("strong", {}, "These may not agree: "), `${d.what}. Both can be right in their own case, so check which one fits yours.`),
+    told(d.a), told(d.b));
 
 export const LIBRARY = {
   concepts: {
-    label: "Concepts",
-    text: (x) => [x.term, ...x.explained.map((e) => e.text)],
-    node: (x) => [h("h2", {}, x.term), ...x.explained.map((e) =>
-      h("p", {}, e.text, e.origin === "extra" ? h("em", {}, " (added by AI)") : "", h("br"), h("small", {}, placeNode(e))))],
+    label: "Glossary",
+    text: (x) => [x.term, ...x.explained.flatMap((e) => [e.text, e.teacher, e.course])],
+    node: (x) => [
+      h("h2", {}, x.term, " ", h("a", { className: "more", href: `#/map/${encodeURIComponent(x.key)}` }, "Map")),
+      explained(x.explained),
+      ...x.disagree.map(differs),
+    ],
+    only: {
+      "": ["All terms", () => true],
+      several: ["Explained by more than one", (x) => new Set(x.explained.map(who)).size > 1],
+      differ: ["Explanations that differ", (x) => x.disagree.length > 0],
+    },
   },
   commands: {
     label: "Commands",
@@ -33,15 +59,22 @@ export const LIBRARY = {
 };
 
 export async function libraryPage(tab) {
-  const all = await api("GET", "library");
-  const { text, node } = LIBRARY[tab];
+  const mine = ++app.opened;
+  const [all, { terms }] = await Promise.all([api("GET", "library"), api("GET", "knowledge")]);
+  if (mine !== app.opened) return;
+  all.concepts = Object.entries(terms).map(([key, x]) => ({ key, ...x }));
+  const { text, node, only } = LIBRARY[tab];
   const items = all[tab];
+  const kind = only && h("select", {}, ...Object.entries(only).map(([value, [label, fits]]) =>
+    h("option", { value }, `${label} (${items.filter(fits).length})`)));
+  kind?.setAttribute("aria-label", "Which terms");
   const list = h("div", { className: "library" });
   const filter = h("input", { type: "search", placeholder: "Filter", autocomplete: "off" });
   filter.setAttribute("aria-label", "Filter this list");
   const show = () => {
     const wanted = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
     const found = items.filter((x) => {
+      if (kind && !only[kind.value][1](x)) return false;
       const words = text(x).join(" ").toLowerCase();
       return wanted.every((w) => words.includes(w));
     });
@@ -51,6 +84,7 @@ export async function libraryPage(tab) {
       ...(found.length ? [] : [h("p", { className: "lead" }, items.length ? "Nothing matches." : "Nothing here yet. It fills as you take notes.")]));
   };
   filter.oninput = show;
+  if (kind) kind.onchange = show;
   show();
   view.replaceChildren(
     h("h1", {}, "Library"),
@@ -60,6 +94,6 @@ export async function libraryPage(tab) {
       if (key === tab) link.setAttribute("aria-current", "page");
       return link;
     })),
-    filter, list,
+    h("div", { className: "ask" }, filter, kind || ""), list,
   );
 }

@@ -66,6 +66,15 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Fewer or more screenshots, and deleting one
 - [x] Text from a video cannot start the Dataview or Templater plugins of Obsidian
 
+## Done in 0.9, one body of knowledge
+
+- [x] The learning page: video, notes, transcript, screenshots and code side by side
+- [x] Answers from several lessons, with the lesson, the time and the screenshot, also without AI
+- [x] Search by meaning, with a local model
+- [x] A glossary over all courses that compares instructors, and marks explanations that differ
+- [x] A concept map, what to learn first, and learning paths
+- [x] A question for each course before it is sent to an AI service outside your computer
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its file in `platforms/`

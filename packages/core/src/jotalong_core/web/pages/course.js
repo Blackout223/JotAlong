@@ -1,6 +1,6 @@
 /** A whole course and its guide. */
 import { render } from "../markdown.js";
-import { api, app, button, editor, follow, frameNode, h, send, view } from "../ui.js";
+import { api, app, button, consentBox, editor, follow, frameNode, h, send, view } from "../ui.js";
 
 export async function coursePage(id) {
   const mine = ++app.opened;
@@ -25,6 +25,7 @@ export async function coursePage(id) {
   view.replaceChildren(
     ...(written ? [] : [h("h1", {}, course.name)]),
     line,
+    consentBox(`courses/${id}`, course.consent, "course", () => coursePage(id)) || "",
     h("div", { className: "bar" },
       course.notes > 0 && button(written ? "Write again" : "Write course guide", async () => {
         if (guide?.edited && !confirm("You edited this guide. Writing it again replaces your changes. Continue?")) return;

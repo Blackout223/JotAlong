@@ -97,6 +97,18 @@ class OllamaProvider(_Provider):
                 raise _explain(again) from None
         return _decode(answer["message"]["content"], schema)
 
+    def embed(self, texts: list[str], model: str) -> list[list[float]]:
+        if self.problem:
+            raise ProviderError(self.problem)
+        try:
+            return self._call("POST", "/api/embed", {"model": model, "input": texts})["embeddings"]
+        except HttpError as error:
+            if error.status == 404:
+                raise ProviderError(
+                    f"The model for the search is not downloaded yet. Run: ollama pull {model}"
+                ) from None
+            raise _explain(error) from None
+
 
 class OpenAiCompatibleProvider(_Provider):
     """llama.cpp server, LM Studio, vLLM, Jan and most hosted services speak this protocol."""
@@ -160,6 +172,15 @@ class OpenAiCompatibleProvider(_Provider):
             except HttpError as again:
                 raise _explain(again) from None
         return _decode(answer["choices"][0]["message"]["content"], schema)
+
+    def embed(self, texts: list[str], model: str) -> list[list[float]]:
+        if self.problem:
+            raise ProviderError(self.problem)
+        try:
+            answer = self._call("POST", "/embeddings", {"model": model, "input": texts})
+        except HttpError as error:
+            raise _explain(error) from None
+        return [x["embedding"] for x in sorted(answer["data"], key=lambda x: x["index"])]
 
 
 def _explain(error: HttpError) -> ProviderError:

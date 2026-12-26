@@ -18,11 +18,14 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__, plugins
+from .ask import Passage, find, texts
 from .config import Config
+from .consent import WAITS, Consent
 from .corrections import correct_note
 from .course import build_guide
 from .exporters.base import Bundle, ExportError, Result, fill_template, note_template
 from .guide import GuideRenderer
+from .meaning import Meaning
 from .media import changed, is_blank, open_image, signature
 from .models import Cue, Lesson, LessonData, Note
 from .render import Renderer
@@ -38,6 +41,7 @@ MAX_FRAMES = 300
 MIN_WORDS = 25
 PATIENCE = {False: 60, True: 600}  # seconds a note waits for sound and screenshots, by whether a model writes it
 INTERRUPTED = 10  # added to the attempts of a sound while it is read, so a crash leaves a trace
+LEARN_AGAIN = 120  # seconds until a model that did not answer is tried again
 WAITING = f"attempts % {INTERRUPTED} < 3 AND attempts < {2 * INTERRUPTED}"
 
 
@@ -57,6 +61,8 @@ class Pipeline:
         self._careful = False
         self._unfinished = ""
         self._recent_errors: deque[str] = deque(maxlen=20)
+        self.meaning_problem = ""  # why the search by meaning does not work now
+        self._learn_after = 0.0
 
     @property
     def activity(self) -> str:
@@ -197,7 +203,7 @@ class Pipeline:
         try:
             self._finish_idle()
             self._finish_late()
-            return self._next_note() or self._next_guide()
+            return self._next_note() or self._next_guide() or self._learn_next()
         finally:
             self._writing = ""
 
@@ -370,7 +376,17 @@ class Pipeline:
                 "There was not enough text to write a note. Turn on captions, or use Listen in the extension."
             )
         engines = self.engines()
-        engine = (engines.get(settings["engine"]) or engines["rules"])(settings)
+        chosen = engines.get(settings["engine"]) or engines["rules"]
+        kept_here = ""
+        if chosen.uses_ai:
+            consent = Consent(self.store, settings)
+            answer = consent.answer(lesson_id)
+            if not answer:
+                chosen = engines["rules"]
+                kept_here = consent.why_not(answer, "course" if data.lesson.course else "lesson")
+                if answer is None:
+                    kept_here = f"{WAITS} {kept_here}"
+        engine = chosen(settings)
 
         def progress(done: int, total: int) -> None:
             self._writing = f"Writing notes, part {done} of {total}"
@@ -394,14 +410,15 @@ class Pipeline:
         self._save(data, note, settings["note_length"], settings["timestamps"])
         try:
             result = self.export(lesson_id)
-            self._settle(lesson_id, "done", result.message)
+            message = result.message
         except ExportError as error:
-            self._settle(lesson_id, "done", f"Not exported: {error}")
+            message = f"Not exported: {error}"
         except OSError as error:
-            self._settle(lesson_id, "done", f"Not exported: {error.strerror or 'the file could not be saved'}")
+            message = f"Not exported: {error.strerror or 'the file could not be saved'}"
         except Exception as error:  # noqa: BLE001 - the note itself is written and safe
             log.warning("export of lesson %s failed: %s", lesson_id, type(error).__name__)
-            self._settle(lesson_id, "done", f"Not exported: unexpected {type(error).__name__}")
+            message = f"Not exported: unexpected {type(error).__name__}"
+        self._settle(lesson_id, "done", " ".join(x for x in (kept_here, message) if x))
         self.course_changed(self.store.course_of(lesson_id))
 
     def _save(self, data: LessonData, note: Note, length: str, times: bool) -> None:
@@ -438,11 +455,77 @@ class Pipeline:
         cls = self.engines().get(self.config["engine"])
         return cls(self.config.all()) if cls and cls.uses_ai else None
 
+    def allow(self, allowed: bool, lesson_id: int | None = None, course_id: int | None = None) -> int:
+        """Record whether a course may be sent to the AI service. Returns the number of notes that are written again."""
+        consent = Consent(self.store, self.config.all())
+        if not consent.service:
+            raise NoteError("The AI model runs on this computer, so there is nothing to ask.")
+        if lesson_id is not None:
+            course_id = self.store.course_of(lesson_id)
+        self.store.set_consent(lesson_id, course_id, consent.service, allowed)
+        mine = [
+            r["id"]
+            for r in self.store.rows(
+                "SELECT l.id FROM lessons l JOIN notes n ON n.lesson_id = l.id WHERE l.state = 'done' AND n.edited = 0"
+                " AND (l.course_id = ?1 OR ?1 IS NULL AND l.id = ?2) AND substr(l.message, 1, length(?3)) = ?3",
+                course_id,
+                lesson_id,
+                WAITS,
+            )
+        ]
+        for n in mine:
+            if allowed:
+                self.request_note(n)
+            else:
+                self.store.set_state(n, "done", "")
+        return len(mine) if allowed else 0
+
+    def meaning(self) -> Meaning | None:
+        """The search by meaning, for those who chose a model for it."""
+        engine, model = self.ai_engine(), self.config["search_model"].strip()
+        return Meaning(self.store, engine.embed, model) if model and hasattr(engine, "embed") else None
+
+    def _learn_next(self) -> bool:
+        """Prepare one lesson for the search by meaning."""
+        if time.monotonic() < self._learn_after or not (meaning := self.meaning()):
+            return False
+        if not (found := meaning.next()):
+            self.meaning_problem = ""
+            return False
+        lesson_id, version = found
+        self._writing = "Preparing the search by meaning"
+        lesson, stored = self.store.lesson(lesson_id), self.store.note(lesson_id)
+        if not lesson or not stored:
+            return True
+        try:
+            meaning.learn(lesson_id, texts(self.store, lesson, Note.from_dict(stored["data"])), version)
+        except (NoteError, OSError, ValueError, KeyError, TypeError) as error:
+            self.meaning_problem = str(error) if isinstance(error, NoteError) else "The model gave no usable answer."
+            self._learn_after = time.monotonic() + LEARN_AGAIN
+            return False
+        self.meaning_problem = ""
+        return True
+
+    def find(self, question: str, course_id: int | None = None) -> tuple[list[Passage], str]:
+        """The parts of the notes that answer a question, and what kept the search by meaning from helping."""
+        near, problem = {}, ""
+        if meaning := self.meaning():
+            try:
+                near, problem = meaning.near(question), self.meaning_problem
+            except NoteError as error:
+                problem = str(error)
+            except (OSError, ValueError, KeyError, TypeError):
+                problem = "The model gave no usable answer."
+        return find(self.store, question, course_id, near), problem
+
     def practice(self, lesson_id: int) -> str:
         """Let the model write a task for a lesson and add it to the note. This takes as long as the model needs."""
         engine = self.ai_engine()
         if not hasattr(engine, "practice"):
             raise NoteError("A practice task needs an AI model. Choose With AI in the settings.")
+        consent = Consent(self.store, self.config.all())
+        if not (answer := consent.answer(lesson_id)):
+            raise NoteError(consent.why_not(answer))
         before = self._changeable(lesson_id)
         if before["edited"]:
             raise NoteError("You edited this note, so nothing was added. Write it again first to get a practice task.")
@@ -614,7 +697,10 @@ class Pipeline:
         if use_ai:
             settings = self.config.all()
             engine = self.engines().get(settings["engine"])
-            if hasattr(engine, "course"):
+            consent = Consent(self.store, settings)
+            if not (answer := consent.answer(course_id=course_id)):
+                guide.warnings.insert(0, f"This guide was written without AI. {consent.why_not(answer)}")
+            elif hasattr(engine, "course"):
                 engine(settings).course(guide)
         elif old["ai"] and self.allow_ai:
             guide.restore_ai(old["ai"])

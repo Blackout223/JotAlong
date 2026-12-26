@@ -12,6 +12,9 @@
 | `test_course` | Links between lessons, course guides, library, kinds of screenshots, upgrading an old database | |
 | `test_study` | Daily review and exams | |
 | `test_study_more` | Comparison tables, questions to the notes, practice tasks, live notes | A fake model |
+| `test_knowledge` | Glossary, concept map, learning paths, explanations that differ | |
+| `test_consent` | That nothing of a course leaves before a yes, and what a no means | A fake model |
+| `test_meaning` | Search by meaning, and that it stays on this computer | A fake model |
 | `test_corrections` | Misheard words, weak spots, mock exams, the size of screenshots | |
 | `test_recovery` | Live, Review and Complete, a killed app, backups, what arrives twice | |
 | `test_ai_course` | What a model adds to guides and diagrams, and that inventions are dropped | A fake model |
@@ -36,6 +39,8 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 - captions drawn by the player instead of text tracks
 - an app that is not running for a while, also when the page or the whole browser closes meanwhile
 - links back to a moment
+- the learning page with an imported file, a file that is chosen there, and a page that answers like YouTube's player
+- the glossary, the concept map, a question over two courses, and the question before a course is sent
 - recording the sound of a tab
 
 ## Real speech
@@ -55,11 +60,22 @@ About half the ends are still missed. Most of those leave two sentences joined, 
 changed. A line that still looks badly cut, or holds two sentences run together, is left out of the notes. The transcript keeps it.
 Real automatic captions also mishear words, which this does not measure.
 
+## Search by meaning with real models
+
+Tried by hand on the eight example lessons with 9 questions in other words than the lessons use, and 6 about something else. With
+`embeddinggemma`, the best part scored 0.31 to 0.56 for the first group and 0.10 to 0.25 for the second. With `nomic-embed-text` it was 0.59 to 0.73
+and 0.50 to 0.54, so it separates them less well. That is why `embeddinggemma` is the one we recommend. These are few questions on tidy lessons.
+
+The rules for explanations that differ found no false difference in 60 real transcripts, which had two terms with more than one explanation. So
+that says little about how often they are wrong.
+
 ## What is not covered
 
 - **Real course sites.** They need accounts, change without notice, and may not be automated. Try them by hand before a release.
 - **Real Joplin, Logseq and Obsidian.** Files and API calls are checked against their documentation.
 - **Whisper with its real model.** The tests use a stand-in. Import a video without captions to try the real one.
+- **YouTube's own player on the learning page.** By hand, the real player loaded, took the start time and reported it back. It never
+  played, because the test computer cannot reach YouTube's video servers, so a jump during playback was only tried with the stand-in.
 - **Brave, and screen reading or speech in every font and voice.**
 - **The click that allows recording.** Browsers do not let a test make it, so a switch replaces it.
 - **Whether a note is good.** Tests catch lost terms and invented facts. Reading notes is still needed.

@@ -5,7 +5,7 @@
  *   name         a short name for the site
  *   hosts        host names, sub-domains included
  *   id(url)      the site's own id of the video in this address, or "" when the address names none
- *   lesson(doc, url)  { title, course, number } read from the page
+ *   lesson(doc, url)  { title, course, number, teacher } read from the page
  *   timeLink(url) a URL with {t} where the seconds go, or "" if the site has no such links
  *   isAd(doc)    true while the player shows an advert instead of the lesson
  *   captions     CSS selector of the element that shows captions as text, for players without text tracks
@@ -82,6 +82,25 @@ globalThis.JotAlong = JotAlong;
     return "";
   };
 
+  /** The same data may name who teaches the course. */
+  const structuredTeacher = (doc) => {
+    for (const script of doc.querySelectorAll?.("script[type='application/ld+json']") || []) {
+      try {
+        const data = JSON.parse(script.textContent);
+        for (const item of [data].flat().flatMap((x) => [x, ...(x["@graph"] || [])])) {
+          if (!["Course", "VideoObject"].includes(item["@type"])) continue;
+          const runs = [item.hasCourseInstance].flat().map((x) => x?.instructor);
+          const people = [...runs, item.instructor, item.creator, item.author].flat().filter((x) => x?.["@type"] === "Person");
+          const names = [...new Set(people.map((x) => x.name).filter((x) => typeof x === "string"))];
+          if (names.length) return names.slice(0, 3).join(", ").trim();
+        }
+      } catch {
+        // Not every site writes valid JSON.
+      }
+    }
+    return "";
+  };
+
   /** For the files in platforms/. */
   JotAlong.tools = { text, splitNumber, fromSlug, withParam };
   JotAlong.platforms = [];
@@ -138,6 +157,7 @@ globalThis.JotAlong = JotAlong;
       title: title.title.slice(0, 400),
       number: found.number ?? title.number ?? null,
       course: (found.course || structuredCourse(doc) || rest.find((r) => r.trim().length > 2) || site).slice(0, 300),
+      teacher: (found.teacher || structuredTeacher(doc)).slice(0, 200),
       platform: platform?.name || "generic",
       // Without an id in the address, one page can hold several videos. The app then tells them apart by length.
       several_videos: !idOf(url),

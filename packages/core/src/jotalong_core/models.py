@@ -65,6 +65,7 @@ class Lesson:
     state: str = "watching"
     created: str = ""
     updated: str = ""
+    teacher: str = ""
 
 
 @dataclass

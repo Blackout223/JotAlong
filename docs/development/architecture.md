@@ -138,6 +138,24 @@ flowchart LR
   notes --> library["Library and search"]
 ```
 
+### From lessons to the glossary, the map and an answer
+
+[knowledge.py](../../packages/core/src/jotalong_core/knowledge.py) builds the glossary and the concept map anew for each request, from the
+structured notes. 68 terms of 60 long lessons take 0.03 seconds, so nothing has to be stored or kept up to date. A term rests on the terms that
+its first explanation names. An edge that would make a circle, or lead to something that the course explains later, only counts as related.
+
+[ask.py](../../packages/core/src/jotalong_core/ask.py) scores every point and sentence by the words it shares with a question. A part of another
+lesson joins the answer when it fits at least 0.8 as well as the best one.
+
+[meaning.py](../../packages/core/src/jotalong_core/meaning.py) stores one vector for each of these texts. Only the engine makes vectors, so
+nothing of it runs without AI, and it refuses a service outside this computer. Models score very differently. So six everyday questions with
+their answers show what related and unrelated look like for a model, and a part counts from a third of the way between them.
+
+### The dashboard
+
+`web/app.js` chooses the page, `web/pages/` has one file for each, and `web/ui.js` has what they share. They are plain modules that the browser
+loads as they are. The learning page talks to YouTube's player with messages, so no script of YouTube runs in JotAlong.
+
 [course.py](../../packages/core/src/jotalong_core/course.py) compares names and copies entries, so it is part of the core and works
 with every engine. An engine with a `course` method may add to the guide afterwards. Its part is stored separately. That way a new
 lesson updates the guide without another run of the model. [The four core features](../core-features.md) lists what each edition does.
@@ -155,6 +173,8 @@ erDiagram
   lessons ||--o| notes : "structured and as Markdown"
   lessons ||--o| course_memory : "summary and terms for later lessons"
   lessons ||--o{ exports : "where it went, and its hash"
+  lessons ||--o{ vectors : "for the search by meaning"
+  courses ||--o{ consents : "may it go to an AI service, for each service"
   courses ||--o| guides : "course guide, and the part written by AI"
   courses ||--o{ guide_exports : "where it went, and its hash"
 ```
@@ -200,6 +220,9 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 | Captured text contains HTML or links | Escaped in Markdown. The dashboard builds elements, never HTML, under a strict content policy |
 | A title such as `../../x` | Names are cleaned, and a value can never add a folder |
 | The model address is changed to another machine | Refused unless external AI is allowed. Redirects are not followed |
+| A course goes to an AI service by accident | Asked once for each course and service, see [consent.py](../../packages/core/src/jotalong_core/consent.py). Until then the rules write the note. No answer counts as no |
+| A website reads a video file through JotAlong | Only files imported on the command line are served, each under a random name that needs the token to get. The capture API takes no file addresses |
+| The embedded YouTube player | Loaded only after a click, in a frame of its own. It is the only address that the content policy allows in a frame |
 | Lesson text gives the model orders | Prompts mark it as material, output must fit a schema, and the model has no tools |
 
 ## Folders

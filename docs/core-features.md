@@ -14,12 +14,16 @@ model is missing or fails, you still have everything in the "without AI" column.
 | | Without AI (rules) | With AI, you also get |
 | --- | --- | --- |
 | Terms in a course | "Pod was introduced in lesson 1", and which earlier terms a lesson relies on | Earlier definitions are given to the model, so it understands a lesson that builds on them |
-| Terms between courses | "Pod is also explained in: AWS, EKS" | |
+| Terms between courses | "Pod is also explained in: AWS, EKS", with the explanations next to each other in the glossary | |
+| Explanations that differ | Another number, a "not", or opposite words in two sentences that are otherwise alike | |
+| What to learn first | A path through the terms that an explanation names | |
+| A question over all lessons | The best parts, with lesson and time | An answer in full sentences, and parts that use other words than the question |
 | How ideas connect | A definition that mentions another term "builds on" it | Relations in words: "Deployment replaces Pod" |
 | The course as a whole | Lessons in order, with what each one covers | How the lessons build on each other, and the themes that run through them |
 
 **Limits.** Terms are matched by name, ignoring plurals and hyphens. "SG" and "security group" stay separate. The same word can mean
-something else in another course, so links between courses say only "also explained in". The version with AI reads a shortened text of each
+something else in another course, so links between courses say only "also explained in", and one ordinary word never connects two courses on
+the concept map. A contradiction told in other words is not noticed. The version with AI reads a shortened text of each
 lesson for its course summary. The more lessons, the less of each it sees.
 
 ## 2. Understanding what is on screen

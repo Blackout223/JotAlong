@@ -19,11 +19,28 @@ computer.**
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Sums up a whole course, if you want it.** One extra note with a glossary, command reference, takeaways and questions | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |
 | **Helps you remember.** Short notes, and questions that come back every few days | [How it works](docs/user-guide.md#daily-review) |
-| **Answers your questions.** From your own lessons, with a link to each one it used | [How it works](docs/user-guide.md#ask-your-notes) |
+| **Answers your questions.** From several lessons at once, each part with its lesson and time | [See it](docs/examples.md#5-find-anything-again) |
+| **Puts everything side by side.** Video, notes, transcript, screenshots and code on one page, at the same moment | [See it](docs/examples.md#6-learn-with-the-video) |
+| **Compares your instructors.** One glossary over all courses, which points out where explanations differ | [See it](docs/examples.md#7-one-glossary-and-a-concept-map) |
+| **Shows what to learn first.** A concept map, and a path of lessons to each term | [See it](docs/examples.md#7-one-glossary-and-a-concept-map) |
 | **Shows notes beside the video.** Star something the moment you hear it | [How it works](docs/user-guide.md#live-notes-beside-the-video) |
 | **Prepares you for an exam.** See which objectives your notes cover, and what is missing | [How it works](docs/user-guide.md#see-what-an-exam-still-needs) |
 
 You can edit everything it writes. JotAlong never replaces your changes without asking.
+
+## What it looks like
+
+**Learn with the video.** Click a sentence, a screenshot, a command or a time in the note, and the video goes there:
+
+![The learning page: the video with its transcript below, and the notes, screenshots and code next to it](docs/images/learn.png)
+
+**Ask your notes.** The answer comes from your own lessons, with the lesson, the time and what was on screen. This is without AI:
+
+![The answer to What is a Pod, from two courses, each with its lesson and time](docs/images/ask.png)
+
+**See what to learn first.** The concept map shows what a term rests on, what builds on it, and which lessons lead there:
+
+![The concept map of the term Pod, with a learning path below it](docs/images/map.png)
 
 ## Choose: without AI or with AI
 
@@ -33,7 +50,7 @@ JotAlong comes in two versions. Both take notes by themselves, and everything ab
 | --- | --- | --- |
 | **Best for** | Most people, and any computer | A computer with a graphics card, or patience |
 | **How it writes** | Fixed rules build the note from the instructor's slides and the key sentences, shortened into points | An AI model on your computer explains the lesson in new words |
-| **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, tables that compare similar things, answers to your questions, practice tasks, and an overview of each course |
+| **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, tables that compare similar things, answers in full sentences, search by meaning, practice tasks, and an overview of each course |
 | **A short lesson takes** | Seconds | Minutes without a graphics card |
 | **You also need** | Nothing | [Ollama](https://ollama.com/download), which is free, and a model of about 3 GB |
 | **Mistakes** | It can miss things, but it does not make up sentences | It can be subtly wrong. What it adds is labelled |
@@ -73,14 +90,15 @@ sound into text on your computer. Type `y` when the start window asks about this
 
 - No account, no telemetry, and no server of ours.
 - Sound is turned into text on your computer and then deleted.
-- An online AI service is possible, but off until you allow it.
+- An online AI service is possible, but off until you allow it. JotAlong then still asks once for each course before it sends anything.
+- The learning page loads a YouTube video only when you press play there.
 - JotAlong reads what your browser already shows you. It does not download videos or get around DRM or logins.
 
 Notes are for your own study. Check a platform's terms before you share notes made from its courses.
 
 ## Status
 
-This is version 0.8, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
+This is version 0.9, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
 course pages. It has not been tried on every site with a real account, see [video sites](docs/platforms.md). If something looks wrong, please [open an
 issue](../../issues).
 

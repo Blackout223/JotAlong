@@ -223,6 +223,12 @@ def compare_prompt(things: list[str], lines: list[str]) -> str:
     return f"What was said:\n{said}\n\n{columns}\n\nWrite two to five rows, the most important difference first."
 
 
+# What these models were trained to read before a text and before a question.
+SEARCH_PREFIXES = {
+    "embeddinggemma": ("title: none | text: ", "task: search result | query: "),
+    "nomic-embed": ("search_document: ", "search_query: "),
+}
+
 ANSWER_SYSTEM = """You answer a question from someone's own study notes.
 
 Rules:

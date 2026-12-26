@@ -2,9 +2,10 @@
 import { render } from "./markdown.js";
 
 /** What the pages share. `opened` counts pages, so that an answer or a timer of an earlier page or tab never
- * replaces the current one. `route` draws the current page again.
+ * replaces the current one. `route` draws the current page again,
+ * and `leave` tidies up after a page that needs it.
  */
-export const app = { status: {}, opened: 0, route: null };
+export const app = { status: {}, opened: 0, route: null, leave: null };
 
 export const $ = (id) => document.getElementById(id);
 export const view = $("view");
@@ -204,3 +205,24 @@ export const placeNode = (p) =>
     p.t === null ? "" : p.link ? h("a", { href: p.link, target: "_blank", rel: "noreferrer" }, clock(p.t)) : clock(p.t));
 
 export const block = (code) => render(`\`\`\`\`\`\`\n${code}\n\`\`\`\`\`\``);
+
+/** Asks once for each course before anything of it goes to an AI service on another machine. */
+export function consentBox(path, consent, what, reload) {
+  if (!consent) return null;
+  const { service, allowed } = consent;
+  const say = (allow) => async () => {
+    const { again } = await api("PUT", `${path}/consent`, { allow });
+    toast(!allow ? `Nothing of this ${what} is sent.` : again ? `Allowed. ${again} note${again === 1 ? " is" : "s are"} written again with AI.` : "Allowed.");
+    await reload();
+  };
+  if (allowed === null) {
+    return h("section", { className: "now consent" },
+      h("h2", {}, `Send this ${what} to ${service}?`),
+      h("p", {}, "With AI writes better notes, but this AI service is not on your computer. It would get the transcript and the text on screen " +
+        `of every lesson of this ${what}, and screenshots if you chose a model for them. Nothing more is sent until you answer.`),
+      h("div", { className: "bar" }, button("Allow", say(true), "primary"), button("Keep it on this computer", say(false))));
+  }
+  return h("p", { className: "meta consent" },
+    allowed ? `You allowed sending this ${what} to ${service}. ` : `This ${what} stays on this computer, so new notes are written Without AI. `,
+    button(allowed ? "Stop sending it" : `Send it to ${service}`, say(!allowed), "small"));
+}

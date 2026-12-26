@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
+import secrets
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,16 +23,20 @@ from pydantic import BaseModel, Field
 
 from . import __version__, ask, backup, exams, mock, review
 from .config import Config, access_token
+from .consent import Consent
 from .course import build_library
 from .exporters.base import ExportError
 from .exporters.obsidian import find_vaults
+from .knowledge import build_knowledge
 from .models import Cue, Note, Question
 from .pipeline import NoteError, Pipeline
 from .render import anki
+from .risk import warning
 from .storage import Store
 from .timeline import clean_text
 
 WEB = Path(__file__).parent / "web"
+PLAYABLE = {".mp4", ".m4v", ".webm", ".mov", ".mkv", ".ogv", ".mp3", ".m4a", ".wav", ".ogg"}
 MAX_BODY = 12 * 1024 * 1024
 Seconds = Annotated[float, Field(ge=0, le=7 * 86400, allow_inf_nan=False)]
 
@@ -41,6 +47,7 @@ class LessonIn(BaseModel):
     title: str = Field(min_length=1, max_length=400)
     course: str = Field("", max_length=300)
     number: int | None = Field(None, ge=0, le=9999)
+    teacher: str = Field("", max_length=200)
     platform: str = Field("generic", max_length=40)
     duration: Seconds | None = None
     language: str = Field("", max_length=20)
@@ -73,6 +80,7 @@ class RenameIn(BaseModel):
     title: str = Field(min_length=1, max_length=400)
     course: str = Field("", max_length=300)
     number: int | None = Field(None, ge=0, le=9999)
+    teacher: str | None = Field(None, max_length=200)
 
 
 class AnswerIn(BaseModel):
@@ -99,6 +107,7 @@ class CorrectionIn(BaseModel):
 
 class QuestionIn(BaseModel):
     question: str = Field(min_length=1, max_length=500)
+    course: int | None = None  # look in this course only
     answer: bool = False  # let the AI model write an answer from what was found
 
 
@@ -146,7 +155,8 @@ def create_app(
                 return JSONResponse({"detail": "too large"}, 413)
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
+            "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none';"
+            " frame-src https://www.youtube-nocookie.com"  # the learning page, once the person presses play there
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -340,6 +350,7 @@ def create_app(
         return {
             "lesson": {**vars(lesson), **row, "phase": pipeline.phase(lesson_id, row["state"], waiting)},
             "waiting": waiting.get(lesson_id, {"sound": 0, "pictures": 0}),
+            "consent": Consent(store, config.all()).to_dict(lesson_id) if pipeline.ai_engine() else None,
             "note": {
                 **{k: note[k] for k in ("markdown", "engine", "edited", "updated")},
                 "look": note["data"].get("look") or {"length": "full", "timestamps": True},
@@ -355,11 +366,52 @@ def create_app(
             "exports": store.rows("SELECT destination, target, updated FROM exports WHERE lesson_id = ?", lesson_id),
         }
 
+    videos: dict[str, Path] = {}  # by a secret name, because a video element cannot send the access token
+
+    def video_of(lesson: Any) -> dict[str, str]:
+        """How the learning page can play a lesson: from YouTube, from a file that was imported, or not at all."""
+        if lesson.platform == "youtube" and re.fullmatch(r"youtube:[\w-]{6,20}", lesson.key):
+            return {"kind": "youtube", "id": lesson.key.partition(":")[2]}
+        # Only the import on the command line stores a file address. The capture API takes http and https alone.
+        if lesson.url.startswith("file:"):
+            path = Path(lesson.key.partition(":")[2])
+            if path.suffix.lower() in PLAYABLE and path.is_file():
+                name = next((n for n, p in videos.items() if p == path), None) or secrets.token_urlsafe(24)
+                videos[name] = path
+                return {"kind": "file", "url": f"/video/{name}"}
+        return {"kind": "none"}
+
+    @app.get("/api/lessons/{lesson_id}/study")
+    def study(lesson_id: int) -> dict[str, Any]:
+        """Everything of a lesson with its time, for the page that shows it all side by side."""
+        lesson, stored = need(lesson_id), store.note(lesson_id)
+        note = Note.from_dict(stored["data"]) if stored else Note(title=lesson.title, engine="")
+        data = store.lesson_data(lesson_id, "full")
+        code = sorted((*note.commands, *note.snippets), key=lambda c: c.t or 0)
+        return {
+            "lesson": vars(lesson),
+            "video": video_of(lesson),
+            "markdown": stored["markdown"] if stored else "",
+            "topics": [{"title": t.title, "t": t.start} for t in note.topics],
+            "transcript": [{"t": c.start, "text": c.text} for c in data.cues],
+            "frames": [{"id": f.id, "t": f.t, "text": f.text} for f in data.frames],
+            "code": [
+                {"code": c.code, "lang": c.lang, "name": c.name, "t": c.t, "careful": warning(c.code)} for c in code
+            ],
+        }
+
+    @app.get("/video/{name}")
+    def video(name: str) -> FileResponse:
+        if name not in videos or not videos[name].is_file():
+            raise HTTPException(404, "no such video")
+        return FileResponse(videos[name])
+
     @app.patch("/api/lessons/{lesson_id}")
     def rename(lesson_id: int, body: RenameIn) -> dict[str, bool]:
         need(lesson_id)
         before = store.course_of(lesson_id)
-        store.rename_lesson(lesson_id, body.title, body.course, body.number)
+        teacher = None if body.teacher is None else body.teacher.strip()
+        store.rename_lesson(lesson_id, body.title, body.course, body.number, teacher)
         store.forget_empty_courses()
         for course in {before, store.course_of(lesson_id)}:
             pipeline.course_changed(course)
@@ -429,13 +481,30 @@ def create_app(
 
     @app.post("/api/ask")
     def ask_notes(body: QuestionIn) -> dict[str, Any]:
-        """The parts of all notes that are closest to a question, and an answer by the AI model when asked for."""
-        found = ask.find(store, body.question)
-        out: dict[str, Any] = {"found": ask.to_dicts(found), "answer": "", "used": [], "problem": ""}
+        """The parts of all notes that are closest to a question, and an answer by the AI model when asked for.
+
+        `best` are the parts that answer without a model. `kept` names the courses that an AI service outside this
+        computer did not get to read.
+        """
+        found, meaning = pipeline.find(body.question, body.course)
+        out: dict[str, Any] = {
+            "found": ask.to_dicts(found),
+            "best": ask.answer(body.question, found),
+            "meaning": meaning,
+        }
+        out |= {"answer": "", "used": [], "problem": "", "kept": []}
         engine = pipeline.ai_engine() if body.answer and found else None
         if hasattr(engine, "answer"):
+            consent = Consent(store, config.all())
+            sent = [n for n, p in enumerate(found, 1) if consent.answer(p.lesson)]
+            for p in (p for n, p in enumerate(found, 1) if n not in sent):
+                place = {"lesson": p.lesson, "course": store.course_of(p.lesson), "name": p.course or p.title}
+                if place["name"] not in [k["name"] for k in out["kept"]]:
+                    out["kept"].append(place)
             try:
-                out["answer"], out["used"] = engine.answer(body.question, ask.as_notes(found))
+                if sent:
+                    text, used = engine.answer(body.question, ask.as_notes([found[n - 1] for n in sent]))
+                    out["answer"], out["used"] = text, [sent[n - 1] for n in used]
             except NoteError as error:  # what is wrong with the AI service
                 out["problem"] = str(error)
         return out
@@ -600,7 +669,26 @@ def create_app(
     def course_detail(course_id: int) -> dict[str, Any]:
         course, guide = need_course(course_id), store.guide(course_id)
         keys = ("state", "message", "engine", "markdown", "edited", "updated")
-        return {**course, "guide": {k: guide[k] for k in keys} if guide else None}
+        ask_first = Consent(store, config.all()).to_dict(course_id=course_id) if pipeline.ai_engine() else None
+        return {**course, "consent": ask_first, "guide": {k: guide[k] for k in keys} if guide else None}
+
+    def allowed(allow: bool, **about: int) -> dict[str, int]:
+        try:
+            return {"again": pipeline.allow(allow, **about)}
+        except NoteError as error:
+            raise HTTPException(409, str(error)) from None
+
+    @app.put("/api/courses/{course_id}/consent")
+    def allow_course(course_id: int, allow: Annotated[bool, Body(embed=True)]) -> dict[str, int]:
+        """May this course be sent to the AI service outside this computer?"""
+        need_course(course_id)
+        return allowed(allow, course_id=course_id)
+
+    @app.put("/api/lessons/{lesson_id}/consent")
+    def allow_lesson(lesson_id: int, allow: Annotated[bool, Body(embed=True)]) -> dict[str, int]:
+        """The same for the course of a lesson, or for the lesson alone when it is in no course."""
+        need(lesson_id)
+        return allowed(allow, lesson_id=lesson_id)
 
     @app.post("/api/courses/{course_id}/guide")
     def write_guide(course_id: int) -> dict[str, bool]:
@@ -626,6 +714,11 @@ def create_app(
     def library() -> dict[str, Any]:
         """Every concept, command and file from every lesson, each with the places it comes from."""
         return build_library(store.notes())
+
+    @app.get("/api/knowledge")
+    def knowledge() -> dict[str, Any]:
+        """The terms of all courses, who explained them, and what each one rests on."""
+        return build_knowledge(store.notes())
 
     @app.get("/api/frames/{frame_id}")
     def frame(frame_id: int) -> FileResponse:

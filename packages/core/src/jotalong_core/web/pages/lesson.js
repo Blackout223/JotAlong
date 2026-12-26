@@ -2,7 +2,7 @@
 import { render } from "../markdown.js";
 import { confirmed } from "./home.js";
 import {
-  api, app, button, clock, editor, field, follow, frameNode, h, leftText, phaseNode, send, STATES, stateText,
+  api, app, button, clock, consentBox, editor, field, follow, frameNode, h, leftText, phaseNode, send, STATES, stateText,
   toast, view,
 } from "../ui.js";
 
@@ -42,6 +42,7 @@ export async function lessonPage(id, tab = "note") {
   }, note ? "" : "primary");
 
   const bar = h("div", { className: "bar" },
+    note && h("a", { className: "button primary", href: `#/learn/${id}` }, "Learn with the video"),
     write,
     note?.questions > 0 && button("Test yourself", () => (location.hash = `#/test/lesson/${id}`)),
     note && app.status.ai && button("Practice task", async () => {
@@ -93,13 +94,15 @@ export async function lessonPage(id, tab = "note") {
   message();
   view.replaceChildren(
     ...(note ? [] : [h("h1", {}, lesson.title)]),
-    line, bar, tabBar,
+    line,
+    consentBox(`lessons/${id}`, data.consent, lesson.course ? "course" : "lesson", reload) || "",
+    bar, tabBar,
     ...(tab === "note" && note && !busy ? [lookBar(id, note, reload)] : []),
     body,
   );
   // While a video plays, its transcript grows all the time. That is only news on the tab that shows it.
   const news = (d) => JSON.stringify([
-    d.lesson.phase, d.lesson.state, d.lesson.message, d.lesson.phase === "review" && d.waiting, d.lesson.title, d.lesson.course, d.note,
+    d.lesson.phase, d.lesson.state, d.lesson.message, d.lesson.phase === "review" && d.waiting, d.lesson.title, d.lesson.course, d.note, d.consent,
     !d.note && [d.transcript.length > 0, d.lesson.state === "watching" && d.frames.length],
     tab === "transcript" && d.transcript, tab === "screenshots" && d.frames,
   ]);
@@ -180,6 +183,7 @@ function lookBar(id, note, reload) {
 function details(lesson, body) {
   const title = h("input", { value: lesson.title, required: true });
   const course = h("input", { value: lesson.course });
+  const teacher = h("input", { value: lesson.teacher });
   const number = h("input", { type: "number", min: 0, max: 9999, value: lesson.number ?? "" });
   body.replaceChildren(
     h("form", {
@@ -188,6 +192,7 @@ function details(lesson, body) {
         try {
           await api("PATCH", `lessons/${lesson.id}`, {
             title: title.value, course: course.value, number: number.value === "" ? null : Number(number.value),
+            teacher: teacher.value,
           });
         } catch (error) {
           return toast(error.message);
@@ -200,6 +205,7 @@ function details(lesson, body) {
       h("legend", {}, "Lesson details"),
       field("Title", title),
       field("Course", course, "Lessons of one course share a folder."),
+      field("Instructor", teacher, "Who teaches it. The glossary uses this to compare explanations."),
       field("Lesson number", number, "Leave empty if the course does not number its lessons."),
       h("div", {}, h("button", { className: "primary" }, "Save details")))));
 }

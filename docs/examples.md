@@ -8,7 +8,8 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 
 **Jump to:** [linked lessons](#1-lessons-that-know-about-each-other) · [screen](#2-what-was-on-the-screen) ·
 [commands and code](#3-commands-scripts-and-configuration) · [course guide](#4-a-guide-for-the-whole-course) ·
-[library and search](#5-find-anything-again) · [with AI](#what-ai-adds)
+[library and search](#5-find-anything-again) · [learning page](#6-learn-with-the-video) ·
+[glossary and concept map](#7-one-glossary-and-a-concept-map) · [with AI](#what-ai-adds)
 
 **Open the full notes:**
 
@@ -94,6 +95,27 @@ The **Library** collects every concept, command and file from all your courses, 
 **Search** looks through your notes, everything that was said, and everything that was on screen:
 
 ![Results for firewall from the cyber security and cloud security courses](images/search.png)
+
+**Ask your notes** answers a question from all your lessons. This is without AI, so the answer is what the lessons themselves say:
+
+![The answer to What is a Pod, from two courses, each with its lesson and time](images/ask.png)
+
+## 6. Learn with the video
+
+**Learn with the video** on a lesson puts everything on one page. What belongs to the moment is marked while the video plays, and a click on
+any time goes there:
+
+![The learning page: the video with its transcript below, and the notes, screenshots and code next to it](images/learn.png)
+
+## 7. One glossary and a concept map
+
+The **Glossary** holds every term of all your courses. When several instructors explain one, their words stand next to each other:
+
+![The glossary, with a term that two instructors explain](images/library-concepts.png)
+
+The **Concept map** shows what a term rests on, what builds on it, and the lessons that lead there:
+
+![The concept map of the term Pod, with a learning path below it](images/map.png)
 
 ## What AI adds
 

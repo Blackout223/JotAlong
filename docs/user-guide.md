@@ -3,7 +3,7 @@
 New here? Start with [How to run JotAlong](../RUNNING.md). To see what you will get, look at the [examples](examples.md).
 
 **Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
-[shorter notes](#length-timestamps-and-screenshots) · [test yourself](#test-yourself) ·
+[shorter notes](#length-timestamps-and-screenshots) · [learn with the video](#learn-with-the-video) · [test yourself](#test-yourself) ·
 [course guides](#course-guides-and-the-library) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
 [with AI](#set-up-ai) · [import a file](#import-a-file) · [problems](#when-something-is-wrong)
 
@@ -121,13 +121,48 @@ of one thing, or their names share a word, such as symmetric and asymmetric encr
 
 ## Ask your notes
 
-Open **Ask your notes** and type a question, such as "What is the difference between a threat and a vulnerability?". You see the parts of
-your lessons that are closest, each with a link to the lesson and the time.
+Open **Ask your notes** and type a question, such as "What is a Pod?". You can search all courses or only one.
 
-With AI, the model also writes an answer from those parts and says which ones it used. It gets nothing else to work with, and a
-sentence that your notes do not back is left out. If your lessons do not cover the question, JotAlong says so.
+**What your lessons say** is the answer. It has the best part, and what other lessons say that fits as well. Each part names its lesson, its
+instructor and its time, and shows what was on screen. More parts stand below. If your lessons do not cover the question, JotAlong says so.
 
-![A question with the closest parts of the lessons below it](images/ask.png)
+With AI, the model writes the answer in full sentences from those parts, and says which ones it used. It gets nothing else to work with,
+and a sentence that your notes do not back is left out.
+
+![The answer to What is a Pod, from two courses, each with its lesson and time](images/ask.png)
+
+### Search by meaning (With AI)
+
+Without this, a question finds the parts that share words with it. With it, "How do I stop somebody guessing my password?" also finds the
+lesson on multi-factor authentication. To turn it on:
+
+1. Run `ollama pull embeddinggemma`, a model of about 600 MB.
+2. In **Settings**, type `embeddinggemma` at **Model for searching by meaning** and save.
+
+JotAlong then prepares your lessons, which takes a few seconds for each. What was found this way says so. It only works with a model on
+this computer, because all your transcripts go through it.
+
+## Learn with the video
+
+Open a lesson and press **Learn with the video**. You see the video, the notes, the transcript, the screenshots and the code side by side.
+Click any time to go there. While the video plays, the sentence, screenshot and command of that moment are marked. Untick **Follow the
+video** to scroll by yourself.
+
+| Key | What it does |
+| --- | --- |
+| Space or `K` | Play or pause |
+| `J` and `L` | 10 seconds back or on |
+| Left and right arrow | 5 seconds back or on |
+
+Which videos play there:
+
+- **YouTube:** press **Play the video here**. Only then is it loaded from YouTube, which then knows that you watch it. Some owners do not
+  allow this. Then open the lesson in its own tab.
+- **Files you imported:** they play at once.
+- **Other sites,** such as Udemy: they do not let their videos play in other pages. Open the lesson beside this page, or choose a video file
+  that you have on this computer.
+
+JotAlong takes no new notes from a video that plays on this page.
 
 ## Get a practice task (With AI)
 
@@ -193,8 +228,33 @@ JotAlong does not bring it back unless you tick that setting.
 
 With AI, choose **Write again** on the course page to add an overview, themes and questions across lessons.
 
-**Library** lists every concept, command and file from all your courses. The search box also looks through what was said and what
-was on screen.
+**Library and glossary** lists every term, command and file from all your courses. The search box looks through your notes, what was said and
+what was on screen. Press `/` to go to it.
+
+### Glossary
+
+Every term of all your courses, with each explanation and where it comes from. When several instructors explain a term, their words stand next
+to each other. The list beside the filter shows only those, or only **Explanations that differ**.
+
+JotAlong marks two explanations that say nearly the same, but with another number, with a "not" in only one, or with opposite words such as
+*stateful* and *stateless*. It cannot know which one is right, and both can be, each in its own case. It also misses contradictions that are
+told in other words.
+
+The instructor of a YouTube video is its channel. Other sites name one only sometimes. Add or correct the name under **Details** on the lesson.
+
+### Concept map
+
+Choose a term to see:
+
+- **Learn first:** the terms that its explanation names
+- **Builds on it:** the terms that are explained with it
+- **Learning path:** the lessons that lead to it, in order
+
+The first page lists the terms that lead to most others, and names that your lessons use but never explain.
+
+![The concept map of the term Pod, with a learning path below it](images/map.png)
+
+The map comes from the words of the explanations. So a term without a connection may still have one that no lesson said in its explanation.
 
 ## Use Obsidian
 
@@ -268,8 +328,18 @@ the part above **My notes**, does writing it again make a new note in the usual 
 To describe diagrams too, enter the same model under **Model for describing screenshots**. Without a graphics card this adds
 about a minute per picture.
 
-LM Studio, llama.cpp and other servers work with **OpenAI-compatible server**. An online service works the same way, once you
-tick **Allow an AI service outside this computer**. It may cost money, and your transcripts are sent to it.
+LM Studio, llama.cpp and other servers work with **OpenAI-compatible server**.
+
+### An AI service on the internet
+
+This is off. To use one, enter its address and tick **Allow an AI service outside this computer**. It may cost money.
+
+**JotAlong then asks once for each course** before it sends anything of it. Until you answer, notes are written without AI. Press **Allow**, and
+those notes are written again with AI. Press **Keep it on this computer**, and nothing of that course is sent, also not for an answer in **Ask your
+notes**. You can change your answer on the page of the lesson or the course. Another service is asked about again.
+
+The service gets the transcript and the text on screen, and screenshots if you chose a model for them. A course you allowed before cannot be
+taken back from a service that already has it.
 
 ### How to read an AI note
 

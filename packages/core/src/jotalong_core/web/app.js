@@ -3,9 +3,11 @@ import { coursePage } from "./pages/course.js";
 import { examPage, examsPage } from "./pages/exams.js";
 import { home } from "./pages/home.js";
 import { keyPage } from "./pages/key.js";
+import { learnPage } from "./pages/learn.js";
 import { lessonPage } from "./pages/lesson.js";
 import { LIBRARY, libraryPage } from "./pages/library.js";
 import { livePage } from "./pages/live.js";
+import { mapPage } from "./pages/map.js";
 import { askPage, search } from "./pages/search.js";
 import { settingsPage } from "./pages/settings.js";
 import { mockPage, testPage, weakPage } from "./pages/test.js";
@@ -18,16 +20,21 @@ let latest = 0;
 async function route() {
   const mine = ++latest;
   app.opened++;
+  app.leave?.();
+  app.leave = null;
+  if (!location.hash.startsWith("#/search/") && document.activeElement !== $("q")) $("q").value = "";
   const [, page = "", arg = "", number = ""] = location.hash.split("/");
   try {
     const lessons = await refreshSide();
     if (mine !== latest) return;
     if (page === "live" || (beside && !page)) await livePage();
     else if (page === "lesson") await lessonPage(Number(arg));
+    else if (page === "learn") await learnPage(Number(arg), Number(number));
+    else if (page === "map") await mapPage(decodeURIComponent(arg));
     else if (page === "course") await coursePage(Number(arg));
     else if (page === "test") await testPage(["course", "weak"].includes(arg) ? arg : "lesson", Number(number));
     else if (page === "review") await testPage("review");
-    else if (page === "ask") await askPage(decodeURIComponent(arg));
+    else if (page === "ask") await askPage(decodeURIComponent(arg), Number(number));
     else if (page === "weak") await weakPage();
     else if (page === "mock") await mockPage(Number(arg));
     else if (page === "exams") await examsPage();
@@ -59,6 +66,12 @@ window.addEventListener("hashchange", () => {
   app.route();
   view.focus();
   window.scrollTo(0, 0);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.target.closest("input, select, textarea")) return;
+  if (!$("q").checkVisibility()) return;
+  event.preventDefault();
+  $("q").focus();
 });
 setInterval(() => {
   if (!beside && !document.hidden && !$("key-address") && (location.hash === "#/" || !location.hash)) app.route();

@@ -38,6 +38,7 @@ from jotalong_core.models import (
     Topic,
     Visual,
 )
+from jotalong_core.net import is_local
 from jotalong_core.timeline import Sentence, stamp, to_sentences
 
 from . import prompts
@@ -304,6 +305,17 @@ class AiEngine:
             log.warning("the answer was unusable: %s", type(error).__name__)
             return "", []
         return " ".join(kept), sorted(set(used)) if kept else []
+
+    def embed(self, texts: list[str], questions: bool) -> list[list[float]]:
+        """Vectors for the search by meaning. Whole transcripts go through it, so only a model on this computer may."""
+        if not is_local(self.settings["provider_url"]):
+            raise ProviderError("The search by meaning only works with a model on this computer.")
+        provider_class = plugins.load("providers").get(self.settings["provider"])
+        if not hasattr(provider_class, "embed"):
+            raise ProviderError("This AI service cannot search by meaning.")
+        model = self.settings["search_model"].strip()
+        before = next((p[questions] for name, p in prompts.SEARCH_PREFIXES.items() if name in model.lower()), "")
+        return provider_class(self.settings).embed([before + t for t in texts], model)
 
     def practice(self, data: LessonData, note: Note) -> Practice:
         written = [i.text for i in note.overview]

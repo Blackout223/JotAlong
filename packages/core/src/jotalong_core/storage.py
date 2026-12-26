@@ -19,7 +19,7 @@ from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
 from .timeline import merge_ranges, merge_sources, only_watched
 
 NTH_VIDEO = "#video="  # in the key of a lesson: the second and later videos of one page
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 SCHEMA = """
 CREATE TABLE courses (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
@@ -29,7 +29,7 @@ CREATE TABLE lessons (
   number INTEGER, title TEXT NOT NULL, renamed INTEGER NOT NULL DEFAULT 0, url TEXT NOT NULL,
   platform TEXT NOT NULL, duration REAL, language TEXT NOT NULL, time_link TEXT NOT NULL DEFAULT '',
   state TEXT NOT NULL DEFAULT 'watching', message TEXT NOT NULL DEFAULT '',
-  created TEXT NOT NULL, updated TEXT NOT NULL
+  created TEXT NOT NULL, updated TEXT NOT NULL, teacher TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE cues (
   id INTEGER PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
@@ -89,6 +89,15 @@ CREATE TABLE exams (
 CREATE TABLE corrections (
   id INTEGER PRIMARY KEY, wrong TEXT NOT NULL UNIQUE COLLATE NOCASE, "right" TEXT NOT NULL
 );
+CREATE TABLE consents (
+  id INTEGER PRIMARY KEY, course_id INTEGER REFERENCES courses(id) ON DELETE CASCADE,
+  lesson_id INTEGER REFERENCES lessons(id) ON DELETE CASCADE, service TEXT NOT NULL, allowed INTEGER NOT NULL,
+  updated TEXT NOT NULL
+);
+CREATE TABLE vectors (
+  lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, model TEXT NOT NULL, key TEXT NOT NULL,
+  vector BLOB NOT NULL, PRIMARY KEY (lesson_id, model, key)
+);
 CREATE INDEX cues_lesson ON cues(lesson_id, start);
 CREATE INDEX frames_lesson ON frames(lesson_id, t);
 CREATE VIRTUAL TABLE search USING fts5(text, lesson_id UNINDEXED, kind UNINDEXED, t UNINDEXED);
@@ -128,12 +137,15 @@ class Store:
 
     def _upgrade(self, version: int) -> None:
         """Version 2 added course guides, and code and screen text to the search. Version 3 added reviews and exams,
-        and version 4 corrections and the number of misses.
+        version 4 corrections and the number of misses, and version 5 the teacher of a lesson, permissions to send a
+        course to an AI service, and vectors for the search by meaning.
         """
-        added = {1: r"guide\w*|reviews|exams|corrections", 2: "reviews|exams|corrections", 3: "corrections"}[version]
+        came = {2: r"guide\w*", 3: "reviews|exams", 4: "corrections", 5: "consents|vectors"}
+        added = "|".join(names for number, names in came.items() if number > version)
         tables = "".join(re.findall(rf"CREATE TABLE (?:{added}) \(.*?\n\);\n", SCHEMA, re.S))
         if version == 3:
             tables += "ALTER TABLE reviews ADD COLUMN missed INTEGER NOT NULL DEFAULT 0;"
+        tables += "ALTER TABLE lessons ADD COLUMN teacher TEXT NOT NULL DEFAULT '';"
         self.db.executescript(f"BEGIN; {tables} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
         if version < 2:
             for row in self.rows("SELECT lesson_id, markdown FROM notes"):
@@ -187,7 +199,7 @@ class Store:
             if row is None:
                 return self.run(
                     "INSERT INTO lessons (key, course_id, number, title, url, platform, duration, language,"
-                    " time_link, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    " time_link, created, updated, teacher) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     info["key"],
                     course,
                     info.get("number"),
@@ -199,14 +211,16 @@ class Store:
                     info.get("time_link") or "",
                     now(),
                     now(),
+                    info.get("teacher") or "",
                 ).lastrowid
             if not row["renamed"]:
                 self.run(
                     "UPDATE lessons SET title = ?, course_id = COALESCE(?, course_id),"
-                    " number = COALESCE(?, number) WHERE id = ?",
+                    " number = COALESCE(?, number), teacher = COALESCE(NULLIF(?, ''), teacher) WHERE id = ?",
                     info["title"],
                     course,
                     info.get("number"),
+                    info.get("teacher") or "",
                     row["id"],
                 )
             self.run(
@@ -238,12 +252,16 @@ class Store:
         nth = row["key"][len(key) + len(NTH_VIDEO) :]
         return {"key": row["key"], "title": f"{title} ({nth})"} if nth else {}
 
-    def rename_lesson(self, lesson_id: int, title: str, course: str, number: int | None) -> None:
+    def rename_lesson(
+        self, lesson_id: int, title: str, course: str, number: int | None, teacher: str | None = None
+    ) -> None:
         self.run(
-            "UPDATE lessons SET title = ?, course_id = ?, number = ?, renamed = 1, updated = ? WHERE id = ?",
+            "UPDATE lessons SET title = ?, course_id = ?, number = ?, teacher = COALESCE(?, teacher), renamed = 1,"
+            " updated = ? WHERE id = ?",
             title.strip() or "Untitled",
             self._course_id(course),
             number,
+            teacher,
             now(),
             lesson_id,
         )
@@ -497,6 +515,10 @@ class Store:
         rows = self.rows("SELECT * FROM notes WHERE lesson_id = ?", lesson_id)
         return {**rows[0], "data": json.loads(rows[0]["data"])} if rows else None
 
+    def shots(self, lesson_id: int) -> list[dict[str, Any]]:
+        """The screenshots of a lesson that were not deleted, without their text."""
+        return self.rows("SELECT id, t FROM frames WHERE lesson_id = ? AND path != '' ORDER BY t", lesson_id)
+
     def course_memory(self, lesson: Lesson) -> list[dict[str, Any]]:
         """What earlier lessons of the same course covered, oldest first."""
         if not lesson.course:
@@ -527,6 +549,27 @@ class Store:
             | {"course": r["name"]}
             for r in rows
         ]
+
+    # Permission to send a course to an AI service outside this computer
+
+    def consent(self, lesson_id: int | None, course_id: int | None, service: str) -> bool | None:
+        """What the person answered for a course, or for a lesson that is in no course. None when never asked."""
+        rows = self.rows(
+            "SELECT allowed FROM consents WHERE course_id IS ? AND lesson_id IS ? AND service = ?",
+            course_id,
+            None if course_id else lesson_id,
+            service,
+        )
+        return bool(rows[0]["allowed"]) if rows else None
+
+    def set_consent(self, lesson_id: int | None, course_id: int | None, service: str, allowed: bool) -> None:
+        about = (course_id, None if course_id else lesson_id, service)
+        with self.together():
+            self.db.execute("DELETE FROM consents WHERE course_id IS ? AND lesson_id IS ? AND service = ?", about)
+            self.db.execute(
+                "INSERT INTO consents (course_id, lesson_id, service, allowed, updated) VALUES (?, ?, ?, ?, ?)",
+                (*about, int(allowed), now()),
+            )
 
     # Search
 

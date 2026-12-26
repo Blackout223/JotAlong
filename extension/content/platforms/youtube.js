@@ -19,6 +19,7 @@
         "ytd-watch-metadata ytd-channel-name a",
         "#owner #channel-name a",
       ),
+      teacher: text(doc, "ytd-watch-metadata ytd-channel-name a", "#owner #channel-name a"),
       number: Number(text(doc, "ytd-playlist-panel-renderer:not([hidden]) .index-message span")) || null,
     }),
     timeLink: (url) => {

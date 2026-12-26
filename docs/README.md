@@ -19,7 +19,6 @@
 | Repeat what a lesson did, and clean up after it | [Labs](user-guide.md#practise-with-a-lab) |
 | Get a task from an AI model | [Practice task](user-guide.md#practice-task-with-ai) |
 | Practise choosing the right command | [Scenarios](user-guide.md#scenarios) |
-| See how far I am, and what to do next | [Progress](user-guide.md#progress) |
 | Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |
 | Get a handbook, cheat sheet or lab manual of a course | [Documents](user-guide.md#documents) |
 | Save notes as a PDF | [Documents](user-guide.md#documents) |

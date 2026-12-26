@@ -173,8 +173,6 @@ Below the steps is how to take everything back, the last thing first: `kubectl d
 `terraform apply`. If the lesson showed its own clean-up, you get that. The rest comes from fixed rules for well-known programs. A command
 that no rule knows is listed, so that you know to look yourself.
 
-If a lab can cost money and you ticked a step but not the clean-up, [Progress](#progress) reminds you.
-
 ### The lab folder
 
 **Download the lab folder** gives a zip with a `README.md` to follow and the files of the lesson in the folder `files`. From a terminal:
@@ -244,16 +242,6 @@ Only your first answer to a question counts. Writing a note again can change its
 
 **Weak spots** lists the questions you missed, grouped by topic, with a link to the lesson that explains each one. **Practise these**
 asks only those. A question leaves the page when you know it twice in a row.
-
-## Progress
-
-**Progress** shows for each lesson how many questions you know, how many steps of its lab you did and how many scenarios you got right, and
-your mock exams. Everything is counted from what you did. A question is known when you knew it twice in a row in Daily review.
-
-**What to do next** suggests at most five things: a clean-up that can cost money comes first, then the questions of today, your weakest
-topic, a lab you began, and a lesson you have not tested yet.
-
-![The progress page](images/progress.png)
 
 ## See what an exam still needs
 

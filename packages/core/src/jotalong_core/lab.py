@@ -23,6 +23,7 @@ from .exporters.base import safe_name
 from .models import Code, Lesson, Note
 from .render import SOURCES, changes, code_block, esc, fence, inline_code, practice_text, stamp_link
 from .risk import risks, warning
+from .storage import Store, now
 
 FILES = "files"  # the folder with the files of the lesson, where the commands are typed
 
@@ -603,3 +604,15 @@ def write(files: dict[str, str], target: Path) -> None:
         file = target / path
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text, "utf-8", newline="\n")
+
+
+def tick(store: Store, lesson_id: int, key: str, done: bool) -> None:
+    """Remember that a step of a lab was done."""
+    if done:
+        store.run("INSERT OR REPLACE INTO practised VALUES (?, 'step', ?, 1, ?)", lesson_id, key, now())
+    else:
+        store.run("DELETE FROM practised WHERE lesson_id = ? AND kind = 'step' AND key = ?", lesson_id, key)
+
+
+def ticked(store: Store, lesson_id: int) -> list[str]:
+    return [r["key"] for r in store.rows("SELECT key FROM practised WHERE lesson_id = ? AND kind = 'step'", lesson_id)]

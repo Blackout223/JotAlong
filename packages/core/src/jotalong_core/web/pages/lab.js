@@ -141,8 +141,7 @@ export async function scenarioPage(kind, id) {
         : "They are made from the commands of your notes, and need at least three different ones." +
           (write ? " An AI model can write some about anything the lesson taught." : "")),
       ...wrong.map((q) => h("p", {}, h("strong", {}, q.options[q.answer]), " ", h("small", {}, placeNode(q)))),
-      h("div", { className: "bar" }, order.length > 0 && button("Start again", () => scenarioPage(kind, id), "primary"),
-        h("a", { href: "#/progress" }, "Your progress")));
+      h("div", { className: "bar" }, order.length > 0 && button("Start again", () => scenarioPage(kind, id), "primary")));
   };
   const ask = () => {
     if (at >= order.length) return end();
@@ -153,7 +152,6 @@ export async function scenarioPage(kind, id) {
     const choose = (n) => {
       const right = n === q.answer;
       if (!right) wrong.push(q);
-      api("POST", "scenarios", { lesson: q.lesson, key: q.key, right }).catch((error) => toast(error.message));
       options.querySelectorAll("label").forEach((label, i) => {
         label.classList.toggle("right", i === q.answer);
         label.classList.toggle("wrong", i === n && !right);

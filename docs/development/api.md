@@ -126,8 +126,6 @@ A question mark after a name means that you can leave it out.
 | Call | What it does |
 | --- | --- |
 | `GET /api/{kind}/{number}/scenarios` | Scenario questions of a lesson or a course. `kind` is lessons or courses. |
-| `POST /api/scenarios` | Remember whether a scenario question was answered well.<br>Send: `lesson`: number, `key`: text, `right`: true or false |
-| `GET /api/progress` | How far each course and exam is. |
 | `POST /api/ask` | The parts of all notes that are closest to a question, and an answer by the AI model when asked for. `best` are the parts that answer without a model. `kept` names the courses that an AI service outside this computer did not get to read.<br>Send: `question`: text, `course`?: number or null, `answer`?: true or false |
 | `GET /api/{kind}/{number}/questions` | The questions of a lesson or a whole course that have an answer. |
 | `GET /api/review` | The questions that are due today, over all lessons. |
@@ -139,9 +137,8 @@ A question mark after a name means that you can leave it out.
 | `GET /api/exams` | The exams, and the ones whose objectives are built in. |
 | `POST /api/exams` | Add a built-in exam, or one with its objectives as text, one on each line.<br>Send: `built_in`?: text, `name`?: text, `text`?: text |
 | `GET /api/exams/{exam_id}` | The objectives of an exam, with the lessons that cover each. |
-| `DELETE /api/exams/{exam_id}` | Delete an exam with its scores. |
+| `DELETE /api/exams/{exam_id}` | Delete an exam. |
 | `GET /api/exams/{exam_id}/mock` | Questions for a mock exam.<br>In the address: `count`?: number |
-| `POST /api/exams/{exam_id}/score` | Remember the result of a mock exam.<br>Send: `right`: number, `asked`: number |
 | `PUT /api/exams/{exam_id}/done` | Tick an objective, or take the tick away.<br>Send: `objective`: text, `done`: true or false |
 | `GET /api/library` | Every concept, command and file from every lesson, each with the places it comes from. |
 | `GET /api/knowledge` | The terms of all courses, who explained them, and what each one rests on. |

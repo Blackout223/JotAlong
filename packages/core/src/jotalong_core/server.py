@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, ask, backup, exams, health, lab, mock, plugins, progress, review, scenarios
+from . import __version__, ask, backup, exams, health, lab, mock, plugins, review, scenarios
 from .config import Config, access_token
 from .consent import Consent
 from .course import build_library
@@ -34,7 +34,7 @@ from .pipeline import NoteError, Pipeline
 from .render import anki, practice_text
 from .risk import warning
 from .startup import Startup
-from .storage import Store, now
+from .storage import Store
 from .timeline import clean_text
 
 WEB = Path(__file__).parent / "web"
@@ -104,17 +104,6 @@ class DoneIn(BaseModel):
 class StepIn(BaseModel):
     key: str = Field(pattern=r"^[0-9a-f]{12}$")
     done: bool
-
-
-class ScenarioIn(BaseModel):
-    lesson: int
-    key: str = Field(pattern=r"^[0-9a-f]{12}$")
-    right: bool
-
-
-class ScoreIn(BaseModel):
-    right: int = Field(ge=0, le=90)
-    asked: int = Field(ge=1, le=90)
 
 
 class CorrectionIn(BaseModel):
@@ -601,7 +590,7 @@ def create_app(
         return {
             "lesson": {"id": lesson.id, "title": lesson.title, "course": lesson.course, "time_link": lesson.time_link},
             "lab": made and made.to_dict() | {"missing": [lab.missing_text(x) for x in made.missing]},
-            "done": progress.ticked(store, lesson_id),
+            "done": lab.ticked(store, lesson_id),
             "task": practice_text(note.practice) if note.practice else "",
             "consent": Consent(store, config.all()).to_dict(lesson_id),
         }
@@ -617,7 +606,7 @@ def create_app(
     def tick_step(lesson_id: int, body: StepIn) -> dict[str, bool]:
         """Tick a step of a lab, or take the tick away. `key` is from the lab."""
         need(lesson_id)
-        progress.tick(store, lesson_id, body.key, body.done)
+        lab.tick(store, lesson_id, body.key, body.done)
         return {"ok": True}
 
     @app.get("/api/lessons/{lesson_id}/lab.zip")
@@ -649,18 +638,6 @@ def create_app(
             title = need_course(number)["name"]
             mine = [x for x in library if x[0].course == title]
         return {"title": title, "questions": scenarios.build(mine, library)}
-
-    @app.post("/api/scenarios")
-    def scenario_answered(body: ScenarioIn) -> dict[str, bool]:
-        """Remember whether a scenario question was answered well."""
-        need(body.lesson)
-        progress.answered(store, body.lesson, body.key, body.right)
-        return {"ok": True}
-
-    @app.get("/api/progress")
-    def how_far() -> dict[str, Any]:
-        """How far each course and exam is."""
-        return progress.overview(store)
 
     @app.post("/api/ask")
     def ask_notes(body: QuestionIn) -> dict[str, Any]:
@@ -817,16 +794,6 @@ def create_app(
         exam = need_exam(exam_id)
         return {"name": exam["name"], "questions": mock.questions(exam, store.notes(), count)}
 
-    @app.post("/api/exams/{exam_id}/score")
-    def keep_score(exam_id: int, body: ScoreIn) -> dict[str, bool]:
-        """Remember the result of a mock exam."""
-        need_exam(exam_id)
-        if body.right > body.asked:
-            raise HTTPException(422, "More right answers than questions.")
-        values = (exam_id, now(), body.right, body.asked)
-        store.run('INSERT INTO scores (exam_id, taken, "right", asked) VALUES (?,?,?,?)', *values)
-        return {"ok": True}
-
     @app.put("/api/exams/{exam_id}/done")
     def tick(exam_id: int, body: DoneIn) -> dict[str, bool]:
         """Tick an objective, or take the tick away."""
@@ -839,7 +806,7 @@ def create_app(
 
     @app.delete("/api/exams/{exam_id}")
     def delete_exam(exam_id: int) -> dict[str, bool]:
-        """Delete an exam with its scores."""
+        """Delete an exam."""
         need_exam(exam_id)
         store.run("DELETE FROM exams WHERE id = ?", exam_id)
         return {"ok": True}

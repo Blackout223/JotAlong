@@ -216,10 +216,6 @@ a.button { padding: 7px 12px; border: 1px solid var(--accent); border-radius: 6p
 .options label.wrong { border-color: var(--warn); }
 .options code { overflow-wrap: anywhere; }
 .options.words code { font: inherit; }
-table.progress { font-size: 14px; }
-table.progress td { min-width: 110px; }
-table.progress progress { display: block; }
-table.progress small, table.progress a:has(progress) { color: var(--soft); text-decoration: none; }
 
 /* Documents */
 .kinds { list-style: none; padding: 0; }

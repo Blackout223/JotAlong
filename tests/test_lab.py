@@ -1,16 +1,14 @@
-"""Labs, the opposite of a command, scenario questions and progress. All of it works without AI."""
+"""Labs, the opposite of a command, and scenario questions. All of it works without AI."""
 
 from __future__ import annotations
 
 import io
-import re
 import zipfile
-from datetime import date
 
 import pytest
-from jotalong_core import lab, progress, review, scenarios
+from jotalong_core import lab, scenarios
 from jotalong_core.effects import looks, programs, undo, verify
-from jotalong_core.models import Code, Concept, Item, Lesson, Note, Question, Revision, Scenario, Topic
+from jotalong_core.models import Code, Concept, Item, Lesson, Note, Revision, Scenario, Topic
 from test_server import client  # noqa: F401
 
 FILE = "apiVersion: v1\nkind: Pod\nmetadata:\n  name: web"
@@ -289,43 +287,17 @@ def test_scenarios_of_a_model_are_marked():
     assert q["by_ai"] and q["options"][q["answer"]] == "Nothing restarts it" and q["why"] == "Nothing restarts it."
 
 
-# Progress
+def test_steps_stay_ticked(app):
+    note = Note("Pods", "rules", commands=[run("kubectl run web", 1), run("kubectl get pods", 2)])
+    lesson = app.lesson(title="Pods")
+    one, two = lab.build_lab(app.store.lesson(lesson), note).steps
+    lab.tick(app.store, lesson, one.key, True)
+    lab.tick(app.store, lesson, two.key, True)
+    lab.tick(app.store, lesson, one.key, False)
+    assert lab.ticked(app.store, lesson) == [two.key]
 
 
-def saved(app, note, **info):
-    lesson = app.lesson(**info)
-    app.store.save_note(lesson, "rules", note.to_dict(), "# x")
-    return lesson
-
-
-def test_progress_counts_what_was_done_and_says_what_is_next(app):
-    paid = Note("EKS", "rules", commands=[run("eksctl create cluster --name shop", 1), run("kubectl get pods", 2)])
-    one = saved(app, paid, title="EKS")
-    asked = Note("Pods", "rules", questions=[Question(f"What is {x}?", "A thing", 3) for x in ("a Pod", "a node")])
-    two = saved(app, asked, key="demo:2", title="Pods")
-    today = date(2026, 1, 1)
-    before = progress.overview(app.store, today)
-    assert [n["href"] for n in before["next"]] == ["#/review", f"#/test/lesson/{two}"]
-
-    steps = lab.build_lab(app.store.lesson(one), paid).steps
-    progress.tick(app.store, one, steps[0].key, True)
-    review.answer(app.store, two, "What is a Pod?", False, today)
-    found = progress.overview(app.store, today)
-    lessons = {x["id"]: x for c in found["courses"] for x in c["lessons"]}
-    assert lessons[one]["lab"] == {"all": 2, "done": 1} and lessons[two]["lab"] is None
-    assert lessons[two]["questions"] == {"all": 2, "known": 0, "learning": 1}
-    assert found["next"][0]["text"] == "Clean up the lab of EKS. What it made can cost money."
-    assert any("You missed its questions 1 time." in n["text"] for n in found["next"])
-    assert any("1 of 2 steps" in n["text"] for n in found["next"])
-
-    clean = lab.build_lab(app.store.lesson(one), paid).clean
-    progress.tick(app.store, one, clean[0].key, True)
-    assert "cost money" not in str(progress.overview(app.store, today)["next"])
-    progress.tick(app.store, one, steps[0].key, False)
-    assert progress.ticked(app.store, one) == [clean[0].key]
-
-
-def test_the_server_gives_labs_scenarios_and_progress(client):  # noqa: F811
+def test_the_server_gives_labs_and_scenarios(client):  # noqa: F811
     web, app = client, client.pipeline
     note = Note("Pods", "rules", commands=COMMANDS, snippets=[Code(FILE, "yaml", 25, name="pod.yaml")])
     note.concepts = [Concept("Pod", Item("The smallest unit.", 1))]
@@ -344,17 +316,5 @@ def test_the_server_gives_labs_scenarios_and_progress(client):  # noqa: F811
     assert names == ["Lab Pods a b/README.md", "Lab Pods a b/files/pod.yaml"]
     questions = web.get(f"/api/lessons/{lesson}/scenarios").json()["questions"]
     assert len(web.get("/api/courses/1/scenarios").json()["questions"]) == len(questions) > 3
-    body = {"lesson": lesson, "key": questions[0]["key"], "right": True}
-    assert web.post("/api/scenarios", json=body).is_success
-    exam = web.post("/api/exams", json={"name": "Mine", "text": "Pods"}).json()["id"]
-    assert web.post(f"/api/exams/{exam}/score", json={"right": 9, "asked": 10}).is_success
-    assert web.post(f"/api/exams/{exam}/score", json={"right": 11, "asked": 10}).status_code == 422
-    seen = web.get("/api/progress").json()
-    row = seen["courses"][0]["lessons"][0]
-    assert row["lab"]["done"] == 1 and row["scenarios"] == {"all": len(questions), "right": 1}
-    assert seen["exams"][0]["right"] == 9
-    web.delete(f"/api/exams/{exam}")
-    assert web.get("/api/progress").json()["exams"] == []
     assert web.post(f"/api/lessons/{lesson}/scenarios").status_code == 409, "that needs an AI model"
-    bare = web.get("/api/progress", headers={"Authorization": ""})
-    assert bare.status_code == 401 and not re.search("Pods", bare.text)
+    assert web.get("/api/progress").status_code == 404, "JotAlong writes notes, and does not keep count of you"

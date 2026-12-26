@@ -9,7 +9,6 @@ import { lessonPage } from "./pages/lesson.js";
 import { LIBRARY, libraryPage } from "./pages/library.js";
 import { livePage } from "./pages/live.js";
 import { mapPage } from "./pages/map.js";
-import { progressPage } from "./pages/progress.js";
 import { askPage, search } from "./pages/search.js";
 import { sidePage } from "./pages/side.js";
 import { settingsPage } from "./pages/settings.js";
@@ -40,7 +39,6 @@ async function route() {
     else if (page === "test") await testPage(["course", "weak"].includes(arg) ? arg : "lesson", Number(number));
     else if (page === "lab") await labPage(Number(arg));
     else if (page === "scenarios") await scenarioPage(arg === "course" ? "course" : "lesson", Number(number));
-    else if (page === "progress") await progressPage();
     else if (page === "review") await testPage("review");
     else if (page === "ask") await askPage(decodeURIComponent(arg), Number(number));
     else if (page === "weak") await weakPage();

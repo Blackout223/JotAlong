@@ -13,7 +13,7 @@
 | `test_study` | Daily review and exams | |
 | `test_study_more` | Comparison tables, questions to the notes, practice tasks, live notes | A fake model |
 | `test_knowledge` | Glossary, concept map, learning paths, explanations that differ | |
-| `test_lab` | Labs, clean-up, the practice container, scenarios, progress | |
+| `test_lab` | Labs, clean-up, the practice container, scenarios | |
 | `test_consent` | That nothing of a course leaves before a yes, and what a no means | A fake model |
 | `test_meaning` | Search by meaning, and that it stays on this computer | A fake model |
 | `test_corrections` | Misheard words, weak spots, mock exams, the size of screenshots | |
@@ -45,7 +45,7 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 - links back to a moment
 - notes side by side with the transcript and code, and that no video is loaded there
 - the glossary, the concept map, a question over two courses, and the question before a course is sent
-- a lab with its ticks and its folder, scenarios, and the progress page
+- a lab with its ticks and its folder, and scenarios
 - a document with an edited chapter, a renewed one, an earlier version and a download
 - the settings of a plugin, and the data check
 - recording the sound of a tab

@@ -26,7 +26,6 @@ computer.**
 | **Shows what to learn first.** A concept map, and a path of lessons to each term | [See it](docs/examples.md#7-one-glossary-and-a-concept-map) |
 | **Turns a lesson into a lab.** Its commands and files as steps to repeat, with a clean-up, on a page or as a folder | [See it](docs/examples.md#8-a-lab-from-a-lesson) |
 | **Puts you in a situation.** Which command, what printed this, how do you take it back, what can go wrong? | [How it works](docs/user-guide.md#scenarios) |
-| **Shows how far you are,** and what to do next | [How it works](docs/user-guide.md#progress) |
 | **Shows notes beside the video.** Star something the moment you hear it | [How it works](docs/user-guide.md#live-notes-beside-the-video) |
 | **Prepares you for an exam.** See which objectives your notes cover, and what is missing | [How it works](docs/user-guide.md#see-what-an-exam-still-needs) |
 
@@ -57,10 +56,6 @@ You can edit everything it writes. JotAlong never replaces your changes without 
 **Practise what the lesson did.** Every command and file becomes a step you can repeat and tick off. JotAlong runs none of it:
 
 ![The lab of a lesson: what you need, then steps with a file, commands and what the screen showed](docs/images/lab.png)
-
-**Know what to do next.** Your questions, labs and scenarios, counted for each lesson:
-
-![The progress page with suggestions and a table for each course](docs/images/progress.png)
 
 ## Choose: without AI or with AI
 
@@ -126,7 +121,7 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 
 ## Status
 
-This is version 1.1. Its features are complete, and your notes, the API and plugins keep working in every later 1.x version.
+This is version 1.2. Its features are complete, and your notes and plugins keep working in every later 1.x version.
 
 Automated tests run on Windows, Mac and Linux, and in a real browser with made-up course pages. It has not been tried on every site with a real
 account, see [video sites](docs/platforms.md), and the start files are not signed, so your computer warns about them once.

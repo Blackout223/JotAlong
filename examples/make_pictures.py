@@ -18,7 +18,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
-from jotalong_core import lab, plugins, progress, review, scenarios
+from jotalong_core import lab, plugins, review
 from jotalong_core.config import Config, access_token
 from jotalong_core.documents.shelf import Shelf
 from jotalong_core.exams import BUILT_IN
@@ -46,7 +46,6 @@ PICTURES = [
     ("map", "#/map/pod", "", 700),
     ("lab", "#/lab/6", "", 1000),
     ("scenario", "#/scenarios/lesson/6", "", 640),
-    ("progress", "#/progress", "", 760),
     ("side-by-side", "#/side/6/108", "", 820),
     ("exam", "#/exam/1", "Services and networking", 560),
     ("mock-exam", "#/mock/1", "", 460),
@@ -64,12 +63,9 @@ def practise(store: Store) -> None:
         for n, question in enumerate(cards[: len(cards) * 2 // 3]):
             for day in (4, 2)[: 1 + (n % 3 > 0)]:
                 review.answer(store, lesson.id, question, n % 4 != 3, date.today() - timedelta(days=day))
-        found = scenarios.build([(lesson, note)], store.notes(), seed=1)
-        for n, q in enumerate(found[: len(found) * 3 // 4]):
-            progress.answered(store, lesson.id, q["key"], n % 5 != 4)
         if lesson.id == 6 and (made := lab.build_lab(lesson, note)):
             for step in made.steps[:2]:
-                progress.tick(store, lesson.id, step.key, True)
+                lab.tick(store, lesson.id, step.key, True)
 
 
 def documents(store: Store, home: Path) -> None:

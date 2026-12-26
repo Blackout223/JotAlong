@@ -223,7 +223,6 @@ erDiagram
   lessons ||--o| course_memory : "summary and terms for later lessons"
   lessons ||--o{ exports : "where it went, and its hash"
   lessons ||--o{ practised : "ticked steps and answered scenarios"
-  exams ||--o{ scores : "mock exams"
   lessons ||--o{ vectors : "for the search by meaning"
   courses ||--o{ consents : "may it go to an AI service, for each service"
   courses ||--o| guides : "course guide, and the part written by AI"

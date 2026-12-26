@@ -806,7 +806,7 @@ def test_screenshots_stay_small_until_somebody_clicks(browser, live):
     page.wait_for_selector("dialog.zoom", state="detached")
 
 
-def test_a_lab_scenarios_and_progress(browser, live):
+def test_a_lab_and_scenarios(browser, live):
     base, token, pipeline = live
     store = pipeline.store
     lesson = store.open_lesson({"key": "l", "url": "https://learn.test/1", "title": "Pods", "course": "Kubernetes"})
@@ -846,10 +846,8 @@ def test_a_lab_scenarios_and_progress(browser, live):
         page.get_by_text("Right.").wait_for()
         page.locator(".quiz .bar button").click()
     page.get_by_text(f"{asked} of {asked} right").wait_for()
-    page.get_by_role("link", name="Your progress").click()
-    page.get_by_role("link", name="Go on with the lab of Pods. You did 2 of 4 steps.").wait_for()
-    page.get_by_text(f"{asked} of {asked}", exact=True).wait_for()
-    page.get_by_role("link", name="Go on with").click()
+    assert not page.get_by_role("link", name="progress").count()
+    page.goto(f"{base}/#/lab/{lesson}")
     page.once("dialog", lambda d: d.accept())
     page.get_by_role("button", name="Start again").click()
     page.get_by_text("0 of 4 steps done").wait_for()

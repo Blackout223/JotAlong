@@ -101,6 +101,11 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] No page of JotAlong loads anything from a video site any more. In the API, `study` no longer has the field `video`
 - [x] Notes and course documents no longer link to the video at the top, and carry no "added by AI" labels (1.1.1)
 
+## Done in 1.2, no page that counts you
+
+- [x] The Progress page is gone, and so are the counts behind it. JotAlong writes notes. The ticks in a lab stay
+- [x] In the API, `progress`, `scenarios` (sending an answer) and `exams/{id}/score` are gone
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its file in `platforms/`

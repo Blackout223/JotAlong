@@ -21,11 +21,16 @@
 | Practise choosing the right command | [Scenarios](user-guide.md#scenarios) |
 | See how far I am, and what to do next | [Progress](user-guide.md#progress) |
 | Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |
+| Get a handbook, cheat sheet or lab manual of a course | [Documents](user-guide.md#documents) |
+| Save notes as a PDF | [Documents](user-guide.md#documents) |
 | Remember it for longer | [Daily review](user-guide.md#daily-review) |
 | See what I keep getting wrong | [Weak spots](user-guide.md#weak-spots) |
 | See what I still need for an exam | [Exams](user-guide.md#see-what-an-exam-still-needs) |
 | Practise for an exam against the clock | [Mock exam](user-guide.md#take-a-mock-exam) |
 | Correct a word that was misheard | [Fix a misheard word](user-guide.md#fix-a-misheard-word) |
+| Open it like any other program, or start it with my computer | [Without the window](../RUNNING.md#without-the-window) |
+| Use it in a terminal | [The command line](user-guide.md#the-command-line) |
+| Add a plugin | [Plugins](user-guide.md#plugins) |
 | Update to a newer version | [Update](../RUNNING.md#update-to-a-newer-version) |
 | Know if my video site works | [Video sites](platforms.md) |
 | Send notes to Obsidian | [Use Obsidian](user-guide.md#use-obsidian) |
@@ -43,7 +48,8 @@
 | --- | --- |
 | Make a first change | [Contributing](../CONTRIBUTING.md) |
 | Understand how it is built, and why it is secure | [Architecture](development/architecture.md) |
-| Add a site, a notes app or an AI provider | [Plugins](development/plugins.md) |
+| Read my notes from a script | [The API](development/api.md) |
+| Add a notes app, a document, a file format or a site | [Plugins](development/plugins.md) |
 | Run the tests, and see what they do not cover | [Testing](development/testing.md) |
 | Know what it should do | [Requirements](development/requirements.md) |
 | Know what was compared before building it | [Research](development/research.md) |

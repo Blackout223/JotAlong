@@ -2,7 +2,7 @@
 import { render } from "../markdown.js";
 import { confirmed } from "./home.js";
 import {
-  api, app, button, clock, consentBox, editor, field, follow, frameNode, h, leftText, phaseNode, send, STATES, stateText,
+  api, app, button, clock, consentBox, download, editor, field, follow, frameNode, h, leftText, phaseNode, send, STATES, stateText,
   toast, view,
 } from "../ui.js";
 
@@ -52,6 +52,7 @@ export async function lessonPage(id, tab = "note") {
       const cards = await api("GET", `lessons/${id}/anki`);
       h("a", { href: URL.createObjectURL(new Blob([cards])), download: `${lesson.title}.txt` }).click();
     }),
+    note && button("Save as PDF", () => download(`lessons/${id}/file/pdf`)),
     button("Details", () => details(lesson, body)),
     button("Delete", async () => {
       if (!confirm("Delete this lesson, its transcript and its screenshots from JotAlong? Exported notes stay.")) return;

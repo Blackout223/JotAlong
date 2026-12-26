@@ -18,6 +18,7 @@ computer.**
 | **Reads the screen.** It recognises terminals, code, slides and diagrams, and makes their text searchable | [See it](docs/examples.md#2-what-was-on-the-screen) |
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Sums up a whole course, if you want it.** One extra note with a glossary, command reference, takeaways and questions | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |
+| **Writes your documents.** A handbook, cheat sheet, lab manual and four more, as a web page, PDF, Markdown or ZIP | [See it](docs/examples.md#9-documents-for-a-course) |
 | **Helps you remember.** Short notes, and questions that come back every few days | [How it works](docs/user-guide.md#daily-review) |
 | **Answers your questions.** From several lessons at once, each part with its lesson and time | [See it](docs/examples.md#5-find-anything-again) |
 | **Puts everything side by side.** Video, notes, transcript, screenshots and code on one page, at the same moment | [See it](docs/examples.md#6-learn-with-the-video) |
@@ -40,6 +41,14 @@ You can edit everything it writes. JotAlong never replaces your changes without 
 **Ask your notes.** The answer comes from your own lessons, with the lesson, the time and what was on screen. This is without AI:
 
 ![The answer to What is a Pod, from two courses, each with its lesson and time](docs/images/ask.png)
+
+**Turn a course into a handbook.** Edit any chapter. When your notes change, renew one chapter, and your edits in the others stay:
+
+![A handbook in JotAlong: chapters, one of them edited, and buttons to renew, download and save](docs/images/document.png)
+
+**Take it with you.** This is a page of the same handbook as a PDF:
+
+![A page of the handbook as a PDF, with a screenshot, a command and its output](docs/images/document-pdf.png)
 
 **See what to learn first.** The concept map shows what a term rests on, what builds on it, and which lessons lead there:
 
@@ -91,6 +100,13 @@ Part of a note that the AI model wrote from a real YouTube video on phishing. Ea
 
 The [setup guide](RUNNING.md) explains each step, and what to do if your computer warns about the start file.
 
+## Make it your own
+
+- **Open it like any other program.** One tick in the settings adds JotAlong to your programs, another starts it with your computer.
+- **Get AI models from the settings page.** It shows which ones suit the memory of your computer, and downloads one when you press the button.
+- **Use it in a terminal or a script.** [Commands](docs/user-guide.md#the-command-line) for everything, and a [described API](docs/development/api.md).
+- **Add what is missing.** A [plugin](docs/development/plugins.md) adds a notes app, a kind of document or a file format in one small file.
+
 ## Does the video need captions?
 
 Captions give the best notes, so turn them on when a video has them. When it has none, JotAlong can listen to the video and turn the
@@ -110,8 +126,11 @@ Notes are for your own study. Check a platform's terms before you share notes ma
 
 ## Status
 
-This is version 0.10, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
-course pages. It has not been tried on every site with a real account, see [video sites](docs/platforms.md). If something looks wrong, please [open an
+This is version 1.0. Its features are complete, and your notes, the API and plugins keep working in every later 1.x version.
+
+Automated tests run on Windows, Mac and Linux, and in a real browser with made-up course pages. It has not been tried on every site with a real
+account, see [video sites](docs/platforms.md), and the start files are not signed, so your computer warns about them once.
+[What the tests do not cover](docs/development/testing.md#what-is-not-covered) is written down. If something looks wrong, please [open an
 issue](../../issues).
 
 ## Help and licence

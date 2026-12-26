@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
 import os
 import shutil
@@ -14,20 +15,24 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
-from . import __version__, backup, plugins
+from . import __version__, backup, plugins, tools
 from .config import Config, access_token, data_dir
 from .models import Cue
+from .net import HttpError, call
 from .pipeline import Pipeline
+from .startup import PORT, Startup
 from .storage import Store
 from .timeline import parse_subtitles
 
-PORT = 47600
-
 
 def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> int:
+    module = "jotalong_ai" if allow_ai else "jotalong_basic"  # what a shortcut starts
     parser = argparse.ArgumentParser(prog=prog, description="Study notes from the video courses you watch.")
     parser.add_argument("--version", action="version", version=f"{prog} {__version__}")
     parser.add_argument("--home", type=Path, help="where JotAlong keeps its data")
+    early = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    early.add_argument("--home", type=Path)
+    plugins.use_folder(early.parse_known_args()[0].home or data_dir())  # before the help names what is installed
     parser.add_argument("--debug", action="store_true", help="log more; may include text from your lessons")
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("start", help="start JotAlong and open the dashboard (the default)")
@@ -46,12 +51,27 @@ def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> in
     back = commands.add_parser("restore", help="go back to a backup")
     back.add_argument("file", type=Path)
     commands.add_parser("doctor", help="show what is installed and what is missing")
+    commands.add_parser("api", help="show the address and the key that a script needs")
+    tools.add_parsers(commands)
     args = parser.parse_args()
 
     level = logging.DEBUG if args.debug else logging.WARNING
     logging.basicConfig(level=level, format="%(levelname)s %(message)s")
     home = args.home or data_dir()
     home.mkdir(parents=True, exist_ok=True)
+    without_window(home)
+    startup = Startup(module, _repeat(home), home, getattr(args, "port", PORT))
+    if args.command in tools.COMMANDS:
+        changes = args.command == "write" or args.command == "settings" and args.value is not None
+        changes = changes or args.command == "plugins" and args.action != "list"
+        if changes and is_running(home, PORT):
+            print("JotAlong is running, so do this in the dashboard, or stop JotAlong first.", file=sys.stderr)
+            return 1
+        return tools.run(args, home, defaults, allow_ai, startup)
+    if args.command == "api":
+        print(f"Address  http://127.0.0.1:{PORT}/api\nKey      {access_token(home)}")
+        print("Send the key as: Authorization: Bearer KEY. It opens all your notes, so keep it to yourself.")
+        return 0
     if args.command == "import":
         return import_file(home, defaults, args, allow_ai)
     if args.command == "lab":
@@ -63,10 +83,20 @@ def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> in
         return restore(home, args.file)
     if args.command == "doctor":
         return doctor(home, defaults, allow_ai)
-    return start(home, edition, defaults, getattr(args, "port", PORT), getattr(args, "no_browser", False), allow_ai)
+    return start(
+        home, edition, defaults, getattr(args, "port", PORT), getattr(args, "no_browser", False), allow_ai, startup
+    )
 
 
-def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_browser: bool, allow_ai: bool) -> int:
+def start(
+    home: Path,
+    edition: str,
+    defaults: dict[str, Any],
+    port: int,
+    no_browser: bool,
+    allow_ai: bool,
+    startup: Startup,
+) -> int:
     import socket
 
     import uvicorn
@@ -77,6 +107,11 @@ def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_brow
     url = f"http://127.0.0.1:{port}/#token={access_token(home)}"
     with socket.socket() as probe:
         if probe.connect_ex(("127.0.0.1", port)) == 0:
+            if is_running(home, port):  # the shortcut was used a second time
+                print(f"JotAlong runs already. Dashboard:\n  {url}")
+                if not no_browser:
+                    webbrowser.open(url)
+                return 0
             print(f"JotAlong, or another program, already uses port {port}. Dashboard: {url}")
             return 1
     print(
@@ -86,14 +121,35 @@ def start(home: Path, edition: str, defaults: dict[str, Any], port: int, no_brow
     be_polite()
     if not no_browser:
         threading.Timer(1.0, webbrowser.open, [url]).start()
-    uvicorn.run(
-        create_app(home, edition, port, defaults, allow_ai),
-        host="127.0.0.1",
-        port=port,
-        log_level="warning",
-        access_log=False,
-    )
+    app = create_app(home, edition, port, defaults, allow_ai, startup)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", access_log=False))
+    app.state.stop = lambda: setattr(server, "should_exit", True)
+    with contextlib.suppress(OSError):
+        startup.refresh()
+    server.run()
     return 0
+
+
+def is_running(home: Path, port: int) -> bool:
+    try:
+        headers = {"Authorization": f"Bearer {access_token(home)}"}
+        return "edition" in call("GET", f"http://127.0.0.1:{port}/api/status", None, headers, 5)
+    except (HttpError, OSError, ValueError, TypeError):
+        return False
+
+
+def _repeat(home: Path) -> list[str]:
+    """The options that a shortcut needs to start the same JotAlong again."""
+    usual = "JOTALONG_HOME" not in os.environ and home.resolve() == data_dir().resolve()
+    return [] if usual else ["--home", str(home.resolve())]
+
+
+def without_window(home: Path) -> None:
+    """Started by a shortcut on Windows there is no window to write to, so what goes wrong is put in a file."""
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+    if sys.stderr is None:
+        sys.stderr = open(home / "jotalong.log", "w", encoding="utf-8", buffering=1)  # noqa: SIM115
 
 
 def be_polite() -> None:
@@ -166,8 +222,8 @@ def doctor(home: Path, defaults: dict[str, Any], allow_ai: bool) -> int:
             ok, message = cls.available()
             print(f"{title:<15}{name}: {'ready' if ok else message}")
     print(f"ffmpeg         {'found' if shutil.which('ffmpeg') else 'not found, needed only to import files'}")
-    if allow_ai and (cls := plugins.load("providers").get(config["provider"])):
-        ok, message = cls(config.all()).check()
+    if allow_ai and config["provider"] in plugins.load("providers"):
+        ok, message = plugins.create("providers", config["provider"], config.all()).check()
         print(f"AI model       {'ready' if ok else message}")
     return 0
 

@@ -178,6 +178,16 @@ export async function send(path, force = false) {
   if (result.open_url) location.href = result.open_url;
 }
 
+/** Fetch a file, which needs the key, and hand it to the browser. */
+export async function download(path) {
+  const response = await fetch(`/api/${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem("jotalong-token") || ""}` } });
+  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || "That did not work.");
+  const name = response.headers.get("content-disposition")?.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+  const link = h("a", { href: URL.createObjectURL(await response.blob()), download: name ? decodeURIComponent(name) : "" });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
 export function editor(path, markdown, body, done) {
   const area = h("textarea", { className: "editor", value: markdown, spellcheck: true });
   area.setAttribute("aria-label", "Note in Markdown");

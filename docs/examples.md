@@ -9,7 +9,7 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 **Jump to:** [linked lessons](#1-lessons-that-know-about-each-other) · [screen](#2-what-was-on-the-screen) ·
 [commands and code](#3-commands-scripts-and-configuration) · [course guide](#4-a-guide-for-the-whole-course) ·
 [library and search](#5-find-anything-again) · [learning page](#6-learn-with-the-video) ·
-[glossary and concept map](#7-one-glossary-and-a-concept-map) · [lab](#8-a-lab-from-a-lesson) · [with AI](#what-ai-adds)
+[glossary and concept map](#7-one-glossary-and-a-concept-map) · [lab](#8-a-lab-from-a-lesson) · [documents](#9-documents-for-a-course) · [with AI](#what-ai-adds)
 
 **Open the full notes:**
 
@@ -20,7 +20,7 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 | Kubernetes | [Guide](../examples/model-free/Kubernetes%20for%20Developers/Course%20guide.md) | [Deployments and services](../examples/model-free/Kubernetes%20for%20Developers/Lesson%2002%20-%20Deployments%20and%20Services.md) |
 | AWS | | [Containers on EKS](../examples/model-free/AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md) |
 
-Sections 1 to 5 and 8 were made **without AI**. With AI you get all of this too, plus [what AI adds](#what-ai-adds).
+Sections 1 to 5, 8 and 9 were made **without AI**. With AI you get all of this too, plus [what AI adds](#what-ai-adds).
 
 ## 1. Lessons that know about each other
 
@@ -131,6 +131,23 @@ kubectl delete -f deployment.yaml
 
 The lesson *Finding Open Ports* scans `192.168.56.10` and closes a port. Its lab says that the address is the instructor's, that you may only
 scan systems you have permission for, and that `sudo ufw delete deny 23/tcp` opens the port again.
+
+## 9. Documents for a course
+
+Ask for a document, and it is written from the notes of the whole course. You choose what kind:
+
+![The list of documents for the Kubernetes course](images/documents.png)
+
+This is a handbook. One chapter was edited and another can be renewed:
+
+![A handbook with its chapters and the buttons of each](images/document.png)
+
+And one page of it as a PDF:
+
+![A page of the handbook as a PDF](images/document-pdf.png)
+
+The files as they are downloaded: [handbook as a web page](../examples/documents/Kubernetes%20handbook.html), [as a
+PDF](../examples/documents/Kubernetes%20handbook.pdf), and the [cheat sheet of the cyber security course](../examples/documents/Cyber%20security%20cheat%20sheet.md).
 
 ## What AI adds
 

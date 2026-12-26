@@ -4,14 +4,16 @@ New here? Start with [How to run JotAlong](../RUNNING.md). To see what you will 
 
 **Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
 [shorter notes](#length-timestamps-and-screenshots) · [learn with the video](#learn-with-the-video) · [test yourself](#test-yourself) ·
-[course guides](#course-guides-and-the-library) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
-[with AI](#set-up-ai) · [import a file](#import-a-file) · [problems](#when-something-is-wrong)
+[course guides](#course-guides-and-the-library) · [documents](#documents) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
+[with AI](#set-up-ai) · [import a file](#import-a-file) · [command line](#the-command-line) · [plugins](#plugins) · [problems](#when-something-is-wrong)
 
 ## Start JotAlong
 
 JotAlong must be running while you watch. Open the project folder and start the file for your computer: **Start on Windows.bat**,
 **Start on Mac.command** or `./start-on-linux.sh`. Type `1` for notes without AI or `2` for notes with AI. Both use the same lessons and
 settings, so you can switch at any time.
+
+To open it like any other program, or to start it with your computer, see [Without the window](../RUNNING.md#without-the-window).
 
 You can also [start it with a command](../RUNNING.md#start-it-with-a-command-instead).
 
@@ -332,6 +334,45 @@ The first page lists the terms that lead to most others, and names that your les
 
 The map comes from the words of the explanations. So a term without a connection may still have one that no lesson said in its explanation.
 
+## Documents
+
+**Documents** in the menu writes a document from all notes of a course, in seconds. It works without AI. Choose a course, then what you want:
+
+| Document | What is in it |
+| --- | --- |
+| **Handbook** | The whole course as one book: an introduction, a chapter for each lesson, and a glossary |
+| **Cheat sheet** | Every command of the course in one place, by program, with what it does |
+| **Configuration reference** | Every configuration file and script in its fullest version, and what the lessons say about it |
+| **Troubleshooting guide** | Problems and errors from the lessons, what was said to do, and how to check a result |
+| **Architecture** | The diagrams of the course with the parts they name, and how the pieces belong together |
+| **Lab manual** | The labs of all lessons in order, with what you need, checks and clean-up |
+| **Revision notes** | For the evening before an exam: the main points, the terms and questions with answers, by lesson |
+
+If the notes hold nothing for a document, JotAlong says so instead of writing an empty one.
+
+![A handbook with its chapters](images/document.png)
+
+**Change what you like.** Every chapter has **Edit**. JotAlong never replaces a chapter that you changed, unless you press **Write again from my
+notes** and say yes.
+
+**When your notes change,** the document says which chapters are behind:
+
+- **Renew** writes that one chapter again. Nothing else changes.
+- **Bring it up to date** renews all of them and adds chapters for new lessons. Chapters that you changed stay as they are.
+- **Earlier versions** keeps the last 20 texts of a chapter, yours too, and goes back to any of them.
+
+**Take it with you.** Choose a file format and press **Download**:
+
+| Format | Good for |
+| --- | --- |
+| **Web page (HTML)** | One file with its pictures inside, for any browser |
+| **PDF** | Printing. JotAlong lets Edge, Chrome, Brave or Chromium make it, in the background and without the internet |
+| **Markdown** | Other programs, without pictures |
+| **ZIP** | Markdown, web page, pictures, and the files of the course |
+
+**Save to notes app** puts the document into your notes folder. **This never happens by itself.** On a lesson, **Save as PDF** makes a PDF of
+that note alone.
+
 ## Use Obsidian
 
 1. In the dashboard, open **Settings** and set **Notes app** to **Obsidian**.
@@ -398,8 +439,12 @@ the part above **My notes**, does writing it again make a new note in the usual 
 ## Set up AI
 
 1. Install [Ollama](https://ollama.com/download).
-2. Download a model: `ollama pull qwen3.5:4b`. See [hardware](hardware.md) for which one fits your computer.
-3. Start JotAlong and type `2`. Open **Settings** and press **Save and test the model**.
+2. Start JotAlong and type `2`. Open **Settings** and press **Show the models on this computer**.
+3. Press **Download** next to a model. JotAlong tells you when one wants more memory than you have. See also [hardware](hardware.md).
+4. When it is ready, press **Use**, then **Save and test the model**.
+
+A download goes on when you close the page. **Stop** keeps what you have, and the next try goes on from there. **Remove** frees the space again.
+`ollama pull qwen3.5:4b` in a terminal does the same.
 
 To describe diagrams too, enter the same model under **Model for describing screenshots**. Without a graphics card this adds
 about a minute per picture.
@@ -430,6 +475,50 @@ uv run --package jotalong-basic --extra ocr jotalong import lecture.mp4 --course
 
 This needs `ffmpeg`. Subtitles with the same name beside the video are used automatically. A `.vtt` or `.srt` file works alone too.
 
+## The command line
+
+Everything important also works in a terminal. Open one in the `jotalong` folder and put this before each command. With AI, use `jotalong-ai` in both places:
+
+```bash
+uv run --package jotalong-basic --extra ocr jotalong list
+```
+
+| Command | What it does |
+| --- | --- |
+| `list`, `list --course aws` | Your lessons with their numbers |
+| `show 12`, `show phishing` | Prints a note. A part of the title is enough |
+| `search security group` | Finds words in notes, transcripts, code and screens |
+| `ask what is a pod` | The parts of your notes that answer it |
+| `write 12` | Writes a note again |
+| `export 12 --as pdf --to note.pdf` | A note as a file |
+| `document "Cloud Security" handbook --as pdf` | A document about a course as a file. `--update` first renews what changed |
+| `lab 12 --to folder` | The lab of a lesson as a folder |
+| `import lecture.mp4` | Takes notes from a file |
+| `settings`, `settings timestamps on` | Shows or changes settings |
+| `models`, `models get qwen3.5:4b` | AI models: shows, downloads (`get`) and removes (`remove`) them |
+| `plugins`, `plugins add folder` | Parts that are installed, and adding one |
+| `check`, `check --repair` | Looks whether your data is whole |
+| `backup`, `restore file.zip` | Saves everything, or goes back |
+| `shortcut`, `shortcut --login` | Adds JotAlong to your programs, or starts it with the computer. `--remove` takes it out |
+| `doctor`, `api` | What is missing, and the address and key for a script |
+
+`list`, `search`, `ask`, `plugins`, `models` and `check` also take `--json`, for scripts. Its fields stay the same in every 1.x version. An existing file is
+never overwritten. Commands that change something, such as `write`, ask you to stop JotAlong first.
+
+Scripts can also use the [API](development/api.md).
+
+## Plugins
+
+A plugin adds a notes app, a kind of document, a file format or another part. **It is a program and can do all that you can do on this
+computer, so add only what you trust.** Stop JotAlong, then:
+
+```bash
+uv run --package jotalong-basic --extra ocr jotalong plugins add C:\path\to\plugin
+```
+
+It is then listed under **Plugins** in the settings, with its own settings if it has any. `plugins remove its-name` takes it out. You can
+[write one yourself](development/plugins.md) with a few lines of Python.
+
 ## Backups
 
 **Settings** has **Save a backup**. It puts lessons, notes, screenshots and settings into one file, in the `backups` folder of the data
@@ -438,10 +527,13 @@ folder that is shown at the end of the settings page. Copy that file to another 
 **Go back to a backup** takes such a file. It is used when you start JotAlong the next time. What you had until then is moved to the
 `backups` folder, not deleted. When an update changes the database, JotAlong saves a copy of the old one there first.
 
+**Check my data,** below **Your data** in the settings, looks for damage, lost screenshots and notes that the search misses. It also shows how long the work takes
+on your computer. It deletes nothing.
+
 ## Delete things
 
-**Delete** on a lesson removes its transcript, screenshots and note from JotAlong. Exported notes stay in your notes app. To remove
-everything, delete the folder shown at the end of the settings page.
+**Delete** on a lesson removes its transcript, screenshots and note from JotAlong. Exported notes and documents stay. To remove
+everything, first untick both boxes under **Starting JotAlong**, then delete the folder shown at the end of the settings page.
 
 ## When something is wrong
 

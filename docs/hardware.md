@@ -11,6 +11,8 @@ Without AI, JotAlong runs on almost any computer. With AI, it is comfortable wit
 | 16 GB of memory and a graphics card with 6 to 8 GB, or a recent Apple computer | `qwen3.5:4b` |
 | Graphics card with 12 GB or more | `qwen3.5:9b`, or a larger model |
 
+Under **Settings**, **Show the models on this computer** compares the memory of your computer with what a model wants, and downloads the one you choose.
+
 These are recommendations based on the size of each model. Only the two smaller models were tried, and only without a graphics card.
 
 ## What was measured

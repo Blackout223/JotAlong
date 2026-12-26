@@ -129,7 +129,7 @@ def test_a_database_of_0_2_is_upgraded(app):
     db = sqlite3.connect(app.store.path)
     db.executescript(
         "DROP TABLE reviews; DROP TABLE exams; DROP TABLE corrections; DROP TABLE consents;"
-        " DROP TABLE vectors; DROP TABLE practised; DROP TABLE scores; ALTER TABLE lessons DROP COLUMN teacher; PRAGMA user_version = 2;"
+        " DROP TABLE vectors; DROP TABLE practised; DROP TABLE scores; DROP TABLE chapter_versions; DROP TABLE chapters; DROP TABLE document_exports; DROP TABLE documents; DROP TABLE timings; DROP TABLE numbers; ALTER TABLE lessons DROP COLUMN teacher; PRAGMA user_version = 2;"
     )
     db.close()
     store = type(app.store)(app.home)

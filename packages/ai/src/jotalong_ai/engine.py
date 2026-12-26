@@ -64,12 +64,15 @@ class AiEngine:
     def __init__(self, settings: dict[str, Any]) -> None:
         self.settings = settings
 
+    def _provider(self) -> Any:
+        return plugins.create("providers", self.settings["provider"], self.settings)
+
     def generate(self, data: LessonData, progress: Any = None) -> Note:
         rules = RulesEngine(self.settings).generate(data)
         provider_class = plugins.load("providers").get(self.settings["provider"])
         if provider_class is None:
             return _fall_back(rules, f"The AI service {self.settings['provider']} is not installed.")
-        provider = provider_class(self.settings)
+        provider = self._provider()
         ready, message = provider.check()
         if not ready:
             return _fall_back(rules, message)
@@ -283,7 +286,7 @@ class AiEngine:
         provider_class = plugins.load("providers").get(self.settings["provider"])
         if provider_class is None:
             raise ProviderError(f"The AI service {self.settings['provider']} is not installed.")
-        provider = provider_class(self.settings)
+        provider = self._provider()
         ready, message = provider.check()
         if not ready:
             raise ProviderError(message)
@@ -316,7 +319,7 @@ class AiEngine:
             raise ProviderError("This AI service cannot search by meaning.")
         model = self.settings["search_model"].strip()
         before = next((p[questions] for name, p in prompts.SEARCH_PREFIXES.items() if name in model.lower()), "")
-        return provider_class(self.settings).embed([before + t for t in texts], model)
+        return self._provider().embed([before + t for t in texts], model)
 
     def practice(self, data: LessonData, note: Note) -> Practice:
         written = _written(note)
@@ -426,7 +429,7 @@ class AiEngine:
         provider_class = plugins.load("providers").get(self.settings["provider"])
         reason = f"The AI service {self.settings['provider']} is not installed."
         if provider_class is not None:
-            provider = provider_class(self.settings)
+            provider = self._provider()
             ready, reason = provider.check()
             if ready:
                 try:

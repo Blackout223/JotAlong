@@ -18,8 +18,9 @@ from .corrections import correct
 from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine, Scenario
 from .timeline import merge_ranges, merge_sources, only_watched
 
+KEPT_TIMINGS = 500
 NTH_VIDEO = "#video="  # in the key of a lesson: the second and later videos of one page
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 SCHEMA = """
 CREATE TABLE courses (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
@@ -106,6 +107,30 @@ CREATE TABLE scores (
   id INTEGER PRIMARY KEY, exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
   taken TEXT NOT NULL, "right" INTEGER NOT NULL, asked INTEGER NOT NULL
 );
+CREATE TABLE documents (
+  id INTEGER PRIMARY KEY, course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+  times INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, updated TEXT NOT NULL, UNIQUE (course_id, kind)
+);
+CREATE TABLE chapters (
+  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+  key TEXT NOT NULL, position INTEGER NOT NULL, title TEXT NOT NULL, made TEXT NOT NULL, text TEXT NOT NULL,
+  updated TEXT NOT NULL, UNIQUE (document_id, key)
+);
+CREATE TABLE chapter_versions (
+  id INTEGER PRIMARY KEY, chapter_id INTEGER NOT NULL REFERENCES chapters(id) ON DELETE CASCADE,
+  text TEXT NOT NULL, edited INTEGER NOT NULL, saved TEXT NOT NULL
+);
+CREATE TABLE document_exports (
+  document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, destination TEXT NOT NULL,
+  target TEXT NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL,
+  PRIMARY KEY (document_id, destination)
+);
+CREATE TABLE timings (
+  id INTEGER PRIMARY KEY, work TEXT NOT NULL, seconds REAL NOT NULL, size REAL NOT NULL, at TEXT NOT NULL
+);
+CREATE TABLE numbers (
+  name TEXT PRIMARY KEY, last INTEGER NOT NULL
+);
 CREATE INDEX cues_lesson ON cues(lesson_id, start);
 CREATE INDEX frames_lesson ON frames(lesson_id, t);
 CREATE VIRTUAL TABLE search USING fts5(text, lesson_id UNINDEXED, kind UNINDEXED, t UNINDEXED);
@@ -146,9 +171,11 @@ class Store:
     def _upgrade(self, version: int) -> None:
         """Version 2 added course guides, and code and screen text to the search. Version 3 added reviews and exams,
         version 4 corrections and the number of misses, version 5 the teacher of a lesson, permissions to send a course
-        to an AI service, and vectors for the search by meaning, and version 6 finished steps of labs and exam scores.
+        to an AI service, and vectors for the search by meaning, version 6 finished steps of labs and exam scores, and
+        version 7 documents with their chapters, how long work took, and the numbers that were given out.
         """
         came = {2: r"guide\w*", 3: "reviews|exams", 4: "corrections", 5: "consents|vectors", 6: "practised|scores"}
+        came[7] = r"documents|chapters|chapter_versions|document_exports|timings|numbers"
         added = "|".join(names for number, names in came.items() if number > version)
         tables = "".join(re.findall(rf"CREATE TABLE (?:{added}) \(.*?\n\);\n", SCHEMA, re.S))
         if version == 3:
@@ -189,6 +216,17 @@ class Store:
     def rows(self, sql: str, *args: Any) -> list[dict[str, Any]]:
         return [dict(r) for r in self.db.execute(sql, args).fetchall()]
 
+    def _number(self, table: str) -> int:
+        """The next number for a lesson or a screenshot. SQLite would give the one of a deleted lesson again, and what
+        the person wrote about that lesson in a document would then lead to another one."""
+        used = self.rows(
+            f"SELECT MAX(COALESCE((SELECT MAX(id) FROM {table}), 0),"  # noqa: S608 - only our own names
+            " COALESCE((SELECT last FROM numbers WHERE name = ?), 0)) AS last",
+            table,
+        )[0]["last"]
+        self.run("INSERT OR REPLACE INTO numbers (name, last) VALUES (?, ?)", table, used + 1)
+        return used + 1
+
     # Lessons
 
     def _course_id(self, name: str) -> int | None:
@@ -207,8 +245,9 @@ class Store:
             row = self.db.execute("SELECT id, renamed FROM lessons WHERE key = ?", (info["key"],)).fetchone()
             if row is None:
                 return self.run(
-                    "INSERT INTO lessons (key, course_id, number, title, url, platform, duration, language,"
-                    " time_link, created, updated, teacher) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO lessons (id, key, course_id, number, title, url, platform, duration, language,"
+                    " time_link, created, updated, teacher) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    self._number("lessons"),
                     info["key"],
                     course,
                     info.get("number"),
@@ -320,7 +359,18 @@ class Store:
         shutil.rmtree(self.media / str(int(lesson_id)), ignore_errors=True)
 
     def forget_empty_courses(self) -> None:
-        self.run("DELETE FROM courses WHERE id NOT IN (SELECT course_id FROM lessons WHERE course_id > 0)")
+        """A course without lessons goes, but never together with a guide or a document that the person changed."""
+        self.run(
+            "DELETE FROM courses WHERE id NOT IN (SELECT course_id FROM lessons WHERE course_id > 0)"
+            " AND id NOT IN (SELECT course_id FROM guides WHERE edited)"
+            " AND id NOT IN (SELECT d.course_id FROM documents d JOIN chapters c ON c.document_id = d.id"
+            " WHERE c.text <> c.made)"
+        )
+
+    def took(self, work: str, seconds: float, size: float = 0) -> None:
+        """Remember how long something took, on this computer only. `size` is in minutes of video, or 0."""
+        self.run("INSERT INTO timings (work, seconds, size, at) VALUES (?,?,?,?)", work, seconds, size, now())
+        self.run("DELETE FROM timings WHERE id <= (SELECT MAX(id) FROM timings) - ?", KEPT_TIMINGS)
 
     # Courses
 
@@ -428,14 +478,11 @@ class Store:
         return [(r["start"], r["end"]) for r in rows]
 
     def add_frame(self, lesson_id: int, t: float, path: str, phash: str, reason: str) -> int:
-        return self.run(
-            "INSERT INTO frames (lesson_id, t, path, hash, reason) VALUES (?,?,?,?,?)",
-            lesson_id,
-            t,
-            path,
-            phash,
-            reason,
-        ).lastrowid
+        with self._write:
+            return self.run(
+                "INSERT INTO frames (id, lesson_id, t, path, hash, reason) VALUES (?,?,?,?,?,?)",
+                *(self._number("frames"), lesson_id, t, path, phash, reason),
+            ).lastrowid
 
     def frame_hashes(self, lesson_id: int) -> list[str]:
         return [r["hash"] for r in self.rows("SELECT hash FROM frames WHERE lesson_id = ?", lesson_id)]

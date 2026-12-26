@@ -279,7 +279,7 @@ def test_a_database_of_version_one_is_upgraded(tmp_path):
     import re
 
     old = re.sub(
-        r"CREATE TABLE (?:guide\w*|reviews|exams|corrections|consents|vectors|practised|scores) .*?\n\);\n",
+        r"CREATE TABLE (?:guide\w*|reviews|exams|corrections|consents|vectors|practised|scores|documents|chapters|chapter_versions|document_exports|timings|numbers) .*?\n\);\n",
         "",
         SCHEMA,
         flags=re.S,

@@ -16,17 +16,17 @@ class GuideRenderer:
         guide = self.guide
         out = [f"# {esc(guide.course)}: course guide", self._header()]
         for heading, body in (
-            ("Overview", self._overview()),
-            ("Themes", self._themes()),
-            ("Lessons", self._lessons()),
-            ("Key concepts", self._concepts()),
+            ("Overview", self.overview_text()),
+            ("Themes", self.themes_text()),
+            ("Lessons", self.lessons_text()),
+            ("Key concepts", self.concepts_text()),
             ("How the ideas connect", "\n".join(relation_line(r) for r in guide.relations)),
             ("Command reference", self._commands()),
-            ("Scripts and configuration", "\n\n".join(self._code(c) for c in guide.files)),
+            ("Scripts and configuration", "\n\n".join(self.code_text(c) for c in guide.files)),
             ("Diagrams", self._diagrams()),
             ("Important takeaways", self._takeaways()),
             ("Revision questions", self._questions()),
-            ("Tools and technologies", self._tools()),
+            ("Tools and technologies", self.tools_text()),
             ("Links to your other courses", self._other_courses()),
         ):
             if body:
@@ -69,11 +69,11 @@ class GuideRenderer:
         ]
         return "\n".join(lines + [f"> {esc(w)}" for w in guide.warnings])
 
-    def _overview(self) -> str:
+    def overview_text(self) -> str:
         label = {"extra": " *(added by AI)*"}
         return "\n\n".join(f"{esc(i.text)}{label.get(i.origin, '')}" for i in self.guide.overview)
 
-    def _themes(self) -> str:
+    def themes_text(self) -> str:
         out = []
         for theme in self.guide.themes:
             label = " *(added by AI)*" if theme.text.origin == "extra" else ""
@@ -81,7 +81,7 @@ class GuideRenderer:
             out.append(f"### {esc(theme.title)}\n\n{esc(theme.text.text)}{label}\n\nCovered in {covered}.")
         return "\n\n".join(out)
 
-    def _lessons(self) -> str:
+    def lessons_text(self) -> str:
         out = []
         for lesson in self.guide.lessons:
             summary = self.guide.summaries.get(lesson.id)
@@ -89,7 +89,7 @@ class GuideRenderer:
             out.append(f"- {self.link(lesson.id)}{text}")
         return "\n".join(out)
 
-    def _concepts(self) -> str:
+    def concepts_text(self) -> str:
         out = []
         for c in self.guide.concepts:
             label = " *(added by AI)*" if c.definition.origin == "extra" else ""
@@ -102,7 +102,7 @@ class GuideRenderer:
                 out.append(f"    - Builds on {', '.join(f'**{esc(m)}**' for m in c.mentions)}")
         return "\n".join(out)
 
-    def _code(self, entry: GuideCode) -> str:
+    def code_text(self, entry: GuideCode) -> str:
         name = f"**{esc(entry.code.name)}** · " if entry.code.name else ""
         how = "Heard in the audio, so check the spelling, in" if entry.code.origin == "said" else "Shown in"
         source = f"{name}{how} {self.place(entry.place)}"
@@ -112,7 +112,7 @@ class GuideRenderer:
 
     def _commands(self) -> str:
         return "\n\n".join(
-            f"### {esc(program)}\n\n" + "\n\n".join(self._code(c) for c in entries)
+            f"### {esc(program)}\n\n" + "\n\n".join(self.code_text(c) for c in entries)
             for program, entries in self.guide.commands.items()
         )
 
@@ -148,7 +148,7 @@ class GuideRenderer:
         first = "### Across the course, written by AI\n\n" + "\n\n".join(combined) if combined else ""
         return "\n\n".join(x for x in (first, self._by_lesson(groups, "\n\n")) if x)
 
-    def _tools(self) -> str:
+    def tools_text(self) -> str:
         return "\n".join(f"- **{esc(t)}**: {', '.join(map(self.link, ids))}" for t, ids in self.guide.tools.items())
 
     def _other_courses(self) -> str:

@@ -69,13 +69,16 @@ harmful commands cannot be complete.
 | | Without AI (rules) | With AI, you also get |
 | --- | --- | --- |
 | Lesson | Overview, concepts, topics, technical notes, takeaways, questions | Explained in new words, with simpler versions of hard ideas |
+| Documents | Handbook, cheat sheet, configuration reference, troubleshooting guide, architecture, lab manual and revision notes, as HTML, PDF, Markdown or ZIP | The overview and themes of the course guide in the handbook |
 | Course guide | Glossary, command reference, files, diagrams, takeaways, questions and tools, without repeats | Overview, themes, and questions that need several lessons |
 
 The guide is written after the second lesson of a course and updated with every new one, in seconds. With AI, the updates
 also use rules only. The model's part is kept, and the guide says which lessons it does not cover yet. Choose **Write again** on the
 course page to renew it.
 
-**Limits.** The guide is built from what JotAlong found in each lesson, not from changes you made to a lesson note.
+[Documents](user-guide.md#documents) are written only when you ask. Each chapter is renewed by itself, and one that you changed stays until you say otherwise.
+
+**Limits.** The guide and the documents, except for the lesson chapters of the handbook, are built from what JotAlong found in each lesson, not from changes you made to a lesson note.
 
 ## What holds for all four
 
@@ -84,7 +87,7 @@ course page to renew it.
 | Accuracy | Rules copy the slides and shorten the instructor's sentences, without adding statements. AI statements are compared with the lesson, then dropped or labelled "added by AI" when it does not back them |
 | Sources | Every concept, command, file and takeaway names its lesson and time |
 | Original code | Copied by rules. A test checks that a model cannot change a command |
-| Your edits | An edited note or guide is never replaced without asking. In your notes app, text below the last line is never touched |
+| Your edits | An edited note, guide or chapter is never replaced without asking. In your notes app, text below the last line is never touched |
 | No AI in the version without AI | [test_editions.py](../tests/test_editions.py) checks that its code cannot reach a model |
 
 The comparison with the lesson looks at words, names and numbers. It cannot catch a sentence that uses the right words to say

@@ -1133,3 +1133,89 @@ def test_the_dashboard_asks_before_a_course_is_sent(browser, live):
     page.click("text=Whole course")
     page.wait_for_selector("text=Send it to ai.example.com")
     assert pipeline.store.consent(None, pipeline.store.course_of(lesson), "ai.example.com") is False
+
+
+def test_a_document_renews_one_chapter_and_keeps_the_edits_in_another(browser, live):
+    from types import SimpleNamespace
+
+    from test_documents import write
+
+    store = live[2].store
+    app = SimpleNamespace(
+        store=store, lesson=lambda **x: store.open_lesson({"url": "https://learn.test/1", "course": "Kubernetes", **x})
+    )
+    write(app, 1, "Pods", "A Pod holds containers.", term="Pod")
+    write(app, 2, "Services", "A Service gives Pods one address.", term="Service")
+    context, _ = browser()
+    page = pair(context, live)
+    page.reload()
+    page.click("text=Documents")
+    page.get_by_role("button", name="Write the handbook").click()
+    page.wait_for_selector("h1:has-text('Kubernetes: handbook')")
+    page.get_by_role("button", name=re.compile(r"^Edit: .*Pods")).click()
+    page.fill("textarea", "My own words about **Pods**.")
+    page.click("text=Save changes")
+    page.wait_for_selector("strong:text-is('Pods')")
+
+    write(app, 1, "Pods", "A Pod is the smallest unit.", term="Pod")
+    write(app, 2, "Services", "A Service finds Pods by their labels.", term="Service")
+    page.reload()
+    page.wait_for_selector("text=Your notes have moved on")
+    assert "can be renewed, changed by you" in page.inner_text(".contents")
+    page.get_by_role("button", name=re.compile(r"^Renew: .*Services")).click()
+    page.wait_for_selector(".chapter:has-text('by their labels')")
+    assert "My own words about Pods." in page.inner_text("main")
+
+    page.once("dialog", lambda d: d.dismiss())
+    page.get_by_role("button", name=re.compile(r"^Write again from my notes: .*Pods")).click()
+    assert "My own words about Pods." in page.inner_text("main")
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("button", name=re.compile(r"^Write again from my notes: .*Pods")).click()
+    page.wait_for_selector(".chapter:has-text('smallest unit')")
+    page.get_by_role("button", name=re.compile(r"^Earlier versions \(\d\): .*Pods")).click()
+    page.click("summary:has-text('with your changes')")
+    page.locator("details[open] >> text=Go back to this version").click()
+    page.wait_for_selector(".chapter .note:has-text('My own words about Pods.')")
+
+    page.get_by_label("File format").select_option("html")
+    with page.expect_download() as file:
+        page.get_by_role("button", name="Download").click()
+    text = Path(file.value.path()).read_text("utf-8")
+    assert file.value.suggested_filename.endswith(".html") and "by their labels" in text
+
+    page.set_viewport_size({"width": 360, "height": 720})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "it fits on a phone"
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("button", name="Delete", exact=True).click()
+    page.get_by_role("button", name="Write the handbook").wait_for()
+
+
+def test_the_settings_of_a_plugin_and_the_data_check(browser, live, monkeypatch):
+    from jotalong_core.documents.formats import HtmlFormat
+    from jotalong_core.plugins import Setting
+
+    fields = [
+        Setting("width", "Letters on each line", 80),
+        Setting("key", "Door code", secret=True),
+        Setting("on", "Colour", True),
+    ]
+    monkeypatch.setattr(HtmlFormat, "settings_fields", fields, raising=False)
+    context, _ = browser()
+    page = pair(context, live)
+    page.goto(f"{live[0]}/#/settings")
+    page.get_by_label("Letters on each line").fill("60")
+    page.get_by_label("Door code", exact=True).fill("top-secret")
+    page.get_by_label("Colour").uncheck()
+    page.click("text=Save Web page (HTML)")
+    page.wait_for_selector("text=Saved.")
+    config = live[2].config
+    assert config["plugin_settings"]["formats.html"] == {"width": 60, "on": False}
+    assert config["plugin_secrets"]["formats.html"] == {"key": "top-secret"}
+    page.reload()
+    page.wait_for_selector("text=Letters on each line")
+    assert page.get_by_label("Letters on each line").input_value() == "60"
+    assert (
+        "top-secret" not in page.content() and page.get_by_label("Door code", exact=True).input_value() != "top-secret"
+    )
+    page.click("text=Check my data")
+    page.wait_for_selector("text=Everything is whole.")

@@ -231,3 +231,29 @@ table.progress { font-size: 14px; }
 table.progress td { min-width: 110px; }
 table.progress progress { display: block; }
 table.progress small, table.progress a:has(progress) { color: var(--soft); text-decoration: none; }
+
+/* Documents */
+.kinds { list-style: none; padding: 0; }
+.kinds li { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 14px 0; margin: 0; border-bottom: 1px solid var(--line); }
+.kinds a, .kinds strong { font-weight: 600; }
+.kinds p { margin: 2px 0 0; }
+.kinds button { flex: none; }
+.kinds small, .contents small { color: var(--soft); }
+.contents { padding: 0; margin-bottom: 30px; list-style: none; }
+.contents li { margin-bottom: 4px; }
+button.link { padding: 0; border: 0; background: none; color: var(--accent); text-align: left; text-decoration: underline; }
+.chapter { padding-top: 10px; border-top: 1px solid var(--line); margin-top: 34px; }
+.chapter > h2 { margin-top: 14px; font-size: 25px; }
+.chapter > h2:focus { outline: none; }
+.small-bar { margin: 0 0 14px; }
+.versions details { padding: 8px 0; }
+.versions button { margin: 8px 0; }
+.bar select { width: auto; max-width: 100%; }
+.pair { display: flex; gap: 8px; flex: none; }
+.models .now { margin: 10px 0; }
+.models .kinds { margin: 0; }
+.models .ask { margin: 14px 0 0; }
+.system { margin-bottom: 34px; }
+.system .field { margin-bottom: 14px; }
+.plugins { list-style: none; padding: 0; }
+.plugins small { color: var(--soft); }

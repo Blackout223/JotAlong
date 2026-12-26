@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jotalong-core"
-version = "0.10.0"
+version = "1.0.0"
 description = "Shared capture, storage, export and dashboard code for JotAlong. Contains no note engine."
 license = "Apache-2.0"
 requires-python = ">=3.11"
@@ -33,6 +33,21 @@ vosk = "jotalong_core.speech.vosk:VoskTranscriber"
 [project.entry-points."jotalong.ocr"]
 rapidocr = "jotalong_core.ocr.rapid:RapidOcr"
 tesseract = "jotalong_core.ocr.tesseract:TesseractOcr"
+
+[project.entry-points."jotalong.documents"]
+handbook = "jotalong_core.documents.kinds:Handbook"
+cheatsheet = "jotalong_core.documents.kinds:CheatSheet"
+configuration = "jotalong_core.documents.kinds:Configuration"
+troubleshooting = "jotalong_core.documents.kinds:Troubleshooting"
+architecture = "jotalong_core.documents.kinds:Architecture"
+labs = "jotalong_core.documents.kinds:LabManual"
+revision = "jotalong_core.documents.kinds:RevisionNotes"
+
+[project.entry-points."jotalong.formats"]
+html = "jotalong_core.documents.formats:HtmlFormat"
+pdf = "jotalong_core.documents.formats:PdfFormat"
+markdown = "jotalong_core.documents.formats:MarkdownFormat"
+zip = "jotalong_core.documents.formats:ZipFormat"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/jotalong_core"]

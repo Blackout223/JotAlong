@@ -6,8 +6,11 @@ Then take the pictures:     uv run python examples/make_pictures.py /tmp/example
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -15,9 +18,11 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
-from jotalong_core import lab, progress, review, scenarios
-from jotalong_core.config import access_token
+from jotalong_core import lab, plugins, progress, review, scenarios
+from jotalong_core.config import Config, access_token
+from jotalong_core.documents.shelf import Shelf
 from jotalong_core.exams import BUILT_IN
+from jotalong_core.models import Item
 from jotalong_core.server import create_app
 from jotalong_core.storage import Store
 from playwright.sync_api import sync_playwright
@@ -28,6 +33,7 @@ sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
 import make_video  # noqa: E402
 
 OUT = ROOT / "docs" / "images"
+FILES = ROOT / "examples" / "documents"
 # File name, page, heading to scroll to, height
 PICTURES = [
     ("lesson-note", "#/lesson/1", "", 810),
@@ -48,6 +54,8 @@ PICTURES = [
     ("learn", "#/learn/6/108", "", 820),
     ("exam", "#/exam/1", "Services and networking", 560),
     ("mock-exam", "#/mock/1", "", 460),
+    ("documents", "#/documents/3", "", 900),
+    ("document", "#/document/1", "", 1000),
 ]
 
 TEACHERS = {"Kubernetes for Developers": "Ana Ruiz", "AWS for Beginners": "Tom Becker"}  # both made up
@@ -68,6 +76,35 @@ def practise(store: Store) -> None:
                 progress.tick(store, lesson.id, step.key, True)
 
 
+def documents(store: Store, home: Path) -> None:
+    """The files in examples/documents, and a handbook in the middle of somebody's work on it."""
+    config = Config(home)
+    shelf = Shelf(store, config)
+    course = {c["name"]: c["id"] for c in store.courses()}
+    FILES.mkdir(exist_ok=True)
+
+    def save(document: int, kind: str, name: str) -> Path:
+        target = FILES / f"{name}.{kind.replace('markdown', 'md')}"
+        plugins.create("formats", kind, config.all()).write(shelf.finished(document), target)
+        return target
+
+    book = shelf.make(course["Kubernetes for Developers"], "handbook")
+    save(book, "html", "Kubernetes handbook")
+    pdf = save(book, "pdf", "Kubernetes handbook")
+    save(shelf.make(course["Cyber Security Essentials"], "cheatsheet"), "markdown", "Cyber security cheat sheet")
+    if shutil.which("pdftoppm"):
+        one_page = ["pdftoppm", "-png", "-r", "80", "-f", "3", "-l", "3", "-singlefile"]
+        subprocess.run([*one_page, str(pdf), str(OUT / "document-pdf")], check=True)
+    chapters = shelf.view(book)["chapters"]
+    shelf.edit(
+        chapters[0]["id"],
+        "Notes for our team. **Start with Deployments,** and come back to Pods when something breaks.",
+    )
+    lesson, note = store.notes(course["Kubernetes for Developers"])[-1]
+    note.takeaways.append(Item("Keep a rollback command at hand before every rollout.", origin="user"))
+    store.run("UPDATE notes SET data = ? WHERE lesson_id = ?", json.dumps(note.to_dict()), lesson.id)
+
+
 def main(home: Path) -> None:
     store = Store(home)
     for course, teacher in TEACHERS.items():
@@ -82,6 +119,7 @@ def main(home: Path) -> None:
         cka = BUILT_IN["cka"]
         store.run("INSERT INTO exams (name, source, text) VALUES (?,?,?)", cka["name"], cka["source"], cka["text"])
     practise(store)
+    documents(store, home)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

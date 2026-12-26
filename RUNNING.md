@@ -50,7 +50,7 @@ The window asks up to three questions:
 3. **Listen to videos without captions?** Type `y` if you want that. It downloads about 250 MB more.
 
 **For AI,** first install [Ollama](https://ollama.com/download) and open it. The window then offers to download a model, which needs more
-than 8 GB of memory. [Hardware](docs/hardware.md) lists smaller ones. When the dashboard opens, go to **Settings** and press
+than 8 GB of memory. [Hardware](docs/hardware.md) lists smaller ones, and the settings page can download them. When the dashboard opens, go to **Settings** and press
 **Save and test the model**. To have diagrams described too, first enter the same model under **Model for describing
 screenshots**.
 
@@ -84,14 +84,25 @@ The note appears in the dashboard and in `Documents/JotAlong`. To send notes to 
 
 Start the same file again. To stop JotAlong, close its window or press `Ctrl+C` in it.
 
+### Without the window
+
+Open **Settings** in the dashboard and go to **Starting JotAlong**:
+
+- **Add JotAlong to my programs** puts it in the Start menu on Windows, in the Applications folder of your user on a Mac, or among your programs on Linux.
+  It then runs without a window. To stop it, press **Stop JotAlong** in the same place.
+- **Start JotAlong with this computer** lets it wait in the background, so that you never have to think of it.
+
+Both start the version, with or without AI, that you used last from the start file. They need the `jotalong` folder, so do not delete or move it. If you did,
+start the file in its new place once, and they follow. **With AI, Ollama has to run too.** Its app usually starts with your computer.
+
 ## Update to a newer version
 
-1. Close the JotAlong window.
+1. Close the JotAlong window, or press **Stop JotAlong** in the settings.
 2. Download and unzip the new version, and start it from the new folder.
 3. Open `chrome://extensions`, or `brave://extensions` in Brave. Remove the old extension and load the new `extension` folder.
 4. Reload the dashboard and press **Connect**.
 
-Your lessons, notes and settings stay.
+Your lessons, notes, settings and plugins stay. A shortcut follows to the new folder when you start it there.
 
 ## If you used it as AutoNotes or LessonCairn
 
@@ -150,6 +161,8 @@ read commands from the screen there, install [Homebrew](https://brew.sh) and run
 
 **In Brave,** if the button shows a red ! while JotAlong is running, or if no screenshots appear, click the lion icon on the
 course page, turn Shields off for that site and reload it. This has not been tested in Brave itself yet.
+
+Started without a window, JotAlong writes what goes wrong into `jotalong.log` in its data folder, on Windows.
 
 To see what is installed and what is missing, run `uv run --package jotalong-basic --extra ocr jotalong doctor` in the `jotalong` folder.
 

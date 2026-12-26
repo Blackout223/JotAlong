@@ -11,6 +11,8 @@ from typing import Any
 
 from platformdirs import user_data_dir, user_documents_dir
 
+from .plugins import HIDDEN, fields_of, load
+
 DEFAULTS: dict[str, Any] = {
     "engine": "rules",
     "language": "en",
@@ -46,12 +48,14 @@ DEFAULTS: dict[str, Any] = {
     "vision_model": "",  # empty turns screenshot descriptions off
     "search_model": "",  # finds parts by their meaning. Empty means by words only.
     "allow_external": False,
+    "plugin_settings": {},  # what plugins added, by "group.name". See plugins.py
+    "plugin_secrets": {},
 }
 OLD_NAMES = ("LessonCairn", "AutoNotes")  # what the app was called in December 2026, newest first
 PATHS = {"notes_dir", "obsidian_vault", "logseq_graph", "path_template", "attachments_template"}
 FORMAT = "format"  # in the settings file: the version of JotAlong that it follows, as 5 for 0.5.0 and 6 for 0.5.1
-SECRET_KEYS = {"joplin_token", "provider_key"}
-HIDDEN = "••••••"
+SECRET_KEYS = {"joplin_token", "provider_key", "plugin_secrets"}
+OF_PLUGINS = {"plugin_settings", "plugin_secrets"}  # not shown with the others, and changed with update_plugin
 
 
 def data_dir() -> Path:
@@ -104,11 +108,12 @@ class Config:
         return self.all()[key]
 
     def public(self) -> dict[str, Any]:
-        return {k: (HIDDEN if v else "") if k in SECRET_KEYS else v for k, v in self.all().items()}
+        shown = {k: v for k, v in self.all().items() if k not in OF_PLUGINS}
+        return {k: (HIDDEN if v else "") if k in SECRET_KEYS else v for k, v in shown.items()}
 
     def update(self, changes: dict[str, Any]) -> None:
         for key, value in changes.items():
-            if key not in DEFAULTS:
+            if key not in DEFAULTS or key in OF_PLUGINS:
                 raise ValueError(f"unknown setting: {key}")
             if key == "note_length" and value not in ("short", "full"):
                 raise ValueError("note_length must be short or full")
@@ -122,9 +127,25 @@ class Config:
                 raise ValueError(f"{key} must be {type(DEFAULTS[key]).__name__}")
         # "Copy as path" in Windows puts quotes around a path.
         changes = {k: v.strip().strip("\"'").strip() if k in PATHS else v for k, v in changes.items()}
+        self._save({k: v for k, v in changes.items() if not (k in SECRET_KEYS and v == HIDDEN)})
+
+    def _save(self, changes: dict[str, Any]) -> None:
         with self._lock:
-            self._values.update({k: v for k, v in changes.items() if not (k in SECRET_KEYS and v == HIDDEN)})
+            self._values.update(changes)
             _write_private(self.path, json.dumps({**self._values, FORMAT: 6}, indent=2, ensure_ascii=False))
+
+    def update_plugin(self, group: str, name: str, changes: dict[str, Any]) -> None:
+        """Change what a plugin added to the settings. A hidden secret that comes back unchanged stays as it is."""
+        fields = {f.key: f for f in fields_of(load(group).get(name))}
+        parts = {part: dict(self[part].get(f"{group}.{name}", {})) for part in OF_PLUGINS}
+        for key, value in changes.items():
+            if key not in fields:
+                raise ValueError(f"unknown setting: {key}")
+            if problem := fields[key].problem(value):
+                raise ValueError(problem)
+            if not (fields[key].secret and value == HIDDEN):
+                parts["plugin_secrets" if fields[key].secret else "plugin_settings"][key] = value
+        self._save({part: {**self[part], f"{group}.{name}": values} for part, values in parts.items()})
 
     @property
     def notes_dir(self) -> Path:

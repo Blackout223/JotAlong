@@ -1,5 +1,6 @@
 /** The dashboard. No framework and no build step: each page is a file in `pages`, and this one chooses. */
 import { coursePage } from "./pages/course.js";
+import { documentPage, documentsPage } from "./pages/documents.js";
 import { examPage, examsPage } from "./pages/exams.js";
 import { home } from "./pages/home.js";
 import { keyPage } from "./pages/key.js";
@@ -34,6 +35,8 @@ async function route() {
     else if (page === "learn") await learnPage(Number(arg), Number(number));
     else if (page === "map") await mapPage(decodeURIComponent(arg));
     else if (page === "course") await coursePage(Number(arg));
+    else if (page === "documents") await documentsPage(Number(arg));
+    else if (page === "document") await documentPage(Number(arg));
     else if (page === "test") await testPage(["course", "weak"].includes(arg) ? arg : "lesson", Number(number));
     else if (page === "lab") await labPage(Number(arg));
     else if (page === "scenarios") await scenarioPage(arg === "course" ? "course" : "lesson", Number(number));

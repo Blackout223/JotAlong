@@ -74,11 +74,11 @@ def test_live_notes_are_only_made_again_when_something_changed(app, monkeypatch)
     app.store.add_cues(lesson, [Cue(n * 5, n * 5 + 5, x) for n, x in enumerate(TALK)])
     app.store.add_watched(lesson, [(0, 20)])
     first = app.pipeline.draft(lesson)
-    engines = app.pipeline.engines
-    monkeypatch.setattr(app.pipeline, "engines", lambda: pytest.fail("nothing changed"))
+    engines = app.pipeline._engine
+    monkeypatch.setattr(app.pipeline, "_engine", lambda _: pytest.fail("nothing changed"))
     assert app.pipeline.draft(lesson) == first
     asked = []
-    monkeypatch.setattr(app.pipeline, "engines", lambda: asked.append(1) or engines())
+    monkeypatch.setattr(app.pipeline, "_engine", lambda name: asked.append(name) or engines(name))
     app.store.add_watched(lesson, [(20, 200)])
     assert app.pipeline.draft(lesson) and asked
 

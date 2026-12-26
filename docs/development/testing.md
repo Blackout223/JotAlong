@@ -18,6 +18,9 @@
 | `test_meaning` | Search by meaning, and that it stays on this computer | A fake model |
 | `test_corrections` | Misheard words, weak spots, mock exams, the size of screenshots | |
 | `test_recovery` | Live, Review and Complete, a killed app, backups, what arrives twice | |
+| `test_documents` | Every kind of document, renewing one chapter while edits stay, versions, and that lesson text cannot run in a page | A browser for the PDF |
+| `test_plugins` | The code in the plugin guide, taken from the page. The example is really installed, used and removed | uv |
+| `test_ecosystem` | The API and its example, models, data check, shortcuts on the system it runs on, commands, starting and stopping | A stand-in for Ollama |
 | `test_ai_course` | What a model adds to guides and diagrams, and that inventions are dropped | A fake model |
 | `test_ollama` | A note from a real local model | Ollama |
 | `test_media` | Duplicate and black pictures, reading slides, terminals and YAML | OCR for part of it |
@@ -43,6 +46,8 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 - the learning page with an imported file, a file that is chosen there, and a page that answers like YouTube's player
 - the glossary, the concept map, a question over two courses, and the question before a course is sent
 - a lab with its ticks and its folder, scenarios, and the progress page
+- a document with an edited chapter, a renewed one, an earlier version and a download
+- the settings of a plugin, and the data check
 - recording the sound of a tab
 
 ## Real speech
@@ -83,8 +88,17 @@ Ubuntu 24.04. A lab with OpenSSL, `jq`, Python, a script and a new user was open
 support the fact and the answer, and the model has to pass its own test without knowing the answers. After that, all 8 questions on the same two
 lessons had the right answer, though two of the answers were worded oddly. Each lesson took two to three minutes without a graphics card.
 
+## Models and starting, by hand
+
+A real Ollama downloaded a model of 105 MB from Hugging Face through the code behind the **Download** button, with its progress, and removed it again. Ollama's own library, where the suggested models are, could not be
+reached from the test computer. A name that does not exist and a network that refuses give Ollama's own reason.
+
+On Linux, the shortcut and the start with the computer were written, JotAlong was started twice and stopped with the button. On Windows and Mac, the tests write, read
+and remove them, but nobody has logged in again or clicked the shortcut there yet.
+
 ## What is not covered
 
+- **Clicking a shortcut, and logging in again, on Windows and Mac.**
 - **Real course sites.** They need accounts, change without notice, and may not be automated. Try them by hand before a release.
 - **Real Joplin, Logseq and Obsidian.** Files and API calls are checked against their documentation.
 - **Whisper with its real model.** The tests use a stand-in. Import a video without captions to try the real one.

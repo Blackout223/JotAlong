@@ -230,7 +230,7 @@ def _flat(code: str) -> str:
 # Files
 
 
-def _path(name: str) -> str:
+def safe_path(name: str) -> str:
     """The name of a file inside the lab. A name from a video can never leave the folder."""
     parts = [safe_name(x) for x in re.split(r"[/\\]", name) if x.strip(" .") and not x.endswith(":")]
     # Dockerfile and .env keep the names that programs look for.
@@ -241,20 +241,21 @@ def _path(name: str) -> str:
 
 def _files(note: Note) -> list[tuple[Code, LabFile]]:
     used = [m for c in note.commands for m in _FILE.findall(c.code)]
-    named = {_path(c.name) for c in note.snippets if c.name}
+    named = {safe_path(c.name) for c in note.snippets if c.name}
     out: list[tuple[Code, LabFile]] = []
     taken: set[str] = set()
     for n, item in enumerate(note.snippets, 1):
         ending = _ENDINGS.get(item.lang, "txt")
         guessed = ""
         if item.name:
-            name = _path(item.name)
+            name = safe_path(item.name)
         elif item.lang == "dockerfile":
             name = "Dockerfile"
             guessed = "The screen showed no name for this file."
         else:
             alike = "|".join(("ya?ml",) if ending == "yaml" else (ending,))
-            free = [x for x in dict.fromkeys(map(_path, used)) if re.search(rf"\.(?:{alike})$", x) and x not in named]
+            paths = dict.fromkeys(map(safe_path, used))
+            free = [x for x in paths if re.search(rf"\.(?:{alike})$", x) and x not in named]
             alone = sum(not s.name and s.lang == item.lang for s in note.snippets) == 1
             if len(free) == 1 and alone:
                 name = free[0]
@@ -456,7 +457,7 @@ def build_lab(lesson: Lesson, note: Note, course: Iterable[tuple[Lesson, Note]] 
     have = {f.name.lower() for f in lab.files}
     made = set(re.findall(r"(?:>|--?o(?:ut(?:put)?)?[= ]|-O|touch|nano|vim?)\s*([\w./-]+)", everything))
     for name in dict.fromkeys(x for c in [*commands, *scripts] for x in _FILE.findall(c.code)):
-        if _path(name).lower() not in have and name not in made:
+        if safe_path(name).lower() not in have and name not in made:
             other = next((x for x, n in course if x.id != lesson.id and any(s.name == name for s in n.snippets)), None)
             lab.missing.append(Missing(name, other.id, other.title) if other else Missing(name))
     return lab
@@ -465,7 +466,8 @@ def build_lab(lesson: Lesson, note: Note, course: Iterable[tuple[Lesson, Note]] 
 # The folder
 
 
-def readme(lab: Lab, lesson: Lesson, note: Note, times: bool = False) -> str:
+def readme(lab: Lab, lesson: Lesson, note: Note, times: bool = False, whole: bool = False) -> str:
+    """The page of a lab. `whole` puts the files into the text, for a book that has no folder beside it."""
     out = [f"# Lab: {esc(lab.title)}"]
     source = (
         f"From the lesson [{esc(lesson.title)}]({lesson.url})" if lesson.url.startswith("http") else "From a lesson"
@@ -477,7 +479,9 @@ def readme(lab: Lab, lesson: Lesson, note: Note, times: bool = False) -> str:
     out += [f"**{esc(x)}**" for x in lab.careful]
     out.append("## Before you begin")
     before = [*lab.needs]
-    if lab.files:
+    if whole:
+        before.append("Make an empty folder and open a terminal in it. The steps say which files to save there.")
+    elif lab.files:
         before.append(f"The files of the lesson are in the folder `{FILES}`. Open a terminal there.")
     else:
         before.append("Make an empty folder and open a terminal in it.")
@@ -488,7 +492,7 @@ def readme(lab: Lab, lesson: Lesson, note: Note, times: bool = False) -> str:
     if lab.missing:
         out.append("**Missing:** the commands use files that this lesson did not show.")
         out.append("\n".join(f"- {missing_text(x)}" for x in lab.missing))
-    if lab.packages is not None:
+    if lab.packages is not None and not whole:
         out += [
             "### A safe place to try it",
             "With Docker, this opens a small Linux that has the programs of this lab and sees only the folder"
@@ -504,12 +508,14 @@ def readme(lab: Lab, lesson: Lesson, note: Note, times: bool = False) -> str:
             out.append(f"### {esc(topic)}")
         when = f" ({stamp_link(lesson, step.t)})" if times and step.t is not None else ""
         body = step.body
-        if step.kind == "file":  # the file itself is in the folder
+        if whole:
+            body = body.replace(f"In the lab folder this is `{FILES}/", "Save this as `")
+        if step.kind == "file" and not whole:  # the file itself is in the folder
             body = body.replace(f"\n\n{fence(step.code, _lang(step, note))}", "", 1)
         out += [f"**Step {n}. {step.title}**{when}", body]
     if note.practice:
         out += ["## One more task", practice_text(note.practice)]
-    out += ["## Clean up", clean_text(lab)]
+    out += ["## Clean up", clean_text(lab, whole)]
     return "\n\n".join(out) + "\n"
 
 
@@ -522,7 +528,7 @@ def _lang(step: Step, note: Note) -> str:
     return next((c.lang for c in note.snippets if c.code == step.code), "")
 
 
-def clean_text(lab: Lab) -> str:
+def clean_text(lab: Lab, whole: bool = False) -> str:
     out = []
     if lab.clean:
         out.append("Do this in order, the last thing first. The commands delete things, so read them.")
@@ -536,11 +542,11 @@ def clean_text(lab: Lab) -> str:
     if lab.unknown:
         out.append("**JotAlong knows no clean-up for these.** Look at what they made, and take it back yourself:")
         out.append(fence("\n".join(lab.unknown), "bash"))
-    if lab.packages is not None:
+    if lab.packages is not None and not whole:
         out.append("If you used the container, this removes it:\n\n" + fence("docker compose down --rmi local", "bash"))
     if not lab.clean and not lab.unknown:
         out.append("The commands of this lesson only look at things, or work inside this folder.")
-    out.append("At the end, delete this folder.")
+    out.append("At the end, delete the folder of this lab." if whole else "At the end, delete this folder.")
     return "\n\n".join(out)
 
 

@@ -1,10 +1,12 @@
 /** Settings, backups and the other devices. */
 import { connectCard } from "./home.js";
 import { reportButton } from "./lesson.js";
+import { dataBox, modelBox, pluginBox, startBox } from "./system.js";
 import { refreshSide } from "../side.js";
 import { api, app, button, field, h, toast, view } from "../ui.js";
 
 export async function settingsPage() {
+  const mine = ++app.opened;
   const { values, notes_dir, vaults, data_dir } = await api("GET", "settings");
   const inputs = {};
   const pick = h("input", { type: "file", accept: ".zip", hidden: true, onchange: async () => {
@@ -138,7 +140,12 @@ export async function settingsPage() {
       "Off by default. JotAlong then still asks once for each course before it sends anything of it to the address above."),
     field("Model for searching by meaning", text("search_model"),
       "Leave empty to search by words only. With embeddinggemma, Ask your notes also finds parts that use other words than your question. " +
-      "To get it, run: ollama pull embeddinggemma. It only works with a model on this computer."),
+      "You can download it below. It only works with a model on this computer."),
+    modelBox((name) => {
+      const key = /embed/.test(name) ? "search_model" : "model";
+      inputs[key].value = name;
+      toast(`${name} is entered as the ${key === "model" ? "model" : "model for searching by meaning"}. Press Save settings to use it.`);
+    }),
     test("provider", "Save and test the model")),
   h("fieldset", {},
     h("legend", {}, "Where notes go"),
@@ -170,5 +177,7 @@ export async function settingsPage() {
   h("div", { className: "bar" }, h("button", { className: "primary" }, "Save settings")),
   reportButton());
   showDestination();
-  view.replaceChildren(h("h1", {}, "Settings"), connectCard(document.documentElement.dataset.jotalongExtension), form);
+  const [start, plugged] = await Promise.all([startBox(), pluginBox()]);
+  if (mine !== app.opened) return;
+  view.replaceChildren(h("h1", {}, "Settings"), connectCard(document.documentElement.dataset.jotalongExtension), form, start, dataBox(), plugged);
 }

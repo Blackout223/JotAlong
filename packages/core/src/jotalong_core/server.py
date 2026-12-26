@@ -14,6 +14,7 @@ import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -21,17 +22,20 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, ask, backup, exams, lab, mock, progress, review, scenarios
+from . import __version__, ask, backup, exams, health, lab, mock, plugins, progress, review, scenarios
 from .config import Config, access_token
 from .consent import Consent
 from .course import build_library
-from .exporters.base import ExportError
+from .documents.shelf import DocumentError, Shelf
+from .exporters.base import ExportError, safe_name
 from .exporters.obsidian import find_vaults
 from .knowledge import build_knowledge
 from .models import Cue, Lesson, Note, Question
+from .models_here import Models
 from .pipeline import NoteError, Pipeline
 from .render import anki, practice_text
 from .risk import warning
+from .startup import Startup
 from .storage import Store, now
 from .timeline import clean_text
 
@@ -127,6 +131,11 @@ class QuestionIn(BaseModel):
     answer: bool = False  # let the AI model write an answer from what was found
 
 
+class DocumentIn(BaseModel):
+    course: int
+    kind: str = Field(min_length=1, max_length=60)
+
+
 class LookIn(BaseModel):
     length: Literal["short", "full"]
     timestamps: bool
@@ -138,12 +147,19 @@ def _older(made_with: str) -> bool:
 
 
 def create_app(
-    home: Path, edition: str, port: int, overrides: dict[str, Any] | None = None, allow_ai: bool = True
+    home: Path,
+    edition: str,
+    port: int,
+    overrides: dict[str, Any] | None = None,
+    allow_ai: bool = True,
+    startup: Startup | None = None,
 ) -> FastAPI:
+    """`startup` writes shortcuts. The command line puts a function that ends the program into `app.state.stop`."""
     backup.restore_waiting(home)
     config = Config(home, overrides)
     store = Store(home)
     pipeline = Pipeline(store, config, allow_ai)
+    shelf = Shelf(store, config, allow_ai)
     token = access_token(home)
 
     @asynccontextmanager
@@ -156,6 +172,8 @@ def create_app(
         title="JotAlong", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.pipeline = pipeline
+    app.state.stop = None
+    models = Models(config)
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     @app.middleware("http")
@@ -201,6 +219,7 @@ def create_app(
 
     @app.post("/api/capture/lesson")
     def open_lesson(info: LessonIn) -> dict[str, Any]:
+        """Say which lesson is playing. The same `key` always gives the same lesson."""
         capturing()
         values = info.model_dump()
         values["language"] = info.language or config["language"]
@@ -214,6 +233,7 @@ def create_app(
 
     @app.post("/api/capture/{lesson_id}/cues")
     def add_cues(lesson_id: int, body: CuesIn) -> dict[str, int]:
+        """Add captions with their times. A line that is there already is not added twice."""
         capturing()
         need(lesson_id)
         cues = [Cue(c.start, c.end, clean_text(c.text), body.source) for c in body.cues]
@@ -222,6 +242,7 @@ def create_app(
 
     @app.post("/api/capture/{lesson_id}/progress")
     def add_progress(lesson_id: int, body: ProgressIn) -> dict[str, bool]:
+        """Say which parts were played, in seconds. This also shows that the video still goes on."""
         capturing()
         # Playback went on after a note was written. A note that is still waiting to be written must not be forgotten.
         if need(lesson_id).state not in ("watching", "queued"):
@@ -236,6 +257,7 @@ def create_app(
     async def add_frame(
         lesson_id: int, request: Request, t: Seconds, reason: Literal["scene", "manual"] = "scene"
     ) -> dict[str, Any]:
+        """Add a screenshot at the time `t`. The body is a JPEG or PNG file. A picture like the last one is not kept."""
         capturing()
         need(lesson_id)
         try:
@@ -248,6 +270,7 @@ def create_app(
     async def add_audio(
         lesson_id: int, request: Request, t: Seconds, rate: Annotated[float, Query(gt=0, le=16)] = 1.0
     ) -> dict[str, bool]:
+        """Add a piece of sound that starts at `t`. The body is a WAV file (16 bits, mono), deleted once it is text."""
         capturing()
         need(lesson_id)
         try:
@@ -259,11 +282,13 @@ def create_app(
 
     @app.post("/api/capture/{lesson_id}/mark")
     def add_mark(lesson_id: int, body: MarkIn) -> dict[str, int]:
+        """Mark a moment as important, or add a note of your own to it."""
         need(lesson_id)
         return {"id": store.add_mark(lesson_id, body.t, body.kind, body.text.strip())}
 
     @app.post("/api/capture/{lesson_id}/finish")
     def finish(lesson_id: int) -> dict[str, bool]:
+        """The video has ended, so its note can be written."""
         if need(lesson_id).state == "watching":
             pipeline.finish(lesson_id)
         return {"ok": True}
@@ -280,20 +305,24 @@ def create_app(
 
     @app.get("/api/status")
     def status() -> dict[str, Any]:
+        """What JotAlong is doing now, and what is installed."""
         waiting = review.due(store)["due"]
         return {"version": __version__, "edition": edition, "review": waiting, **pipeline.status()}
 
     @app.get("/api/report")
     def report() -> PlainTextResponse:
+        """A text for a report of a problem. It holds nothing from lessons."""
         return PlainTextResponse(pipeline.report(edition))
 
     @app.post("/api/pause")
     def pause(paused: Annotated[bool, Body(embed=True)]) -> dict[str, bool]:
+        """Stop or go on taking notes, for all videos."""
         pipeline.paused = paused
         return {"paused": paused}
 
     @app.get("/api/settings")
     def settings() -> dict[str, Any]:
+        """All settings. Keys and passwords are hidden."""
         return {
             "values": config.public(),
             "notes_dir": str(config.notes_dir),
@@ -303,6 +332,7 @@ def create_app(
 
     @app.put("/api/settings")
     def change_settings(changes: dict[str, Any]) -> dict[str, Any]:
+        """Change the settings that are sent, and leave the others."""
         try:
             config.update(changes)
         except ValueError as error:
@@ -311,6 +341,7 @@ def create_app(
 
     @app.post("/api/backup")
     def make_backup() -> dict[str, str]:
+        """Save a backup into the data folder."""
         try:
             return {"file": str(backup.create(home))}
         except OSError as error:
@@ -330,19 +361,104 @@ def create_app(
             Path(upload.name).unlink(missing_ok=True)
         return {"ok": True}
 
+    # This installation
+
+    @app.get("/api/plugins")
+    def all_plugins() -> list[dict[str, Any]]:
+        """Everything that is installed as a plugin, the built-in parts included, with the settings it adds."""
+        return [p for p in plugins.overview(config.all()) if allow_ai or p["package"] != "jotalong-ai"]
+
+    @app.put("/api/plugins/{group}/{name}")
+    def change_plugin(group: str, name: str, changes: dict[str, Any]) -> dict[str, bool]:
+        """Change the settings that a plugin added, by their keys."""
+        if group not in plugins.GROUPS or name not in plugins.load(group):
+            raise HTTPException(404, "There is no such plugin.")
+        try:
+            config.update_plugin(group, name, changes)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        return {"ok": True}
+
+    def managed(work: Any) -> Any:
+        if not allow_ai:
+            raise HTTPException(404, "This is JotAlong without AI.")
+        try:
+            return work()
+        except NoteError as error:
+            raise HTTPException(409, str(error)) from None
+
+    @app.get("/api/models")
+    def models_here() -> dict[str, Any]:
+        """The AI models on this computer, which ones JotAlong suggests, and how a download is going."""
+        return managed(models.overview)
+
+    @app.post("/api/models")
+    def download_model(name: Annotated[str, Body(embed=True, max_length=200)]) -> dict[str, bool]:
+        """Let Ollama download a model. It can be several gigabytes, so this only follows a click."""
+        managed(lambda: models.download(name))
+        return {"ok": True}
+
+    @app.post("/api/models/stop")
+    def stop_download() -> dict[str, bool]:
+        """Stop the download. Ollama keeps what it has, and goes on from there next time."""
+        managed(models.stop)
+        return {"ok": True}
+
+    @app.delete("/api/models/{name:path}")
+    def remove_model(name: str) -> dict[str, bool]:
+        """Delete a model from this computer. Other programs that use Ollama lose it too."""
+        managed(lambda: models.remove(name))
+        return {"ok": True}
+
+    @app.get("/api/health")
+    def data_health() -> dict[str, Any]:
+        """Problems in the stored data, and how long the work takes on this computer."""
+        return {"problems": health.check(store), "speed": health.speed(store)}
+
+    @app.post("/api/health/repair")
+    def repair_data() -> dict[str, int]:
+        """Put right what can be put right without deleting anything."""
+        return {"repaired": health.repair(store)}
+
+    @app.get("/api/startup")
+    def startup_state() -> dict[str, Any]:
+        """Whether there is a shortcut, whether JotAlong starts with the computer, and whether `stop` works."""
+        return {
+            "possible": startup is not None,
+            "stop": app.state.stop is not None,
+            **(startup.state() if startup else {}),
+        }
+
+    @app.put("/api/startup/{what}")
+    def change_startup(what: Literal["menu", "login"], on: Annotated[bool, Body(embed=True)]) -> dict[str, bool]:
+        """Add or remove the shortcut (menu), or the start with the computer (login)."""
+        if startup is None:
+            raise HTTPException(409, "JotAlong was not started in a way that a shortcut can repeat.")
+        try:
+            startup.set(what, on)
+        except OSError as error:
+            raise HTTPException(409, error.strerror or "The system did not allow it.") from None
+        return {"ok": True}
+
+    @app.post("/api/stop")
+    def stop_program() -> dict[str, bool]:
+        """End JotAlong. Work that is not finished goes on when it is started again."""
+        if app.state.stop is None:
+            raise HTTPException(409, "Close the window that JotAlong was started in.")
+        app.state.stop()
+        return {"ok": True}
+
     @app.post("/api/check/{group}")
     def check(group: Literal["destination", "provider"]) -> dict[str, Any]:
         """Try the current settings, so a mistake shows up here and not after an hour of video."""
-        from . import plugins
-
         name = config[group]
-        cls = plugins.load("exporters" if group == "destination" else "providers").get(name)
-        if cls is None:
+        kind = "exporters" if group == "destination" else "providers"
+        if name not in plugins.load(kind):
             return {"ok": False, "message": f"{name} is not installed."}
         if group == "provider":
-            ok, message = cls(config.all()).check()
+            ok, message = plugins.create(kind, name, config.all()).check()
             return {"ok": ok, "message": message}
-        target = cls(config.all(), home)
+        target = plugins.create(kind, name, config.all(), home)
         ok, message = target.check()
         if not ok:
             return {"ok": ok, "message": message, "instead": getattr(target, "instead", dict)()}
@@ -352,11 +468,13 @@ def create_app(
 
     @app.get("/api/lessons")
     def lessons() -> list[dict[str, Any]]:
+        """All lessons, the newest first, without their text."""
         waiting = pipeline.waiting()
         return [{**x, "phase": pipeline.phase(x["id"], x["state"], waiting)} for x in store.lessons()]
 
     @app.get("/api/lessons/{lesson_id}")
     def lesson_detail(lesson_id: int) -> dict[str, Any]:
+        """One lesson with its note, transcript, screenshots and marks. `note.markdown` is the text of the note."""
         lesson = need(lesson_id)
         data = store.lesson_data(lesson_id, "full")
         note = store.note(lesson_id)
@@ -416,7 +534,7 @@ def create_app(
             ],
         }
 
-    @app.get("/video/{name}")
+    @app.get("/video/{name}", include_in_schema=False)
     def video(name: str) -> FileResponse:
         if name not in videos or not videos[name].is_file():
             raise HTTPException(404, "no such video")
@@ -424,6 +542,7 @@ def create_app(
 
     @app.patch("/api/lessons/{lesson_id}")
     def rename(lesson_id: int, body: RenameIn) -> dict[str, bool]:
+        """Change the title, course, number or instructor of a lesson."""
         need(lesson_id)
         before = store.course_of(lesson_id)
         teacher = None if body.teacher is None else body.teacher.strip()
@@ -435,6 +554,7 @@ def create_app(
 
     @app.delete("/api/lessons/{lesson_id}")
     def delete(lesson_id: int) -> dict[str, bool]:
+        """Delete a lesson with its transcript and screenshots. Notes in the notes app stay."""
         need(lesson_id)
         course = store.course_of(lesson_id)
         store.delete_lesson(lesson_id)
@@ -443,6 +563,7 @@ def create_app(
 
     @app.put("/api/lessons/{lesson_id}/note")
     def edit_note(lesson_id: int, markdown: Annotated[str, Body(embed=True, max_length=2_000_000)]) -> Any:
+        """Replace the text of a note with the person's own. It is not replaced again without asking."""
         need(lesson_id)
         if not store.note(lesson_id):
             raise HTTPException(409, "this lesson has no note yet")
@@ -451,12 +572,14 @@ def create_app(
 
     @app.post("/api/lessons/{lesson_id}/write")
     def write(lesson_id: int) -> dict[str, bool]:
+        """Write the note again. This happens in the background, so ask for the lesson to see when it is done."""
         need(lesson_id)
         pipeline.request_note(lesson_id)
         return {"ok": True}
 
     @app.post("/api/lessons/{lesson_id}/look")
     def look(lesson_id: int, body: LookIn) -> dict[str, str]:
+        """Print one note short or full, with or without times. A note that the person changed loses the changes."""
         need(lesson_id)
         try:
             return {"message": pipeline.restyle(lesson_id, body.length, body.timestamps)}
@@ -483,12 +606,14 @@ def create_app(
 
     @app.delete("/api/lessons/{lesson_id}/marks/{mark_id}")
     def delete_mark(lesson_id: int, mark_id: int) -> dict[str, bool]:
+        """Remove a mark."""
         need(lesson_id)
         store.delete_mark(lesson_id, mark_id)
         return {"ok": True}
 
     @app.post("/api/lessons/{lesson_id}/practice")
     def practice(lesson_id: int) -> dict[str, str]:
+        """Let the AI model add a practice task to a note."""
         need(lesson_id)
         try:
             return {"message": pipeline.practice(lesson_id)}
@@ -516,12 +641,14 @@ def create_app(
 
     @app.put("/api/lessons/{lesson_id}/lab/done")
     def tick_step(lesson_id: int, body: StepIn) -> dict[str, bool]:
+        """Tick a step of a lab, or take the tick away. `key` is from the lab."""
         need(lesson_id)
         progress.tick(store, lesson_id, body.key, body.done)
         return {"ok": True}
 
     @app.get("/api/lessons/{lesson_id}/lab.zip")
     def lab_folder(lesson_id: int) -> Response:
+        """The lab of a lesson as a ZIP file."""
         lesson, note, made = need_lab(lesson_id)
         if not made:
             raise HTTPException(409, "This lesson showed no commands and no files.")
@@ -531,6 +658,7 @@ def create_app(
 
     @app.post("/api/lessons/{lesson_id}/scenarios")
     def write_scenarios(lesson_id: int) -> dict[str, int]:
+        """Let the AI model write scenario questions for a lesson."""
         need(lesson_id)
         try:
             return {"made": pipeline.scenarios(lesson_id)}
@@ -539,6 +667,7 @@ def create_app(
 
     @app.get("/api/{kind}/{number}/scenarios")
     def scenario_questions(kind: Literal["lessons", "courses"], number: int) -> dict[str, Any]:
+        """Scenario questions of a lesson or a course. `kind` is lessons or courses."""
         library = store.notes()
         if kind == "lessons":
             title, mine = need(number).title, [x for x in library if x[0].id == number]
@@ -549,12 +678,14 @@ def create_app(
 
     @app.post("/api/scenarios")
     def scenario_answered(body: ScenarioIn) -> dict[str, bool]:
+        """Remember whether a scenario question was answered well."""
         need(body.lesson)
         progress.answered(store, body.lesson, body.key, body.right)
         return {"ok": True}
 
     @app.get("/api/progress")
     def how_far() -> dict[str, Any]:
+        """How far each course and exam is."""
         return progress.overview(store)
 
     @app.post("/api/ask")
@@ -612,10 +743,12 @@ def create_app(
 
     @app.get("/api/weak")
     def weak_spots() -> list[dict[str, Any]]:
+        """The questions that were missed most often."""
         return review.weak(store)
 
     @app.get("/api/corrections")
     def corrections() -> list[dict[str, Any]]:
+        """The misheard words that are corrected everywhere."""
         return store.corrections()
 
     def correcting(change: Any) -> dict[str, int]:
@@ -626,6 +759,7 @@ def create_app(
 
     @app.post("/api/corrections")
     def add_correction(body: CorrectionIn) -> dict[str, int]:
+        """Correct a word in all lessons. Notes that the person changed are left alone."""
         wrong, right = (" ".join(x.split()) for x in (body.wrong, body.right))
         if len(wrong) < 2 or wrong == right:
             raise HTTPException(422, "Enter what it says now, and what it should say.")
@@ -633,10 +767,12 @@ def create_app(
 
     @app.delete("/api/corrections/{number}")
     def delete_correction(number: int) -> dict[str, int]:
+        """Take a correction back."""
         return correcting(lambda: store.delete_correction(number))
 
     @app.post("/api/review")
     def reviewed(body: AnswerIn) -> dict[str, str]:
+        """Remember whether the answer to a question was known. `back` says when it returns."""
         need(body.lesson)
         return {"back": review.answer(store, body.lesson, body.question, body.known)}
 
@@ -667,6 +803,7 @@ def create_app(
 
     @app.get("/api/exams")
     def all_exams() -> dict[str, Any]:
+        """The exams, and the ones whose objectives are built in."""
         notes = store.notes()
         out = []
         for row in store.rows("SELECT * FROM exams ORDER BY name"):
@@ -684,6 +821,7 @@ def create_app(
 
     @app.post("/api/exams")
     def add_exam(body: ExamIn) -> dict[str, int]:
+        """Add a built-in exam, or one with its objectives as text, one on each line."""
         given = exams.BUILT_IN.get(body.built_in) or {"name": body.name.strip(), "source": "", "text": body.text}
         if not given["name"]:
             raise HTTPException(422, "Give the exam a name.")
@@ -696,15 +834,18 @@ def create_app(
 
     @app.get("/api/exams/{exam_id}")
     def one_exam(exam_id: int) -> dict[str, Any]:
+        """The objectives of an exam, with the lessons that cover each."""
         return exam_detail(need_exam(exam_id), store.notes())
 
     @app.get("/api/exams/{exam_id}/mock")
     def mock_exam(exam_id: int, count: Annotated[int, Query(ge=5, le=90)] = 20) -> dict[str, Any]:
+        """Questions for a mock exam."""
         exam = need_exam(exam_id)
         return {"name": exam["name"], "questions": mock.questions(exam, store.notes(), count)}
 
     @app.post("/api/exams/{exam_id}/score")
     def keep_score(exam_id: int, body: ScoreIn) -> dict[str, bool]:
+        """Remember the result of a mock exam."""
         need_exam(exam_id)
         if body.right > body.asked:
             raise HTTPException(422, "More right answers than questions.")
@@ -714,6 +855,7 @@ def create_app(
 
     @app.put("/api/exams/{exam_id}/done")
     def tick(exam_id: int, body: DoneIn) -> dict[str, bool]:
+        """Tick an objective, or take the tick away."""
         with store.together():
             done = set(json.loads(need_exam(exam_id)["done"])) - {body.objective}
             if body.done:
@@ -723,17 +865,20 @@ def create_app(
 
     @app.delete("/api/exams/{exam_id}")
     def delete_exam(exam_id: int) -> dict[str, bool]:
+        """Delete an exam with its scores."""
         need_exam(exam_id)
         store.run("DELETE FROM exams WHERE id = ?", exam_id)
         return {"ok": True}
 
     @app.post("/api/lessons/{lesson_id}/export")
     def export(lesson_id: int, destination: str = "", force: bool = False) -> dict[str, Any]:
+        """Save the note of a lesson to the notes app. `status` is kept when the person changed that file."""
         need(lesson_id)
         return exported(lambda: pipeline.export(lesson_id, destination, force))
 
     @app.get("/api/lessons/{lesson_id}/anki")
     def anki_cards(lesson_id: int) -> PlainTextResponse:
+        """Flashcards of a lesson for Anki, as text with tabs."""
         lesson, note = need(lesson_id), store.note(lesson_id)
         if not note:
             raise HTTPException(409, "this lesson has no note yet")
@@ -750,10 +895,12 @@ def create_app(
 
     @app.get("/api/courses")
     def courses() -> list[dict[str, Any]]:
+        """All courses with the number of their notes."""
         return store.courses()
 
     @app.get("/api/courses/{course_id}")
     def course_detail(course_id: int) -> dict[str, Any]:
+        """One course with its guide."""
         course, guide = need_course(course_id), store.guide(course_id)
         keys = ("state", "message", "engine", "markdown", "edited", "updated")
         ask_first = Consent(store, config.all()).to_dict(course_id=course_id) if pipeline.ai_engine() else None
@@ -773,12 +920,13 @@ def create_app(
 
     @app.put("/api/lessons/{lesson_id}/consent")
     def allow_lesson(lesson_id: int, allow: Annotated[bool, Body(embed=True)]) -> dict[str, int]:
-        """The same for the course of a lesson, or for the lesson alone when it is in no course."""
+        """May the course of this lesson be sent to an outside AI service? Without a course, only the lesson."""
         need(lesson_id)
         return allowed(allow, lesson_id=lesson_id)
 
     @app.post("/api/courses/{course_id}/guide")
     def write_guide(course_id: int) -> dict[str, bool]:
+        """Write the guide of a course again, in the background."""
         if not need_course(course_id)["notes"]:
             raise HTTPException(409, "No lesson of this course has a note yet.")
         pipeline.request_guide(course_id)
@@ -786,6 +934,7 @@ def create_app(
 
     @app.put("/api/courses/{course_id}/guide")
     def edit_guide(course_id: int, markdown: Annotated[str, Body(embed=True, max_length=5_000_000)]) -> dict[str, bool]:
+        """Replace the text of a guide with the person's own."""
         need_course(course_id)
         if not store.guide(course_id):
             raise HTTPException(409, "this course has no guide yet")
@@ -794,8 +943,116 @@ def create_app(
 
     @app.post("/api/courses/{course_id}/export")
     def export_guide(course_id: int, destination: str = "", force: bool = False) -> dict[str, Any]:
+        """Save the guide of a course to the notes app."""
         need_course(course_id)
         return exported(lambda: pipeline.export_guide(course_id, destination, force))
+
+    # Documents
+
+    def on_shelf(work: Any) -> Any:
+        try:
+            return work()
+        except DocumentError as error:
+            missing = str(error).startswith("There is no such")
+            raise HTTPException(404 if missing else 409, str(error)) from None
+
+    @app.get("/api/documents")
+    def documents() -> dict[str, Any]:
+        """The documents that exist, and the kinds and file formats that this installation knows."""
+        formats = []
+        for name in plugins.load("formats"):
+            one = plugins.create("formats", name, config.all())
+            ok, message = one.available()
+            formats.append({"name": name, "label": one.label, "ready": ok, "message": message})
+        return {
+            "documents": shelf.all(),
+            "kinds": [
+                {"name": n, "label": k.label, "description": k.description} for n, k in sorted(shelf.kinds().items())
+            ],
+            "formats": formats,
+        }
+
+    @app.post("/api/documents")
+    def make_document(body: DocumentIn) -> dict[str, int]:
+        """Write a document from the notes of a course. One that exists already is only looked up."""
+        need_course(body.course)
+        return {"id": on_shelf(lambda: shelf.make(body.course, body.kind))}
+
+    @app.get("/api/documents/{document_id}")
+    def one_document(document_id: int) -> dict[str, Any]:
+        """All chapters. `state` is fresh, changed (the notes say something else by now) or gone."""
+        return on_shelf(lambda: shelf.view(document_id))
+
+    @app.post("/api/documents/{document_id}/update")
+    def update_document(document_id: int, timestamps: bool | None = None) -> dict[str, int]:
+        """Renew the chapters whose notes changed, and add new ones. Chapters that the person changed stay."""
+        return on_shelf(lambda: shelf.catch_up(document_id, timestamps))
+
+    @app.delete("/api/documents/{document_id}")
+    def delete_document(document_id: int) -> dict[str, bool]:
+        """Delete a document with all its chapters and their earlier versions. Files that were saved stay."""
+        on_shelf(lambda: shelf.delete(document_id))
+        return {"ok": True}
+
+    @app.put("/api/chapters/{chapter_id}")
+    def edit_chapter(chapter_id: int, markdown: Annotated[str, Body(embed=True, max_length=2_000_000)]) -> Any:
+        """Replace the text of a chapter with the person's own. The text of before is kept as an earlier version."""
+        on_shelf(lambda: shelf.edit(chapter_id, markdown))
+        return {"ok": True}
+
+    @app.post("/api/chapters/{chapter_id}/renew")
+    def renew_chapter(chapter_id: int, replace: bool = False) -> dict[str, bool]:
+        """Write one chapter again from the notes. `replace` allows it for a chapter that the person changed."""
+        on_shelf(lambda: shelf.renew(chapter_id, replace))
+        return {"ok": True}
+
+    @app.delete("/api/chapters/{chapter_id}")
+    def remove_chapter(chapter_id: int) -> dict[str, bool]:
+        """Take a chapter out of its document."""
+        on_shelf(lambda: shelf.remove(chapter_id))
+        return {"ok": True}
+
+    @app.get("/api/chapters/{chapter_id}/versions")
+    def chapter_versions(chapter_id: int) -> list[dict[str, Any]]:
+        """Earlier texts of a chapter, the newest first."""
+        return on_shelf(lambda: shelf.versions(chapter_id))
+
+    @app.post("/api/chapters/{chapter_id}/versions/{version_id}")
+    def use_version(chapter_id: int, version_id: int) -> dict[str, bool]:
+        """Go back to an earlier text of a chapter. The text of now is kept as an earlier version."""
+        on_shelf(lambda: shelf.go_back(chapter_id, version_id))
+        return {"ok": True}
+
+    @app.post("/api/documents/{document_id}/export")
+    def export_document(document_id: int, destination: str = "", force: bool = False) -> dict[str, Any]:
+        """Save a document to the notes app. This never happens by itself."""
+        return exported(lambda: pipeline.export_document(document_id, destination, force))
+
+    def as_file(finished: Any, wanted: str) -> Response:
+        if wanted not in plugins.load("formats"):
+            raise HTTPException(404, "There is no such file format.")
+        writer = plugins.create("formats", wanted, config.all())
+        with tempfile.TemporaryDirectory() as folder:
+            name = f"{safe_name(finished.title)}{writer.suffix}"
+            file = Path(folder) / f"document{writer.suffix}"
+            try:
+                writer.write(finished, file)
+            except ExportError as error:
+                raise HTTPException(409, str(error)) from None
+            made = file.read_bytes()
+        head = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"}
+        return Response(made, media_type="application/octet-stream", headers=head)
+
+    @app.get("/api/documents/{document_id}/file/{wanted}")
+    def document_file(document_id: int, wanted: str) -> Response:
+        """The document as a file: html, pdf, markdown, zip, or a format that a plugin added."""
+        return as_file(on_shelf(lambda: shelf.finished(document_id)), wanted)
+
+    @app.get("/api/lessons/{lesson_id}/file/{wanted}")
+    def lesson_file(lesson_id: int, wanted: str) -> Response:
+        """The note of a lesson as a file: html, pdf, markdown, zip, or a format that a plugin added."""
+        need(lesson_id)
+        return as_file(on_shelf(lambda: shelf.lesson(lesson_id)), wanted)
 
     @app.get("/api/library")
     def library() -> dict[str, Any]:
@@ -809,6 +1066,7 @@ def create_app(
 
     @app.get("/api/frames/{frame_id}")
     def frame(frame_id: int) -> FileResponse:
+        """A screenshot, as JPEG."""
         try:
             file = store.media / store.frame(frame_id)[1]
         except KeyError:
@@ -819,6 +1077,7 @@ def create_app(
 
     @app.delete("/api/frames/{frame_id}")
     def delete_frame(frame_id: int) -> dict[str, str]:
+        """Delete a screenshot and take it out of its note."""
         try:
             return {"message": pipeline.delete_frame(frame_id)}
         except KeyError:
@@ -828,7 +1087,13 @@ def create_app(
 
     @app.get("/api/search")
     def search(q: Annotated[str, Query(max_length=200)]) -> list[dict[str, Any]]:
+        """Find words in notes, transcripts, code and the text of screenshots."""
         return store.find(q)
+
+    @app.get("/api/openapi.json", include_in_schema=False)
+    def described() -> dict[str, Any]:
+        """This list of calls as an OpenAPI description."""
+        return app.openapi()
 
     app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
     return app

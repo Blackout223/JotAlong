@@ -23,6 +23,7 @@ from .config import Config
 from .consent import WAITS, Consent
 from .corrections import correct_note
 from .course import build_guide
+from .documents.shelf import DocumentError, Shelf
 from .exporters.base import Bundle, ExportError, Result, fill_template, note_template
 from .guide import GuideRenderer
 from .meaning import Meaning
@@ -251,8 +252,8 @@ class Pipeline:
         return {n: c for n, c in plugins.load("engines").items() if self.allow_ai or not c.uses_ai}
 
     def transcriber(self) -> Any | None:
-        cls = plugins.pick("transcribers", self.config["speech"])
-        return cls({**self.config.all(), "processor_only": self._careful}) if cls else None
+        settings = {**self.config.all(), "processor_only": self._careful}
+        return plugins.create_picked("transcribers", self.config["speech"], settings)
 
     def _next_audio(self) -> int:
         """Turn one piece of sound into text. Returns the number of its lesson, or 0."""
@@ -270,7 +271,9 @@ class Pipeline:
         self._reading = "Turning sound into text"
         self.store.run("UPDATE audio SET attempts = attempts + ? WHERE id = ?", INTERRUPTED, job["id"])
         try:
+            began = time.monotonic()
             cues = engine.transcribe(str(path), self.store.lesson(job["lesson_id"]).language)
+            self.store.took("Speech to text", time.monotonic() - began, wav_seconds(path) / 60)
         except Exception as error:  # noqa: BLE001
             # The words of a RuntimeError come from the speech engine and say what is missing on this computer.
             reason = f". {str(error)[:300]}" if isinstance(error, RuntimeError) else ""
@@ -301,13 +304,15 @@ class Pipeline:
         )
         if not rows:
             return 0
-        cls = plugins.pick("ocr", self.config["ocr"])
+        reader = plugins.create_picked("ocr", self.config["ocr"], self.config.all())
         lines = []
-        if cls:
+        if reader:
             left = rows[0]["waiting"]
             self._reading = f"Reading screenshots, {left} left" if left > 1 else "Reading a screenshot"
             try:
-                lines = cls().read(str(self.store.media / rows[0]["path"]))
+                began = time.monotonic()
+                lines = reader.read(str(self.store.media / rows[0]["path"]))
+                self.store.took("Reading a screenshot", time.monotonic() - began)
             except Exception as error:  # noqa: BLE001
                 message = f"Reading a screenshot failed: {type(error).__name__}"
                 log.warning(message)
@@ -376,23 +381,26 @@ class Pipeline:
                 "There was not enough text to write a note. Turn on captions, or use Listen in the extension."
             )
         engines = self.engines()
-        chosen = engines.get(settings["engine"]) or engines["rules"]
+        chosen = settings["engine"] if settings["engine"] in engines else "rules"
         kept_here = ""
-        if chosen.uses_ai:
+        if engines[chosen].uses_ai:
             consent = Consent(self.store, settings)
             answer = consent.answer(lesson_id)
             if not answer:
-                chosen = engines["rules"]
+                chosen = "rules"
                 kept_here = consent.why_not(answer, "course" if data.lesson.course else "lesson")
                 if answer is None:
                     kept_here = f"{WAITS} {kept_here}"
-        engine = chosen(settings)
+        engine = self._engine(chosen)
 
         def progress(done: int, total: int) -> None:
             self._writing = f"Writing notes, part {done} of {total}"
 
         before = self.store.note(lesson_id)
+        began = time.monotonic()
         note = engine.generate(data, progress)
+        how = "With AI" if note.engine != "rules" else "Without AI"
+        self.store.took(f"Note, {how}", time.monotonic() - began, (data.lesson.duration or 0) / 60)
         note.made_with = __version__
         if data.cues and (missing := without_words(data.cues, data.watched, data.lesson.duration)):
             parts = ", ".join(f"{stamp(a)} to {stamp(b)}" for a, b in missing[:5])
@@ -430,6 +438,9 @@ class Pipeline:
         look = {"length": length, "timestamps": times}
         self.store.save_note(data.lesson.id, note.engine, {**note.to_dict(), "look": look}, markdown)
 
+    def _engine(self, name: str) -> Any:
+        return plugins.create("engines", name, self.config.all())
+
     def draft(self, lesson_id: int) -> str:
         """The notes so far, by the rules, for the page beside the video. Nothing is stored."""
         data = self.store.lesson_data(lesson_id, "watched")
@@ -446,7 +457,7 @@ class Pipeline:
         if sum(len(c.text.split()) for c in data.cues) < MIN_WORDS:
             return ""
         settings = self.config.all()
-        note = self.engines()["rules"](settings).generate(data)
+        note = self._engine("rules").generate(data)
         live = Renderer(data, note, LIVE, settings["max_screenshots"], True, settings["timestamps"])
         text = "\n\n".join(live.sections())
         self._draft = (state, text)
@@ -455,7 +466,7 @@ class Pipeline:
     def ai_engine(self) -> Any:
         """The AI engine that was chosen, or None."""
         cls = self.engines().get(self.config["engine"])
-        return cls(self.config.all()) if cls and cls.uses_ai else None
+        return self._engine(self.config["engine"]) if cls and cls.uses_ai else None
 
     def allow(self, allowed: bool, lesson_id: int | None = None, course_id: int | None = None) -> int:
         """Record whether a course may be sent to the AI service. Returns the number of notes that are written again."""
@@ -625,7 +636,7 @@ class Pipeline:
     def not_saved(self) -> list[int]:
         """Lessons with a note that is not in the notes app that was chosen, or in another folder of the disk."""
         destination = self.config["destination"]
-        target = self._exporter(destination)(self.config.all(), self.store.home)
+        target = self._exporter(destination)
         out = []
         for row in self.store.rows(
             "SELECT n.lesson_id, e.target FROM notes n LEFT JOIN exports e"
@@ -717,7 +728,7 @@ class Pipeline:
             if not (answer := consent.answer(course_id=course_id)):
                 guide.warnings.insert(0, f"This guide was written without AI. {consent.why_not(answer)}")
             elif hasattr(engine, "course"):
-                engine(settings).course(guide)
+                self._engine(settings["engine"]).course(guide)
         elif old["ai"] and self.allow_ai:
             guide.restore_ai(old["ai"])
         markdown = GuideRenderer(guide, self.config["timestamps"]).render()
@@ -734,33 +745,16 @@ class Pipeline:
             return f"Not exported: {error.strerror or 'the file could not be saved'}"
 
     def export_guide(self, course_id: int, destination: str = "", force: bool = False) -> Result:
-        settings = self.config.all()
-        destination = destination or settings["destination"]
-        cls = self._exporter(destination)
+        destination = destination or self.config["destination"]
         guide = self.store.guide(course_id)
         if not guide or not guide["markdown"]:
             raise ExportError("This course has no guide yet.")
-        shown = {int(n) for n in re.findall(r"\(frame:(\d+)\)", guide["markdown"])}
-        frames = {f.id: f for lesson, _ in self.store.notes(course_id) for f in self.store.frames(lesson.id)}
         previous = self.store.rows(
             "SELECT * FROM guide_exports WHERE course_id = ? AND destination = ?", course_id, destination
         )
-        # Without a folder for each course, every guide needs the name of its course.
-        alone = "{course}" in settings["path_template"]
-        title = "Course guide" if alone else f"{guide['course']} - Course guide"
-        as_lesson = Lesson(0, f"course:{guide['course']}", "", title, guide["course"], platform="")
-        as_lesson.created = guide["updated"]
-        bundle = Bundle(
-            lesson=as_lesson,
-            markdown=guide["markdown"],
-            frames={n: f for n, f in frames.items() if n in shown},
-            media=self.store.media,
-            keywords=["course-guide"],
-            previous=previous[0] if previous else None,
-            lesson_name=lambda n: self._lesson_name(n, destination),
-            lesson_target=lambda n: self._lesson_target(n, destination),
+        result = self._export_about_course(
+            *(course_id, "Course guide", f"course:{guide['course']}", guide), previous, destination, force
         )
-        result = cls(settings, self.store.home).export(bundle, force)
         self.store.run(
             "INSERT OR REPLACE INTO guide_exports VALUES (?,?,?,?,datetime('now'))",
             course_id,
@@ -770,11 +764,68 @@ class Pipeline:
         )
         return result
 
+    def export_document(self, document_id: int, destination: str = "", force: bool = False) -> Result:
+        """Save a document as one note. It only happens when the person asks for it."""
+        destination = destination or self.config["destination"]
+        shelf = Shelf(self.store, self.config, self.allow_ai)
+        try:
+            about, made = shelf.document(document_id), shelf.finished(document_id)
+        except DocumentError as error:
+            raise ExportError(str(error)) from None
+        previous = self.store.rows(
+            "SELECT * FROM document_exports WHERE document_id = ? AND destination = ?", document_id, destination
+        )
+        text = {"course": about["course"], "markdown": made.markdown, "updated": about["updated"]}
+        result = self._export_about_course(
+            about["course_id"],
+            about["label"],
+            f"document:{about['kind']}:{about['course']}",
+            text,
+            previous,
+            destination,
+            force,
+        )
+        self.store.run(
+            "INSERT OR REPLACE INTO document_exports VALUES (?,?,?,?,datetime('now'))",
+            *(document_id, destination, result.target, result.digest),
+        )
+        return result
+
+    def _export_about_course(
+        self,
+        course_id: int,
+        name: str,
+        key: str,
+        text: dict[str, Any],
+        previous: list[dict[str, Any]],
+        destination: str,
+        force: bool,
+    ) -> Result:
+        """Save a text about a whole course next to its lessons."""
+        exporter = self._exporter(destination)
+        shown = {int(n) for n in re.findall(r"\(frame:(\d+)\)", text["markdown"])}
+        frames = {f.id: f for lesson, _ in self.store.notes(course_id) for f in self.store.frames(lesson.id)}
+        # Without a folder for each course, every file needs the name of its course.
+        alone = "{course}" in self.config["path_template"]
+        title = name if alone else f"{text['course']} - {name}"
+        as_lesson = Lesson(0, key, "", title, text["course"], platform="")
+        as_lesson.created = text["updated"]
+        bundle = Bundle(
+            lesson=as_lesson,
+            markdown=text["markdown"],
+            frames={n: f for n, f in frames.items() if n in shown},
+            media=self.store.media,
+            keywords=[name.lower().replace(" ", "-")],
+            previous=previous[0] if previous else None,
+            lesson_name=lambda n: self._lesson_name(n, destination),
+            lesson_target=lambda n: self._lesson_target(n, destination),
+        )
+        return exporter.export(bundle, force)
+
     def _exporter(self, destination: str) -> Any:
-        cls = plugins.load("exporters").get(destination)
-        if cls is None:
+        if destination not in plugins.load("exporters"):
             raise ExportError(f"There is no destination called {destination}.")
-        return cls
+        return plugins.create("exporters", destination, self.config.all(), self.store.home)
 
     def _lesson_target(self, lesson_id: int, destination: str) -> str:
         return (self.store.export_record(lesson_id, destination) or {"target": ""})["target"]
@@ -789,7 +840,7 @@ class Pipeline:
     def export(self, lesson_id: int, destination: str = "", force: bool = False) -> Result:
         settings = self.config.all()
         destination = destination or settings["destination"]
-        cls = self._exporter(destination)
+        exporter = self._exporter(destination)
         lesson, note = self.store.lesson(lesson_id), self.store.note(lesson_id)
         if not lesson or not note:
             raise ExportError("This lesson has no note yet.")
@@ -810,7 +861,7 @@ class Pipeline:
             ],
             ours=self.store.targets(destination),
         )
-        result = cls(settings, self.store.home).export(bundle, force)
+        result = exporter.export(bundle, force)
         self.store.save_export(lesson_id, destination, result.target, result.digest)
         return result
 
@@ -877,6 +928,11 @@ class Pipeline:
                 {"name": t.name, "description": t.description} for t in load_templates(self.store.home).values()
             ],
         }
+
+
+def wav_seconds(path: Path) -> float:
+    with wave.open(str(path)) as wav:
+        return wav.getnframes() / (wav.getframerate() or 1)
 
 
 def _edited_since(before: dict[str, Any] | None, after: dict[str, Any] | None) -> bool:

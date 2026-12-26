@@ -21,7 +21,7 @@ from .config import SECRET_KEYS
 DATABASE = "jotalong.db"
 SETTINGS = "settings.json"
 FOLDERS = ("media", "templates")
-NEWEST = 6  # the version of the database that this JotAlong understands, see storage.py
+NEWEST = 7  # the version of the database that this JotAlong understands, see storage.py
 WAITING = "restore.zip"  # a checked backup that the next start puts in place
 
 

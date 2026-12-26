@@ -83,14 +83,24 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] Scenario questions, from the commands of the notes or written by a local model
 - [x] A progress page that says what to do next
 
+## Done in 1.0, documents and a platform to build on
+
+- [x] Seven documents about a course: handbook, cheat sheet, configuration reference, troubleshooting guide, architecture, lab manual and revision notes
+- [x] Renew one chapter while your edits in the others stay, and go back to earlier versions
+- [x] Web page, PDF, Markdown and ZIP, for documents and for single notes
+- [x] AI models downloaded and removed from the settings page
+- [x] A shortcut, starting with the computer, and running without a window
+- [x] Commands for everything, with answers that scripts can read
+- [x] A described API that stays the same in every 1.x version
+- [x] Plugins for documents and file formats, with settings of their own, that stay when JotAlong is updated
+- [x] A check of the stored data, and how long the work takes on your computer
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its file in `platforms/`
 - [ ] Try the exporters against the real Joplin and Logseq apps
-- [ ] Signed installers for Windows and macOS, so the computer does not warn about the start file
+- [ ] Signed installers for Windows and macOS, so the computer does not warn about the start file. Signing costs money every year
 - [ ] Extension in the Chrome Web Store
-- [ ] Download a local model from the settings page
-- [ ] Start with the computer
 
 ## Later
 
@@ -98,7 +108,6 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [ ] Match abbreviations with their full names between lessons
 - [ ] Take edits of a lesson note over into the course guide
 - [ ] System sound as a source, for players outside the browser
-- [ ] Settings for plugins
 - [ ] Logseq database graphs, once their format is stable
 - [ ] Notion, as a separate plugin
 - [ ] Firefox, for captions and screenshots only, as it has no tab capture

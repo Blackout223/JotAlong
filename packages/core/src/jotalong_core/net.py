@@ -7,6 +7,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 from typing import Any
 
 
@@ -37,6 +38,26 @@ def call(method: str, url: str, body: Any = None, headers: dict[str, str] | None
 
     Raises HttpError for an error answer and OSError when nothing answers.
     """
+    try:
+        with _open(method, url, body, headers, timeout) as response:
+            raw = response.read()
+    except urllib.error.HTTPError as error:
+        raise HttpError(error.code, error.read(2000).decode("utf-8", "replace")) from None
+    return json.loads(raw) if raw else {}
+
+
+def stream(method: str, url: str, body: Any, headers: dict[str, str] | None, timeout: float) -> Iterator[Any]:
+    """Like `call`, for an answer that comes as one JSON object on each line."""
+    try:
+        with _open(method, url, body, headers, timeout) as response:
+            for line in response:
+                if line.strip():
+                    yield json.loads(line)
+    except urllib.error.HTTPError as error:
+        raise HttpError(error.code, error.read(2000).decode("utf-8", "replace")) from None
+
+
+def _open(method: str, url: str, body: Any, headers: dict[str, str] | None, timeout: float) -> Any:
     if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
         raise ValueError("only http and https addresses are allowed")
     headers = dict(headers or {})
@@ -47,9 +68,4 @@ def call(method: str, url: str, body: Any = None, headers: dict[str, str] | None
     if is_local(url):
         handlers.append(urllib.request.ProxyHandler({}))
     request = urllib.request.Request(url, body, headers, method=method)  # noqa: S310 - scheme checked above
-    try:
-        with urllib.request.build_opener(*handlers).open(request, timeout=timeout) as response:
-            raw = response.read()
-    except urllib.error.HTTPError as error:
-        raise HttpError(error.code, error.read(2000).decode("utf-8", "replace")) from None
-    return json.loads(raw) if raw else {}
+    return urllib.request.build_opener(*handlers).open(request, timeout=timeout)

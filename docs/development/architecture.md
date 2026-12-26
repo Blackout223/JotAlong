@@ -164,6 +164,42 @@ data and not in its text, so they also work for a note that somebody edited.
 
 There is no button that runs a command, by choice. The text was read from a video, and can be misread or harmful.
 
+### From a course to a document
+
+```mermaid
+flowchart LR
+  notes["Structured notes"] --> kind["A kind of document<br/>kinds.py, or a plugin"]
+  kind --> made["Chapters as JotAlong<br/>wrote them"]
+  made --> shelf["shelf.py stores each chapter twice:<br/>as written, and as it is now"]
+  person["Your edits"] --> shelf
+  shelf --> format["A file format<br/>formats.py, or a plugin"]
+  format --> file["HTML, PDF, Markdown, ZIP"]
+```
+
+Each chapter is stored as `made` and as `text`. When the two differ, the person changed it. When the same kind, run again on the notes of now, gives
+something other than `made`, the chapter is behind. Nothing else has to be recorded, so nothing can disagree. That is also why a kind of document
+must give the same text for the same notes. The document model is a list of chapters in Markdown, not a tree, because a chapter is what a person edits and renews.
+
+**A PDF is printed by a browser that is already there,** with its own empty profile, no extensions and no network. A PDF library would add tens of
+megabytes to every installation, and draw tables and code less well. The price: without Edge, Chrome, Brave or Chromium there is no PDF, and the HTML can be printed.
+
+**Lesson and screenshot numbers are never used twice.** SQLite gives the number of a deleted row to the next one. An edited chapter could then
+point to another lesson, so the table `numbers` remembers the highest one.
+
+### Plugins, models and starting
+
+[plugins.py](../../packages/core/src/jotalong_core/plugins.py) finds parts through Python entry points, the built-in ones too. Plugins that a person
+adds go into the data folder, not into the environment, because `uv` removes what the project does not list when it starts JotAlong. The folder is last in
+Python's search path, so a plugin cannot replace a part of JotAlong by its name. A plugin still runs with all rights of the person. A
+sandbox in Python would only look like protection, so the settings page and the command say it plainly.
+
+[models_here.py](../../packages/core/src/jotalong_core/models_here.py) asks Ollama to download and remove models. JotAlong downloads none itself.
+
+[startup.py](../../packages/core/src/jotalong_core/startup.py) writes a shortcut and the start with the computer, for this user only: a `.lnk` file
+and a `Run` value on Windows, an app folder and a launch agent on a Mac, `.desktop` files on Linux. There is no packed `.exe` or `.dmg`. Without a
+paid signature the systems warn about those more strongly than about a readable start file, and they could not take plugins. `/api/stop` ends the
+program, because without a window there is nothing to close.
+
 ### The dashboard
 
 `web/app.js` chooses the page, `web/pages/` has one file for each, and `web/ui.js` has what they share. They are plain modules that the browser
@@ -192,10 +228,15 @@ erDiagram
   courses ||--o{ consents : "may it go to an AI service, for each service"
   courses ||--o| guides : "course guide, and the part written by AI"
   courses ||--o{ guide_exports : "where it went, and its hash"
+  courses ||--o{ documents : "one of each kind"
+  documents ||--o{ chapters : "as written, and as it is now"
+  chapters ||--o{ chapter_versions : "the last 20 texts"
+  documents ||--o{ document_exports : "where it went, and its hash"
 ```
 
 The schema is in [storage.py](../../packages/core/src/jotalong_core/storage.py). `search` is a full-text index over notes, transcripts, code and text on screen.
-Lessons move through these states:
+`timings` keeps how long the last 500 pieces of work took, for the
+data check, and `numbers` the highest numbers given out. Lessons move through these states:
 
 ```mermaid
 stateDiagram-v2
@@ -239,7 +280,10 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 | A website reads a video file through JotAlong | Only files imported on the command line are served, each under a random name that needs the token to get. The capture API takes no file addresses |
 | The embedded YouTube player | Loaded only after a click, in a frame of its own. It is the only address that the content policy allows in a frame |
 | Commands of a video run by themselves | Nothing runs them. The lab folder has no script of JotAlong, and its container files hold only fixed text and package names from a list |
-| A file name from a video, such as `../.bashrc` | Cleaned, so every file stays inside the lab folder. An existing folder is never written to |
+| A document as a web page contains text of a video | Everything is escaped, links other than web addresses are dropped, and the page itself forbids scripts and connections |
+| A name of a model or a plugin holds an option for another program | Model names must match a pattern and go to Ollama as data. Only the command line adds plugins, never the API |
+| Another program stops JotAlong or reads its keys | Every call needs the token. Secrets of plugins are hidden, and left out of backups |
+| A file name from a video, such as `../.bashrc` | Cleaned, so every file stays inside the lab folder or the ZIP file. An existing folder is never written to |
 | Lesson text gives the model orders | Prompts mark it as material, output must fit a schema, and the model has no tools |
 
 ## Folders

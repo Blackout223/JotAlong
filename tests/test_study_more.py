@@ -240,6 +240,42 @@ def test_a_practice_task_joins_the_note_and_stays(with_ai):
     assert "Create your first Pod" in app.store.note(lesson)["markdown"]
 
 
+def test_scenarios_of_a_model_have_to_come_from_the_lesson(with_ai):
+    app, lesson = with_ai
+    good = {
+        "situation": "Two containers have to reach each other on one address. Where do you put them?",
+        "right": "In one Pod",
+        "wrong": ["In two Pods", "On two nodes", "In two clusters"],
+        "fact": "Containers in one Pod share the same network address.",
+    }
+    FakeProvider.answers = [
+        {
+            "scenarios": [
+                good,
+                {**good, "right": "Run `kubectl heal pods`", "situation": "What helps?"},
+                {**good, "fact": "Penguins migrate south during winter storms.", "situation": "And now?"},
+                {**good, "wrong": ["In one pod", "x"], "situation": "Which one?"},
+                {**good, "situation": "Where do two containers have the same address?"},
+            ]
+        },
+        {"answers": [1, 3]},  # In one Pod, In two clusters, In two Pods, On two nodes
+    ]
+    app.store.edit_note(lesson, "# Mine")
+    assert app.pipeline.scenarios(lesson) == 1, (
+        "what the lesson does not support, or the model cannot answer itself, is left out"
+    )
+    note = app.store.note(lesson)
+    assert note["markdown"] == "# Mine" and note["edited"], "they are kept beside the note"
+    assert note["data"]["scenarios"][0]["options"][0] == "In one Pod"
+    FakeProvider.answers = [{"scenarios": [{**good, "fact": "Penguins."}]}]
+    with pytest.raises(NoteError, match="Try again"):
+        app.pipeline.scenarios(lesson)
+    assert len(app.store.note(lesson)["data"]["scenarios"]) == 1
+    app.pipeline.request_note(lesson)
+    app.pipeline.drain()
+    assert len(app.store.note(lesson)["data"]["scenarios"]) == 1, "written again, they are still there"
+
+
 def test_a_practice_task_never_replaces_your_changes(with_ai):
     app, lesson = with_ai
     app.store.edit_note(lesson, "# Mine")

@@ -184,6 +184,16 @@ class Practice:
 
 
 @dataclass
+class Scenario:
+    """A situation with a choice. Only an AI model writes these, when the person asks. The first option is right."""
+
+    question: str
+    options: list[str]
+    why: str = ""
+    t: float | None = None
+
+
+@dataclass
 class Note:
     title: str
     engine: str
@@ -201,6 +211,7 @@ class Note:
     relations: list[Relation] = field(default_factory=list)
     comparisons: list[Comparison] = field(default_factory=list)
     practice: Practice | None = None
+    scenarios: list[Scenario] = field(default_factory=list)
     visuals: list[Visual] = field(default_factory=list)
     keywords: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -227,6 +238,7 @@ class Note:
         note.relations = [_build(Relation, x) for x in raw.get("relations", [])]
         note.comparisons = [_build(Comparison, x) for x in raw.get("comparisons", [])]
         note.practice = _build(Practice, raw["practice"]) if raw.get("practice") else None
+        note.scenarios = [_build(Scenario, x) for x in raw.get("scenarios", [])]
         note.visuals = [_build(Visual, x) for x in raw.get("visuals", [])]
         note.topics = [
             _build(

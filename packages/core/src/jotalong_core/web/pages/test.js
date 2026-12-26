@@ -143,6 +143,9 @@ export async function mockPage(id) {
       questions.forEach((q, n) => {
         if (q.card && chosen[n] !== null) api("POST", "review", { lesson: q.lesson, question: q.card, known: right[n] }).catch(() => {});
       });
+      if (chosen.some((c) => c !== null)) {
+        api("POST", `exams/${id}/score`, { right: right.filter(Boolean).length, asked: questions.length }).catch(() => {});
+      }
       const score = (list) => `${list.filter((n) => right[n]).length} of ${list.length}`;
       const all = questions.map((_, n) => n);
       const wrong = all.filter((n) => !right[n]);

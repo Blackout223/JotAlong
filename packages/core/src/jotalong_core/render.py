@@ -101,7 +101,8 @@ def code_block(item: Code, source: str, output: bool = True, times: bool = True)
     if item.said:
         at = "" if item.said_at is None or not times else f" *(said at {stamp(item.said_at)})*"
         parts.append(f"> {esc(item.said)}{at}")
-    parts.append(source)
+    if source:
+        parts.append(source)
     if careful := warning(item.code):
         parts.append(f"**{careful}**")
     parts.append(fence(item.code, item.lang))

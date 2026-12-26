@@ -75,6 +75,14 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] A concept map, what to learn first, and learning paths
 - [x] A question for each course before it is sent to an AI service outside your computer
 
+## Done in 0.10, practise what you learned
+
+- [x] A lab from each lesson with commands or files, also without AI, on a page and as a folder
+- [x] A clean-up for what a lab made, and a warning where no rule knows one
+- [x] A practice container for labs that fit in a small Linux
+- [x] Scenario questions, from the commands of the notes or written by a local model
+- [x] A progress page that says what to do next
+
 ## Next: easy to install
 
 - [ ] Try every supported site with a signed-in account and correct its file in `platforms/`

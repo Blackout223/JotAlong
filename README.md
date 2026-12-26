@@ -23,6 +23,9 @@ computer.**
 | **Puts everything side by side.** Video, notes, transcript, screenshots and code on one page, at the same moment | [See it](docs/examples.md#6-learn-with-the-video) |
 | **Compares your instructors.** One glossary over all courses, which points out where explanations differ | [See it](docs/examples.md#7-one-glossary-and-a-concept-map) |
 | **Shows what to learn first.** A concept map, and a path of lessons to each term | [See it](docs/examples.md#7-one-glossary-and-a-concept-map) |
+| **Turns a lesson into a lab.** Its commands and files as steps to repeat, with a clean-up, on a page or as a folder | [See it](docs/examples.md#8-a-lab-from-a-lesson) |
+| **Puts you in a situation.** Which command, what printed this, how do you take it back, what can go wrong? | [How it works](docs/user-guide.md#scenarios) |
+| **Shows how far you are,** and what to do next | [How it works](docs/user-guide.md#progress) |
 | **Shows notes beside the video.** Star something the moment you hear it | [How it works](docs/user-guide.md#live-notes-beside-the-video) |
 | **Prepares you for an exam.** See which objectives your notes cover, and what is missing | [How it works](docs/user-guide.md#see-what-an-exam-still-needs) |
 
@@ -42,6 +45,14 @@ You can edit everything it writes. JotAlong never replaces your changes without 
 
 ![The concept map of the term Pod, with a learning path below it](docs/images/map.png)
 
+**Practise what the lesson did.** Every command and file becomes a step you can repeat and tick off. JotAlong runs none of it:
+
+![The lab of a lesson: what you need, then steps with a file, commands and what the screen showed](docs/images/lab.png)
+
+**Know what to do next.** Your questions, labs and scenarios, counted for each lesson:
+
+![The progress page with suggestions and a table for each course](docs/images/progress.png)
+
 ## Choose: without AI or with AI
 
 JotAlong comes in two versions. Both take notes by themselves, and everything above works in both.
@@ -50,7 +61,7 @@ JotAlong comes in two versions. Both take notes by themselves, and everything ab
 | --- | --- | --- |
 | **Best for** | Most people, and any computer | A computer with a graphics card, or patience |
 | **How it writes** | Fixed rules build the note from the instructor's slides and the key sentences, shortened into points | An AI model on your computer explains the lesson in new words |
-| **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, tables that compare similar things, answers in full sentences, search by meaning, practice tasks, and an overview of each course |
+| **What you also get** | | Simpler explanations, what each command does, descriptions of diagrams, tables that compare similar things, answers in full sentences, search by meaning, practice tasks, more scenarios, and an overview of each course |
 | **A short lesson takes** | Seconds | Minutes without a graphics card |
 | **You also need** | Nothing | [Ollama](https://ollama.com/download), which is free, and a model of about 3 GB |
 | **Mistakes** | It can miss things, but it does not make up sentences | It can be subtly wrong. What it adds is labelled |
@@ -92,13 +103,14 @@ sound into text on your computer. Type `y` when the start window asks about this
 - Sound is turned into text on your computer and then deleted.
 - An online AI service is possible, but off until you allow it. JotAlong then still asks once for each course before it sends anything.
 - The learning page loads a YouTube video only when you press play there.
+- JotAlong never runs a command from a video. A lab is a page to follow, or a folder of files.
 - JotAlong reads what your browser already shows you. It does not download videos or get around DRM or logins.
 
 Notes are for your own study. Check a platform's terms before you share notes made from its courses.
 
 ## Status
 
-This is version 0.9, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
+This is version 0.10, an early version. Automated tests run on Windows, Mac and Linux, and in a real browser with made-up
 course pages. It has not been tried on every site with a real account, see [video sites](docs/platforms.md). If something looks wrong, please [open an
 issue](../../issues).
 

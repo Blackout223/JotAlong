@@ -15,11 +15,11 @@ from typing import Any
 
 from .backup import copy_database
 from .corrections import correct
-from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine
+from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine, Scenario
 from .timeline import merge_ranges, merge_sources, only_watched
 
 NTH_VIDEO = "#video="  # in the key of a lesson: the second and later videos of one page
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 SCHEMA = """
 CREATE TABLE courses (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
@@ -98,6 +98,14 @@ CREATE TABLE vectors (
   lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, model TEXT NOT NULL, key TEXT NOT NULL,
   vector BLOB NOT NULL, PRIMARY KEY (lesson_id, model, key)
 );
+CREATE TABLE practised (
+  lesson_id INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE, kind TEXT NOT NULL, key TEXT NOT NULL,
+  good INTEGER NOT NULL, updated TEXT NOT NULL, PRIMARY KEY (lesson_id, kind, key)
+);
+CREATE TABLE scores (
+  id INTEGER PRIMARY KEY, exam_id INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  taken TEXT NOT NULL, "right" INTEGER NOT NULL, asked INTEGER NOT NULL
+);
 CREATE INDEX cues_lesson ON cues(lesson_id, start);
 CREATE INDEX frames_lesson ON frames(lesson_id, t);
 CREATE VIRTUAL TABLE search USING fts5(text, lesson_id UNINDEXED, kind UNINDEXED, t UNINDEXED);
@@ -137,15 +145,16 @@ class Store:
 
     def _upgrade(self, version: int) -> None:
         """Version 2 added course guides, and code and screen text to the search. Version 3 added reviews and exams,
-        version 4 corrections and the number of misses, and version 5 the teacher of a lesson, permissions to send a
-        course to an AI service, and vectors for the search by meaning.
+        version 4 corrections and the number of misses, version 5 the teacher of a lesson, permissions to send a course
+        to an AI service, and vectors for the search by meaning, and version 6 finished steps of labs and exam scores.
         """
-        came = {2: r"guide\w*", 3: "reviews|exams", 4: "corrections", 5: "consents|vectors"}
+        came = {2: r"guide\w*", 3: "reviews|exams", 4: "corrections", 5: "consents|vectors", 6: "practised|scores"}
         added = "|".join(names for number, names in came.items() if number > version)
         tables = "".join(re.findall(rf"CREATE TABLE (?:{added}) \(.*?\n\);\n", SCHEMA, re.S))
         if version == 3:
             tables += "ALTER TABLE reviews ADD COLUMN missed INTEGER NOT NULL DEFAULT 0;"
-        tables += "ALTER TABLE lessons ADD COLUMN teacher TEXT NOT NULL DEFAULT '';"
+        if version < 5:
+            tables += "ALTER TABLE lessons ADD COLUMN teacher TEXT NOT NULL DEFAULT '';"
         self.db.executescript(f"BEGIN; {tables} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
         if version < 2:
             for row in self.rows("SELECT lesson_id, markdown FROM notes"):
@@ -514,6 +523,14 @@ class Store:
     def note(self, lesson_id: int) -> dict[str, Any] | None:
         rows = self.rows("SELECT * FROM notes WHERE lesson_id = ?", lesson_id)
         return {**rows[0], "data": json.loads(rows[0]["data"])} if rows else None
+
+    def keep_scenarios(self, lesson_id: int, made: list[Scenario]) -> None:
+        """Replace the questions of an AI model in what is stored of a note. Its text stays as it is."""
+        with self.together() as db:
+            row = db.execute("SELECT data FROM notes WHERE lesson_id = ?", (lesson_id,)).fetchone()
+            if row:
+                data = {**json.loads(row["data"]), "scenarios": [vars(s) for s in made]}
+                db.execute("UPDATE notes SET data = ? WHERE lesson_id = ?", (json.dumps(data), lesson_id))
 
     def shots(self, lesson_id: int) -> list[dict[str, Any]]:
         """The screenshots of a lesson that were not deleted, without their text."""

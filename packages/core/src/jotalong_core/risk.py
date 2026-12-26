@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 _CLOUD = r"\b(?:aws|gcloud|az|doctl|oci)\b"
-_RISKS = [
+_KINDS_OF_RISK = [
     (
         "deletes data or resources",
         [
@@ -61,7 +61,8 @@ _RISKS = [
     ),
     ("stops or restarts the computer", [r"^\s*(?:sudo\s+)?(?:shutdown|reboot|poweroff|halt|init\s+[06])\b"]),
 ]
-_PATTERNS = [(what, re.compile("|".join(patterns), re.I | re.M)) for what, patterns in _RISKS]
+_PATTERNS = [(what, re.compile("|".join(patterns), re.I | re.M)) for what, patterns in _KINDS_OF_RISK]
+RISKS = [what for what, _ in _KINDS_OF_RISK]
 _COMMENT = re.compile(r"^\s*(?:#|//|--\s).*$", re.M)
 
 

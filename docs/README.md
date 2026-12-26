@@ -16,7 +16,10 @@
 | Know what to learn before something | [Concept map](user-guide.md#concept-map) |
 | Decide which courses an online AI may read | [Permission for each course](user-guide.md#an-ai-service-on-the-internet) |
 | Ask a question about my lessons | [Ask your notes](user-guide.md#ask-your-notes) |
-| Practise what a lesson taught | [Practice task](user-guide.md#get-a-practice-task-with-ai) |
+| Repeat what a lesson did, and clean up after it | [Labs](user-guide.md#practise-with-a-lab) |
+| Get a task from an AI model | [Practice task](user-guide.md#practice-task-with-ai) |
+| Practise choosing the right command | [Scenarios](user-guide.md#scenarios) |
+| See how far I am, and what to do next | [Progress](user-guide.md#progress) |
 | Test myself on a lesson or course | [Test yourself](user-guide.md#test-yourself) |
 | Remember it for longer | [Daily review](user-guide.md#daily-review) |
 | See what I keep getting wrong | [Weak spots](user-guide.md#weak-spots) |

@@ -9,7 +9,7 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 **Jump to:** [linked lessons](#1-lessons-that-know-about-each-other) · [screen](#2-what-was-on-the-screen) ·
 [commands and code](#3-commands-scripts-and-configuration) · [course guide](#4-a-guide-for-the-whole-course) ·
 [library and search](#5-find-anything-again) · [learning page](#6-learn-with-the-video) ·
-[glossary and concept map](#7-one-glossary-and-a-concept-map) · [with AI](#what-ai-adds)
+[glossary and concept map](#7-one-glossary-and-a-concept-map) · [lab](#8-a-lab-from-a-lesson) · [with AI](#what-ai-adds)
 
 **Open the full notes:**
 
@@ -20,7 +20,7 @@ To get notes like these, play any video on YouTube, Udemy or another learning pl
 | Kubernetes | [Guide](../examples/model-free/Kubernetes%20for%20Developers/Course%20guide.md) | [Deployments and services](../examples/model-free/Kubernetes%20for%20Developers/Lesson%2002%20-%20Deployments%20and%20Services.md) |
 | AWS | | [Containers on EKS](../examples/model-free/AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md) |
 
-Sections 1 to 5 were made **without AI**. With AI you get all of this too, plus [what AI adds](#what-ai-adds).
+Sections 1 to 5 and 8 were made **without AI**. With AI you get all of this too, plus [what AI adds](#what-ai-adds).
 
 ## 1. Lessons that know about each other
 
@@ -116,6 +116,21 @@ The **Glossary** holds every term of all your courses. When several instructors 
 The **Concept map** shows what a term rests on, what builds on it, and the lessons that lead there:
 
 ![The concept map of the term Pod, with a learning path below it](images/map.png)
+
+## 8. A lab from a lesson
+
+The lesson *Deployments and Services* shows a file and five commands. Press **Practise**, and they are steps to repeat. Without AI:
+
+![The lab with the file first, then the commands](images/lab.png)
+
+The clean-up is worked out from what the commands made. This is the end of the page:
+
+```bash
+kubectl delete -f deployment.yaml
+```
+
+The lesson *Finding Open Ports* scans `192.168.56.10` and closes a port. Its lab says that the address is the instructor's, that you may only
+scan systems you have permission for, and that `sudo ufw delete deny 23/tcp` opens the port again.
 
 ## What AI adds
 

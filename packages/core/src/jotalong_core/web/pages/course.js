@@ -33,6 +33,7 @@ export async function coursePage(id) {
         await coursePage(id);
       }, written ? "" : "primary"),
       course.notes > 0 && button("Test yourself", () => (location.hash = `#/test/course/${id}`)),
+      course.notes > 0 && button("Scenarios", () => (location.hash = `#/scenarios/course/${id}`)),
       written && button("Edit", () => editor(`courses/${id}/guide`, guide.markdown, body, () => coursePage(id))),
       written && button("Save to notes app", () => send(`courses/${id}`))),
     body,

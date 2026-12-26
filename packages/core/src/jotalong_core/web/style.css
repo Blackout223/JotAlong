@@ -216,3 +216,18 @@ a.button { padding: 7px 12px; border: 1px solid var(--accent); border-radius: 6p
   .learn .scroll { max-height: 60vh; }
   .stage { position: sticky; top: 0; z-index: 1; }
 }
+
+/* Practice */
+.step { padding: 12px 0 6px; border-bottom: 1px solid var(--line); }
+.tick { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; font-weight: 550; overflow-wrap: anywhere; }
+.watch { margin-left: auto; font-size: 13px; font-weight: 400; white-space: nowrap; }
+.step > .note, .step > .code { margin-left: 26px; }
+.step:has(.tick :checked) > .tick label { color: var(--soft); }
+.options label.right { border-color: var(--accent); background: var(--wash); }
+.options label.wrong { border-color: var(--warn); }
+.options code { overflow-wrap: anywhere; }
+.options.words code { font: inherit; }
+table.progress { font-size: 14px; }
+table.progress td { min-width: 110px; }
+table.progress progress { display: block; }
+table.progress small, table.progress a:has(progress) { color: var(--soft); text-decoration: none; }

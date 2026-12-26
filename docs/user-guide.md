@@ -164,14 +164,80 @@ Which videos play there:
 
 JotAlong takes no new notes from a video that plays on this page.
 
-## Get a practice task (With AI)
+## Practise with a lab
 
-Open a lesson and press **Practice task**. The model writes a small task with steps and a way to see that it worked, and adds it to the
-note under **Practice**. This takes a few minutes without a graphics card, and you can go on meanwhile.
+Open a lesson and press **Practise**. If the lesson showed commands or files, you get them as steps, in the order of the lesson. This
+works without AI.
+
+![The lab of a lesson, with steps to tick off](images/lab.png)
+
+- **Before you begin** lists the programs you need, and how to see whether you have them.
+- **Change these to your own** lists values that belong to the instructor, such as addresses and account numbers.
+- **Files that this lesson used and did not show** are named, never made up. If another lesson of the course showed one, you see which.
+- Each step shows what the instructor said, the command, and what the screen showed after it, so you can compare.
+- Tick a step when you have done it. Ticks stay when the note is written again.
+
+**JotAlong runs nothing by itself.** You copy each command after reading it. Commands that delete things, cost money or weaken security
+have a warning. What JotAlong adds to the lesson, such as a check for typing mistakes, says **Added by JotAlong**.
+
+### Clean up
+
+Below the steps is how to take everything back, the last thing first: `kubectl delete` for `kubectl apply`, `terraform destroy` for
+`terraform apply`. If the lesson showed its own clean-up, you get that. The rest comes from fixed rules for well-known programs. A command
+that no rule knows is listed, so that you know to look yourself.
+
+If a lab can cost money and you ticked a step but not the clean-up, [Progress](#progress) reminds you.
+
+### The lab folder
+
+**Download the lab folder** gives a zip with a `README.md` to follow and the files of the lesson in the folder `files`. From a terminal:
+
+```bash
+uv run --package jotalong-basic jotalong lab "Deployments and Services" --to my-lab
+```
+
+Files hold exactly what was read from the screen. Where that is uncertain, the README says so.
+
+### The practice container
+
+When everything a lab needs fits in a small Linux, such as Nmap, Python, Git or OpenSSL, the folder also has a `Dockerfile` and a
+`compose.yaml`. With [Docker](https://docs.docker.com/get-started/get-docker/) installed, type this in the lab folder:
+
+```bash
+docker compose run --rm lab
+```
+
+You are then in a Linux that has the programs and sees only the folder `files`. It can still reach your network and the internet, so scan
+only what is yours. `docker compose down --rmi local` removes it.
+
+Tools that need a cluster, a cloud account or a whole system, such as `kubectl`, `aws` and `systemctl`, get no container, and the page
+says why.
+
+### Practice task (With AI)
+
+On the same page, **Practice task with AI** lets the model write a small task with steps and a way to see that it worked. It is also added
+to the note under **Practice**. This takes a few minutes without a graphics card, and you can go on meanwhile.
 
 - The task is the model's own idea, so it can be wrong. Commands that the lesson did not show are listed below it: check those first.
 - Use only systems that are yours or that are made for practice.
 - Press the button again for another task. Writing the note again keeps it. A note that you edited is not changed.
+
+## Scenarios
+
+Press **Practise**, then **Scenarios**, or **Scenarios** on a course. Each question puts you in a situation, and the answer comes right
+after your choice, with its place in the lesson:
+
+- The instructor says something. Which command belongs in the gap?
+- The terminal shows this. Which command did you run?
+- You ran this and want to take it back. How?
+- What do you have to know before you run this?
+
+![A scenario with four commands to choose from](images/scenario.png)
+
+These are made from the commands in your notes, without AI, and need at least three different ones. Commands that were hard to read are left
+out. With AI, **Write scenarios with AI** adds questions about anything the lesson taught. An answer that the lesson does not support is
+thrown away. Then the model takes its own test, and a question that it gets wrong is thrown away too. The rest are marked as written by AI,
+and can still be wrong.
 
 ## Test yourself
 
@@ -191,6 +257,16 @@ Only your first answer to a question counts. Writing a note again can change its
 
 **Weak spots** lists the questions you missed, grouped by topic, with a link to the lesson that explains each one. **Practise these**
 asks only those. A question leaves the page when you know it twice in a row.
+
+## Progress
+
+**Progress** shows for each lesson how many questions you know, how many steps of its lab you did and how many scenarios you got right, and
+your mock exams. Everything is counted from what you did. A question is known when you knew it twice in a row in Daily review.
+
+**What to do next** suggests at most five things: a clean-up that can cost money comes first, then the questions of today, your weakest
+topic, a lab you began, and a lesson you have not tested yet.
+
+![The progress page](images/progress.png)
 
 ## See what an exam still needs
 

@@ -45,12 +45,7 @@ export async function lessonPage(id, tab = "note") {
     note && h("a", { className: "button primary", href: `#/learn/${id}` }, "Learn with the video"),
     write,
     note?.questions > 0 && button("Test yourself", () => (location.hash = `#/test/lesson/${id}`)),
-    note && app.status.ai && button("Practice task", async () => {
-      toast("The model is writing a task. This can take a few minutes, and you can go on meanwhile.");
-      const { message } = await api("POST", `lessons/${id}/practice`);
-      toast(message || "The task is at the end of the note, under Practice.");
-      if (mine === app.opened) await reload();
-    }),
+    note && button("Practise", () => (location.hash = `#/lab/${id}`)),
     note && button("Edit", () => editor(`lessons/${id}/note`, note.markdown, body, () => lessonPage(id))),
     note && button("Save to notes app", () => send(`lessons/${id}`)),
     note && button("Anki cards", async () => {

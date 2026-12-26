@@ -39,6 +39,9 @@ def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> in
     add.add_argument("--title")
     add.add_argument("--course", default="")
     add.add_argument("--number", type=int)
+    practise = commands.add_parser("lab", help="write the commands and files of a lesson as a folder to practise in")
+    practise.add_argument("lesson", help="its number in the address of the dashboard, or a part of its title")
+    practise.add_argument("--to", type=Path, help="the new folder. It must not exist yet")
     commands.add_parser("backup", help="save everything in one file")
     back = commands.add_parser("restore", help="go back to a backup")
     back.add_argument("file", type=Path)
@@ -51,6 +54,8 @@ def run(prog: str, edition: str, defaults: dict[str, Any], allow_ai: bool) -> in
     home.mkdir(parents=True, exist_ok=True)
     if args.command == "import":
         return import_file(home, defaults, args, allow_ai)
+    if args.command == "lab":
+        return write_lab(home, defaults, args.lesson, args.to)
     if args.command == "backup":
         print(f"Saved {backup.create(home)}" if (home / backup.DATABASE).exists() else "There is nothing to save yet.")
         return 0
@@ -105,6 +110,31 @@ def be_polite() -> None:
             os.nice(5)
     except (OSError, AttributeError):
         pass  # it only works less politely
+
+
+def write_lab(home: Path, defaults: dict[str, Any], wanted: str, to: Path | None) -> int:
+    from . import lab
+
+    notes = Store(home).notes()
+    found = [x for x in notes if str(x[0].id) == wanted] or [x for x in notes if wanted.lower() in x[0].title.lower()]
+    if len(found) != 1:
+        print("No lesson with a note fits that." if not found else "Several lessons fit that:", file=sys.stderr)
+        for lesson, _ in found:
+            print(f"  {lesson.id}  {lesson.title}", file=sys.stderr)
+        return 2
+    lesson, note = found[0]
+    made = lab.build_lab(lesson, note, [x for x in notes if x[0].course == lesson.course])
+    if not made:
+        print("This lesson showed no commands and no files.", file=sys.stderr)
+        return 1
+    target = to or Path(lab.folder_name(lesson))
+    try:
+        lab.write(lab.folder(made, lesson, note, Config(home, defaults)["timestamps"]), target)
+    except FileExistsError:
+        print(f"{target} exists already, so nothing was written. Name another folder with --to.", file=sys.stderr)
+        return 1
+    print(f"{target / 'README.md'}")
+    return 0
 
 
 def restore(home: Path, file: Path) -> int:

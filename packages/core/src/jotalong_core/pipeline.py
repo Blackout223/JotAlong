@@ -403,7 +403,9 @@ class Pipeline:
             )
         if self.store.lesson(lesson_id) is None:
             return  # deleted meanwhile
-        note.practice = Note.from_dict(before["data"]).practice if before else None  # it took a model minutes
+        if before:  # these took a model minutes
+            old = Note.from_dict(before["data"])
+            note.practice, note.scenarios = old.practice, old.scenarios
         if _edited_since(before, self.store.note(lesson_id)):
             self._settle(lesson_id, "done", "You edited this note while it was written again, so yours was kept.")
             return
@@ -520,12 +522,7 @@ class Pipeline:
 
     def practice(self, lesson_id: int) -> str:
         """Let the model write a task for a lesson and add it to the note. This takes as long as the model needs."""
-        engine = self.ai_engine()
-        if not hasattr(engine, "practice"):
-            raise NoteError("A practice task needs an AI model. Choose With AI in the settings.")
-        consent = Consent(self.store, self.config.all())
-        if not (answer := consent.answer(lesson_id)):
-            raise NoteError(consent.why_not(answer))
+        engine = self._engine_for(lesson_id, "practice", "A practice task needs")
         before = self._changeable(lesson_id)
         if before["edited"]:
             raise NoteError("You edited this note, so nothing was added. Write it again first to get a practice task.")
@@ -538,6 +535,25 @@ class Pipeline:
         note.practice = made
         look = now["data"].get("look") or {"length": "full", "timestamps": True}
         return self._show(data, note, look["length"], look["timestamps"])
+
+    def scenarios(self, lesson_id: int) -> int:
+        """Let the model write scenario questions. They are kept beside the note, so the note itself does not change."""
+        engine = self._engine_for(lesson_id, "scenarios", "Scenarios by AI need")
+        before = self._changeable(lesson_id)
+        data = self.store.lesson_data(lesson_id, self.config["notes_scope"])
+        made = engine.scenarios(data, Note.from_dict(before["data"]))
+        self.store.keep_scenarios(lesson_id, made)
+        return len(made)
+
+    def _engine_for(self, lesson_id: int, what: str, needs: str) -> Any:
+        """The AI engine, when there is one that can do this and the lesson may be sent to it."""
+        engine = self.ai_engine()
+        if not hasattr(engine, what):
+            raise NoteError(f"{needs} an AI model. Choose With AI in the settings.")
+        consent = Consent(self.store, self.config.all())
+        if not (answer := consent.answer(lesson_id)):
+            raise NoteError(consent.why_not(answer))
+        return engine
 
     def _changeable(self, lesson_id: int) -> dict[str, Any]:
         lesson, stored = self.store.lesson(lesson_id), self.store.note(lesson_id)

@@ -151,6 +151,19 @@ lesson joins the answer when it fits at least 0.8 as well as the best one.
 nothing of it runs without AI, and it refuses a service outside this computer. Models score very differently. So six everyday questions with
 their answers show what related and unrelated look like for a model, and a part counts from a third of the way between them.
 
+### From a lesson to a lab
+
+[effects.py](../../packages/core/src/jotalong_core/effects.py) knows, for well-known programs, which commands only look and which command takes
+another one back. It answers in three ways: a clean-up, nothing to clean up, or "no rule knows". The last is shown to the person, because a
+silent gap would leave a cloud bill running. A line that it cannot take apart safely, for example with `$(...)`, counts as unknown.
+
+[lab.py](../../packages/core/src/jotalong_core/lab.py) builds the lab anew from the structured note each time, so old notes have one too, and no
+second copy can go out of date. Only ticks are stored, under a hash of the command, so they survive a note that is written again.
+[scenarios.py](../../packages/core/src/jotalong_core/scenarios.py) does the same for questions. Those that a model wrote are kept in the note's
+data and not in its text, so they also work for a note that somebody edited.
+
+There is no button that runs a command, by choice. The text was read from a video, and can be misread or harmful.
+
 ### The dashboard
 
 `web/app.js` chooses the page, `web/pages/` has one file for each, and `web/ui.js` has what they share. They are plain modules that the browser
@@ -173,6 +186,8 @@ erDiagram
   lessons ||--o| notes : "structured and as Markdown"
   lessons ||--o| course_memory : "summary and terms for later lessons"
   lessons ||--o{ exports : "where it went, and its hash"
+  lessons ||--o{ practised : "ticked steps and answered scenarios"
+  exams ||--o{ scores : "mock exams"
   lessons ||--o{ vectors : "for the search by meaning"
   courses ||--o{ consents : "may it go to an AI service, for each service"
   courses ||--o| guides : "course guide, and the part written by AI"
@@ -223,6 +238,8 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 | A course goes to an AI service by accident | Asked once for each course and service, see [consent.py](../../packages/core/src/jotalong_core/consent.py). Until then the rules write the note. No answer counts as no |
 | A website reads a video file through JotAlong | Only files imported on the command line are served, each under a random name that needs the token to get. The capture API takes no file addresses |
 | The embedded YouTube player | Loaded only after a click, in a frame of its own. It is the only address that the content policy allows in a frame |
+| Commands of a video run by themselves | Nothing runs them. The lab folder has no script of JotAlong, and its container files hold only fixed text and package names from a list |
+| A file name from a video, such as `../.bashrc` | Cleaned, so every file stays inside the lab folder. An existing folder is never written to |
 | Lesson text gives the model orders | Prompts mark it as material, output must fit a schema, and the model has no tools |
 
 ## Folders

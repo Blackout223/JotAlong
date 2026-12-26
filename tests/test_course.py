@@ -279,7 +279,10 @@ def test_a_database_of_version_one_is_upgraded(tmp_path):
     import re
 
     old = re.sub(
-        r"CREATE TABLE (?:guide\w*|reviews|exams|corrections|consents|vectors) .*?\n\);\n", "", SCHEMA, flags=re.S
+        r"CREATE TABLE (?:guide\w*|reviews|exams|corrections|consents|vectors|practised|scores) .*?\n\);\n",
+        "",
+        SCHEMA,
+        flags=re.S,
     )
     old = old.replace(", teacher TEXT NOT NULL DEFAULT ''", "")
     db = sqlite3.connect(tmp_path / "jotalong.db")

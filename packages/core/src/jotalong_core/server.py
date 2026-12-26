@@ -17,22 +17,22 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import __version__, ask, backup, exams, mock, review
+from . import __version__, ask, backup, exams, lab, mock, progress, review, scenarios
 from .config import Config, access_token
 from .consent import Consent
 from .course import build_library
 from .exporters.base import ExportError
 from .exporters.obsidian import find_vaults
 from .knowledge import build_knowledge
-from .models import Cue, Note, Question
+from .models import Cue, Lesson, Note, Question
 from .pipeline import NoteError, Pipeline
-from .render import anki
+from .render import anki, practice_text
 from .risk import warning
-from .storage import Store
+from .storage import Store, now
 from .timeline import clean_text
 
 WEB = Path(__file__).parent / "web"
@@ -98,6 +98,22 @@ class ExamIn(BaseModel):
 class DoneIn(BaseModel):
     objective: str = Field(min_length=1, max_length=5000)
     done: bool
+
+
+class StepIn(BaseModel):
+    key: str = Field(pattern=r"^[0-9a-f]{12}$")
+    done: bool
+
+
+class ScenarioIn(BaseModel):
+    lesson: int
+    key: str = Field(pattern=r"^[0-9a-f]{12}$")
+    right: bool
+
+
+class ScoreIn(BaseModel):
+    right: int = Field(ge=0, le=90)
+    asked: int = Field(ge=1, le=90)
 
 
 class CorrectionIn(BaseModel):
@@ -205,7 +221,7 @@ def create_app(
         return {"added": store.add_cues(lesson_id, [c for c in cues if c.text])}
 
     @app.post("/api/capture/{lesson_id}/progress")
-    def progress(lesson_id: int, body: ProgressIn) -> dict[str, bool]:
+    def add_progress(lesson_id: int, body: ProgressIn) -> dict[str, bool]:
         capturing()
         # Playback went on after a note was written. A note that is still waiting to be written must not be forgotten.
         if need(lesson_id).state not in ("watching", "queued"):
@@ -479,6 +495,68 @@ def create_app(
         except NoteError as error:
             raise HTTPException(409, str(error)) from None
 
+    @app.get("/api/lessons/{lesson_id}/lab")
+    def lab_of(lesson_id: int) -> dict[str, Any]:
+        """What the lesson did, as steps to repeat. `lab` is null when it showed no commands and no files."""
+        lesson, note, made = need_lab(lesson_id)
+        return {
+            "lesson": {"id": lesson.id, "title": lesson.title, "course": lesson.course, "time_link": lesson.time_link},
+            "lab": made and made.to_dict() | {"missing": [lab.missing_text(x) for x in made.missing]},
+            "done": progress.ticked(store, lesson_id),
+            "task": practice_text(note.practice) if note.practice else "",
+            "consent": Consent(store, config.all()).to_dict(lesson_id),
+        }
+
+    def need_lab(lesson_id: int) -> tuple[Lesson, Note, lab.Lab | None]:
+        lesson, stored = need(lesson_id), store.note(lesson_id)
+        if not stored:
+            raise HTTPException(409, "Write the note of this lesson first.")
+        note = Note.from_dict(stored["data"])
+        return lesson, note, lab.build_lab(lesson, note, store.notes(store.course_of(lesson_id)))
+
+    @app.put("/api/lessons/{lesson_id}/lab/done")
+    def tick_step(lesson_id: int, body: StepIn) -> dict[str, bool]:
+        need(lesson_id)
+        progress.tick(store, lesson_id, body.key, body.done)
+        return {"ok": True}
+
+    @app.get("/api/lessons/{lesson_id}/lab.zip")
+    def lab_folder(lesson_id: int) -> Response:
+        lesson, note, made = need_lab(lesson_id)
+        if not made:
+            raise HTTPException(409, "This lesson showed no commands and no files.")
+        name = lab.folder_name(lesson)
+        packed = lab.as_zip(lab.folder(made, lesson, note, config["timestamps"]), name)
+        return Response(packed, media_type="application/zip")
+
+    @app.post("/api/lessons/{lesson_id}/scenarios")
+    def write_scenarios(lesson_id: int) -> dict[str, int]:
+        need(lesson_id)
+        try:
+            return {"made": pipeline.scenarios(lesson_id)}
+        except NoteError as error:
+            raise HTTPException(409, str(error)) from None
+
+    @app.get("/api/{kind}/{number}/scenarios")
+    def scenario_questions(kind: Literal["lessons", "courses"], number: int) -> dict[str, Any]:
+        library = store.notes()
+        if kind == "lessons":
+            title, mine = need(number).title, [x for x in library if x[0].id == number]
+        else:
+            title = need_course(number)["name"]
+            mine = [x for x in library if x[0].course == title]
+        return {"title": title, "questions": scenarios.build(mine, library)}
+
+    @app.post("/api/scenarios")
+    def scenario_answered(body: ScenarioIn) -> dict[str, bool]:
+        need(body.lesson)
+        progress.answered(store, body.lesson, body.key, body.right)
+        return {"ok": True}
+
+    @app.get("/api/progress")
+    def how_far() -> dict[str, Any]:
+        return progress.overview(store)
+
     @app.post("/api/ask")
     def ask_notes(body: QuestionIn) -> dict[str, Any]:
         """The parts of all notes that are closest to a question, and an answer by the AI model when asked for.
@@ -624,6 +702,15 @@ def create_app(
     def mock_exam(exam_id: int, count: Annotated[int, Query(ge=5, le=90)] = 20) -> dict[str, Any]:
         exam = need_exam(exam_id)
         return {"name": exam["name"], "questions": mock.questions(exam, store.notes(), count)}
+
+    @app.post("/api/exams/{exam_id}/score")
+    def keep_score(exam_id: int, body: ScoreIn) -> dict[str, bool]:
+        need_exam(exam_id)
+        if body.right > body.asked:
+            raise HTTPException(422, "More right answers than questions.")
+        values = (exam_id, now(), body.right, body.asked)
+        store.run('INSERT INTO scores (exam_id, taken, "right", asked) VALUES (?,?,?,?)', *values)
+        return {"ok": True}
 
     @app.put("/api/exams/{exam_id}/done")
     def tick(exam_id: int, body: DoneIn) -> dict[str, bool]:

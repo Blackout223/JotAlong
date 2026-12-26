@@ -7,10 +7,12 @@ import os
 import re
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 import pytest
-from jotalong_core.models import Cue
+from jotalong_core import scenarios
+from jotalong_core.models import Code, Cue, Note
 
 pytestmark = pytest.mark.browser
 playwright = pytest.importorskip("playwright.sync_api")
@@ -801,6 +803,55 @@ def test_screenshots_stay_small_until_somebody_clicks(browser, live):
     assert page.locator("dialog.zoom img").bounding_box()["width"] > 900
     page.keyboard.press("Escape")
     page.wait_for_selector("dialog.zoom", state="detached")
+
+
+def test_a_lab_scenarios_and_progress(browser, live):
+    base, token, pipeline = live
+    store = pipeline.store
+    lesson = store.open_lesson({"key": "l", "url": "https://learn.test/1", "title": "Pods", "course": "Kubernetes"})
+    commands = [
+        Code("kubectl apply -f pod.yaml", "bash", 20, output="pod/web created"),
+        Code("kubectl get pods", "bash", 30, output="NAME  READY"),
+        Code("sudo ufw deny 23/tcp", "bash", 40, output="Rule added"),
+    ]
+    note = Note("Pods", "rules", commands=commands, snippets=[Code("kind: Pod", "yaml", 10, name="pod.yaml")])
+    store.save_note(lesson, "rules", note.to_dict(), "# Pods")
+    page = browser()[0].new_page()
+    page.goto(f"{base}/#token={token}")
+    page.goto(f"{base}/#/lesson/{lesson}")
+    page.get_by_role("button", name="Practise").click()
+    page.get_by_text("0 of 4 steps done").wait_for()
+    page.get_by_role("checkbox", name="1. Look at pod.yaml").check()
+    page.get_by_role("checkbox", name="2. Run kubectl apply -f pod.yaml").check()
+    page.get_by_text("2 of 4 steps done").wait_for()
+    page.reload()
+    page.get_by_text("2 of 4 steps done").wait_for()
+    assert page.get_by_role("checkbox", name="2. Run").is_checked()
+    assert page.get_by_text("kubectl delete -f pod.yaml").is_visible()
+    with page.expect_download() as saved:
+        page.get_by_role("button", name="Download the lab folder").click()
+    names = zipfile.ZipFile(saved.value.path()).namelist()
+    assert saved.value.suggested_filename == "Lab Pods.zip" and "Lab Pods/files/pod.yaml" in names
+
+    page.get_by_role("link", name="Scenarios").click()
+    page.get_by_text("Scenario 1 of").wait_for()
+    asked = int(page.get_by_text("Scenario 1 of").inner_text().split()[-1])
+    right = {(q["question"], q["code"]): q["options"][q["answer"]] for q in scenarios.build(*[store.notes()] * 2)}
+    for n in range(asked):
+        page.get_by_text(f"Scenario {n + 1} of").wait_for()
+        shown = page.locator(".quiz pre")
+        answer = right[page.locator(".quiz h2").inner_text(), shown.inner_text().strip() if shown.count() else ""]
+        page.locator(".options label").filter(has_text=re.compile(f"^{re.escape(answer)}$")).click()
+        page.get_by_text("Right.").wait_for()
+        page.locator(".quiz .bar button").click()
+    page.get_by_text(f"{asked} of {asked} right").wait_for()
+    page.get_by_role("link", name="Your progress").click()
+    page.get_by_role("link", name="Go on with the lab of Pods. You did 2 of 4 steps.").wait_for()
+    page.get_by_text(f"{asked} of {asked}", exact=True).wait_for()
+    page.get_by_role("link", name="Go on with").click()
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("button", name="Start again").click()
+    page.get_by_text("0 of 4 steps done").wait_for()
 
 
 def test_corrections_mock_exam_and_weak_spots(browser, live):

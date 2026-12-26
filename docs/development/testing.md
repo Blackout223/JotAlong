@@ -13,6 +13,7 @@
 | `test_study` | Daily review and exams | |
 | `test_study_more` | Comparison tables, questions to the notes, practice tasks, live notes | A fake model |
 | `test_knowledge` | Glossary, concept map, learning paths, explanations that differ | |
+| `test_lab` | Labs, clean-up, the practice container, scenarios, progress | |
 | `test_consent` | That nothing of a course leaves before a yes, and what a no means | A fake model |
 | `test_meaning` | Search by meaning, and that it stays on this computer | A fake model |
 | `test_corrections` | Misheard words, weak spots, mock exams, the size of screenshots | |
@@ -41,6 +42,7 @@ spoken by a speech synthesiser over slides, an editor and a terminal. They cover
 - links back to a moment
 - the learning page with an imported file, a file that is chosen there, and a page that answers like YouTube's player
 - the glossary, the concept map, a question over two courses, and the question before a course is sent
+- a lab with its ticks and its folder, scenarios, and the progress page
 - recording the sound of a tab
 
 ## Real speech
@@ -68,6 +70,18 @@ and 0.50 to 0.54, so it separates them less well. That is why `embeddinggemma` i
 
 The rules for explanations that differ found no false difference in 60 real transcripts, which had two terms with more than one explanation. So
 that says little about how often they are wrong.
+
+## Labs in real containers
+
+Tried by hand with Docker 29 on Linux: an image with every package that a practice container can have was built, so all their names exist in
+Ubuntu 24.04. A lab with OpenSSL, `jq`, Python, a script and a new user was opened with the command from its README, every command worked, and
+`docker compose down --rmi local` removed it. The clean-up commands are checked as text, not against real clusters or cloud accounts.
+
+## Scenarios by a real model
+
+`qwen3.5:4b` first wrote questions that did not fit their own answers in one of two lessons. Now it has to name the fact first, the lesson has to
+support the fact and the answer, and the model has to pass its own test without knowing the answers. After that, all 8 questions on the same two
+lessons had the right answer, though two of the answers were worded oddly. Each lesson took two to three minutes without a graphics card.
 
 ## What is not covered
 

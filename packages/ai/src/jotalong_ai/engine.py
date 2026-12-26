@@ -35,6 +35,7 @@ from jotalong_core.models import (
     Practice,
     Question,
     Relation,
+    Scenario,
     Topic,
     Visual,
 )
@@ -318,10 +319,7 @@ class AiEngine:
         return provider_class(self.settings).embed([before + t for t in texts], model)
 
     def practice(self, data: LessonData, note: Note) -> Practice:
-        written = [i.text for i in note.overview]
-        for topic in note.topics:
-            written += [f"## {topic.title}", *(f"- {p.text}" for p in topic.points)]
-        written += [f"- {c.term}: {c.definition.text}" for c in note.concepts]
+        written = _written(note)
         commands = [c.code for c in note.commands]
         prompt = prompts.practice_prompt(
             data.lesson.title, data.lesson.course, "\n".join(written)[:9000], commands[:20]
@@ -345,6 +343,52 @@ class AiEngine:
             raise ProviderError("The model did not write a usable task. Try again.")
         made.unknown = _not_shown(made, data, note)
         return made
+
+    def scenarios(self, data: LessonData, note: Note) -> list[Scenario]:
+        """Situations with a choice of answers.
+
+        Small models write questions that do not fit their own answer. So the lesson has to support each fact and
+        answer. Then the model takes its own test without knowing the answers, and what it gets wrong is left out.
+        """
+        written = "\n".join(_written(note))[:9000]
+        commands = [c.code for c in note.commands]
+        prompt = prompts.scenario_prompt(data.lesson.title, data.lesson.course, written, commands[:20])
+        source = Source(to_sentences(data.cues), "\n".join([*(f.text for f in data.frames), written]))
+        provider = self._ready()
+        made: list[Scenario] = []
+        try:
+            answer = provider.ask(prompts.SCENARIO_SYSTEM, prompt, prompts.SCENARIO_SCHEMA)
+            for entry in answer["scenarios"]:
+                fact, question, right = (" ".join(str(entry[k]).split()) for k in ("fact", "situation", "right"))
+                options = [right, *(" ".join(str(x).split()) for x in entry["wrong"])]
+                if not all(options) or "?" not in question or not 3 <= len(options) == len(set(map(term_key, options))):
+                    continue
+                if term_key(question) in {term_key(s.question) for s in made}:
+                    continue
+                if _made_up(f"{question} {right} {fact}", data, note) or not source.supports(fact, 0.5):
+                    continue
+                if source.supports(right, 0.4):
+                    made.append(Scenario(question, options, fact, source.locate(fact)))
+            made = self._passed(provider, written, made)
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            log.warning("the scenarios were unusable: %s", type(error).__name__)
+            made = []
+        if not made:
+            raise ProviderError("The model wrote no scenario that the lesson supports. Try again.")
+        return made
+
+    def _passed(self, provider: Any, written: str, made: list[Scenario]) -> list[Scenario]:
+        """The questions that the model answers right when it does not know which option is meant."""
+        if not made:
+            return []
+        shown = [(s.question, sorted(s.options, key=term_key)) for s in made]
+        prompt = prompts.scenario_check_prompt(written, shown)
+        given = provider.ask(prompts.SCENARIO_CHECK_SYSTEM, prompt, prompts.SCENARIO_CHECK_SCHEMA)["answers"]
+        return [
+            s
+            for s, (_, options), n in zip(made, shown, given, strict=False)
+            if 0 < int(n) <= len(options) and options[int(n) - 1] == s.options[0]
+        ]
 
     def _describe(self, provider: Any, data: LessonData, note: Note) -> None:
         """Look at the pictures that text recognition cannot explain: diagrams first, then those you took."""
@@ -596,11 +640,23 @@ _PAID = re.compile(r"\b(?:AWS|Amazon|Azure|Google Cloud|GCP|EKS|AKS|GKE|EC2|clou
 _IN_CODE = re.compile(r"`([^`]+)`")
 
 
+def _written(note: Note) -> list[str]:
+    """What a model gets to read of a note when it makes something to practise with."""
+    out = [i.text for i in note.overview]
+    for topic in note.topics:
+        out += [f"## {topic.title}", *(f"- {p.text}" for p in topic.points)]
+    return out + [f"- {c.term}: {c.definition.text}" for c in note.concepts]
+
+
 def _not_shown(made: Practice, data: LessonData, note: Note) -> list[str]:
     """The commands of a task that the lesson never showed or said. A model can get those wrong."""
+    return _made_up(" ".join([*made.steps, made.check, made.clean_up]), data, note)
+
+
+def _made_up(text: str, data: LessonData, note: Note) -> list[str]:
     seen = [c.text for c in data.cues] + [f.text for f in data.frames] + [c.code for c in note.commands + note.snippets]
     flat = re.sub(r"\s+", " ", " ".join(seen)).lower()
-    used = [x for step in [*made.steps, made.check, made.clean_up] for x in _IN_CODE.findall(step)]
+    used = _IN_CODE.findall(text)
     return [f"`{x}`" for x in dict.fromkeys(used) if " " in x and re.sub(r"\s+", " ", x).lower().strip() not in flat]
 
 

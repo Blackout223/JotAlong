@@ -11,9 +11,11 @@ import socket
 import sys
 import threading
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import uvicorn
+from jotalong_core import lab, progress, review, scenarios
 from jotalong_core.config import access_token
 from jotalong_core.exams import BUILT_IN
 from jotalong_core.server import create_app
@@ -40,12 +42,30 @@ PICTURES = [
     ("search", "#/search/firewall", "", 560),
     ("ask", "#/ask/What is a Pod%3F", "", 780),
     ("map", "#/map/pod", "", 700),
+    ("lab", "#/lab/6", "", 1000),
+    ("scenario", "#/scenarios/lesson/6", "", 640),
+    ("progress", "#/progress", "", 760),
     ("learn", "#/learn/6/108", "", 820),
     ("exam", "#/exam/1", "Services and networking", 560),
     ("mock-exam", "#/mock/1", "", 460),
 ]
 
 TEACHERS = {"Kubernetes for Developers": "Ana Ruiz", "AWS for Beginners": "Tom Becker"}  # both made up
+
+
+def practise(store: Store) -> None:
+    """Somebody who has begun to practise."""
+    for lesson, note in store.notes():
+        cards = [q.question for q in note.questions if q.answer]
+        for n, question in enumerate(cards[: len(cards) * 2 // 3]):
+            for day in (4, 2)[: 1 + (n % 3 > 0)]:
+                review.answer(store, lesson.id, question, n % 4 != 3, date.today() - timedelta(days=day))
+        found = scenarios.build([(lesson, note)], store.notes(), seed=1)
+        for n, q in enumerate(found[: len(found) * 3 // 4]):
+            progress.answered(store, lesson.id, q["key"], n % 5 != 4)
+        if lesson.id == 6 and (made := lab.build_lab(lesson, note)):
+            for step in made.steps[:2]:
+                progress.tick(store, lesson.id, step.key, True)
 
 
 def main(home: Path) -> None:
@@ -61,6 +81,7 @@ def main(home: Path) -> None:
     if not store.rows("SELECT id FROM exams"):
         cka = BUILT_IN["cka"]
         store.run("INSERT INTO exams (name, source, text) VALUES (?,?,?)", cka["name"], cka["source"], cka["text"])
+    practise(store)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -91,6 +112,8 @@ def main(home: Path) -> None:
             if name == "mock-exam":
                 page.get_by_role("button", name="Start").click()
                 page.wait_for_selector(".quiz")
+            if name == "scenario":
+                page.get_by_text("Which command did you run?").or_(page.locator(".quiz")).first.wait_for()
             page.screenshot(path=OUT / f"{name}.png")
             print("wrote", name)
         browser.close()

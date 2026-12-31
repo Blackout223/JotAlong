@@ -2,7 +2,7 @@
 jotalong_id: f0a1cba320cac732
 title: "Course guide"
 course: "Cloud Security on AWS"
-created: 2026-12-26
+created: 2026-12-31
 tags:
   - jotalong
   - course-guide
@@ -69,16 +69,19 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 *Check this against the video:* Brackets that could not be read from the screen were added. If the file goes on below, that part is missing.
 
-> **As it was read from the screen**
->
-> ```json
-> "Version": "2012-10-17",
-> "Statement": [
->   {
->     "Effect": "Allow",
->     "Action": "s3:GetObject",
->     "Resource": "arn:aws:s3:::reports/*"
-> ```
+<details>
+<summary>As it was read from the screen</summary>
+
+```json
+"Version": "2012-10-17",
+"Statement": [
+  {
+    "Effect": "Allow",
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::reports/*"
+```
+
+</details>
 
 ## Diagrams
 
@@ -101,35 +104,56 @@ aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.
 
 ### [1. Identity and Least Privilege](Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md)
 
-> **What is IAM?**
->
-> IAM is the AWS service that decides who can do what in your account. ([00:06](https://course.example/cloud-security-on-aws-1?t=6))
+<details>
+<summary>What is IAM?</summary>
 
-> **What is an IAM policy?**
->
-> An IAM policy is a JSON document that lists the actions that are allowed or denied. ([00:12](https://course.example/cloud-security-on-aws-1?t=12))
+IAM is the AWS service that decides who can do what in your account. ([00:06](https://course.example/cloud-security-on-aws-1?t=6))
 
-> **What is least privilege?**
->
-> Least privilege is the rule that a policy allows only the actions that a job needs. ([00:18](https://course.example/cloud-security-on-aws-1?t=18))
+</details>
 
-> **What does `aws sts get-caller-identity --query Arn --output text` do?**
->
-> To check which identity you are using, run aws sts get-caller-identity. ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
+<details>
+<summary>What is an IAM policy?</summary>
+
+An IAM policy is a JSON document that lists the actions that are allowed or denied. ([00:12](https://course.example/cloud-security-on-aws-1?t=12))
+
+</details>
+
+<details>
+<summary>What is least privilege?</summary>
+
+Least privilege is the rule that a policy allows only the actions that a job needs. ([00:18](https://course.example/cloud-security-on-aws-1?t=18))
+
+</details>
+
+<details>
+<summary>What does <code>aws sts get-caller-identity --query Arn --output text</code> do?</summary>
+
+To check which identity you are using, run aws sts get-caller-identity. ([00:38](https://course.example/cloud-security-on-aws-1?t=38))
+
+</details>
 
 ### [2. Protecting a Web Application](Lesson%2002%20-%20Protecting%20a%20Web%20Application.md)
 
-> **What is a WAF?**
->
-> A WAF is a web application firewall that blocks harmful requests before they reach your servers. ([00:06](https://course.example/cloud-security-on-aws-2?t=6))
+<details>
+<summary>What is a WAF?</summary>
 
-> **What is a security group?**
->
-> A security group is a virtual firewall that controls the traffic to and from a server. ([00:13](https://course.example/cloud-security-on-aws-2?t=13))
+A WAF is a web application firewall that blocks harmful requests before they reach your servers. ([00:06](https://course.example/cloud-security-on-aws-2?t=6))
 
-> **What does `aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0` do?**
->
-> To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
+</details>
+
+<details>
+<summary>What is a security group?</summary>
+
+A security group is a virtual firewall that controls the traffic to and from a server. ([00:13](https://course.example/cloud-security-on-aws-2?t=13))
+
+</details>
+
+<details>
+<summary>What does <code>aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0</code> do?</summary>
+
+To find rules that are open to everyone, we use aws ec2 describe-security-groups with a filter. ([00:35](https://course.example/cloud-security-on-aws-2?t=35))
+
+</details>
 
 ## Tools and technologies
 

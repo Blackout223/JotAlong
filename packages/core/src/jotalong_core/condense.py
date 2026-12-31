@@ -18,6 +18,9 @@ MAX_TAKEAWAYS = 4
 MAX_EXAMPLES = 2
 MAX_QUESTIONS = 5
 MAX_RELATIONS = 5
+MIN_LABELS = 3  # one or two words alone, such as "GPU", say nothing. Several can be a list, such as kinds of malware
+
+_RECAP = re.compile(r"(?:quick )?(?:recap|summary|key takeaways)[.:!]?", re.I)
 
 
 def condense(note: Note) -> Note:
@@ -100,6 +103,16 @@ def _points(points: list[Item], concepts: list[Concept], facts: list[str], told:
         else:
             groups.append([point])
     said = 0
+
+    def label(group: list[Item]) -> bool:
+        first = group[0]
+        alone = len(group) == 1 and first.origin == "screen" and len(first.text.split()) < 3
+        return alone and _heading_of(first.text) not in terms
+
+    # A slide that sums up says again what stands above it.
+    groups = [g for g in groups if not (g[0].origin == "screen" and _RECAP.fullmatch(g[0].text.strip()))] or groups
+    if sum(map(label, groups)) < MIN_LABELS:
+        groups = [g for g in groups if not label(g)] or groups
     for first, *below in groups:
         if first.origin == "screen":
             concept = terms.get(_heading_of(first.text))

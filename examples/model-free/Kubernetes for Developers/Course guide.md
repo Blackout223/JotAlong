@@ -2,7 +2,7 @@
 jotalong_id: "10d6762c2be56514"
 title: "Course guide"
 course: "Kubernetes for Developers"
-created: 2026-12-26
+created: 2026-12-31
 tags:
   - jotalong
   - course-guide
@@ -138,55 +138,78 @@ spec:
 
 ### [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md)
 
-> **What is a container?**
->
-> A container is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
+<details>
+<summary>What is a container?</summary>
 
-> **What is a Pod?**
->
-> A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
+A container is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
 
-> **What does `kubectl get pods` do?**
->
-> To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
+</details>
+
+<details>
+<summary>What is a Pod?</summary>
+
+A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
+
+</details>
+
+<details>
+<summary>What does <code>kubectl get pods</code> do?</summary>
+
+To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
+
+</details>
 
 ### [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 
-> **What is a Deployment?**
->
-> A Deployment is a controller that keeps the number of Pods you asked for running at all times. ([01:11](https://course.example/kubernetes-for-developers-2?t=71))
+<details>
+<summary>What is a Deployment?</summary>
 
-> **What is a rolling update?**
->
-> A rolling update means that old Pods are replaced a few at a time, so users never see an outage. ([01:29](https://course.example/kubernetes-for-developers-2?t=89))
+A Deployment is a controller that keeps the number of Pods you asked for running at all times. ([01:11](https://course.example/kubernetes-for-developers-2?t=71))
 
-> **What is a Service?**
->
-> A Service is a stable network address in front of a group of Pods. ([02:33](https://course.example/kubernetes-for-developers-2?t=153))
+</details>
 
-> **What is ClusterIP?**
->
-> ClusterIP is the default type, and it is only reachable from inside the cluster. ([02:57](https://course.example/kubernetes-for-developers-2?t=177))
+<details>
+<summary>What is a rolling update?</summary>
+
+A rolling update means that old Pods are replaced a few at a time, so users never see an outage. ([01:29](https://course.example/kubernetes-for-developers-2?t=89))
+
+</details>
+
+<details>
+<summary>What is a Service?</summary>
+
+A Service is a stable network address in front of a group of Pods. ([02:33](https://course.example/kubernetes-for-developers-2?t=153))
+
+</details>
+
+<details>
+<summary>What is ClusterIP?</summary>
+
+ClusterIP is the default type, and it is only reachable from inside the cluster. ([02:57](https://course.example/kubernetes-for-developers-2?t=177))
+
+</details>
 
 ### [3. Ingress](Lesson%2003%20-%20Ingress.md)
 
-> **What is an Ingress?**
->
-> An Ingress is a set of rules that sends web traffic to the right Service. ([00:06](https://course.example/kubernetes-for-developers-3?t=6))
+<details>
+<summary>What is an Ingress?</summary>
 
-> **What is the Deployment?**
->
-> The Deployment keeps the Pods alive, the Service finds them, and the Ingress opens the door. ([00:38](https://course.example/kubernetes-for-developers-3?t=38))
+An Ingress is a set of rules that sends web traffic to the right Service. ([00:06](https://course.example/kubernetes-for-developers-3?t=6))
+
+</details>
+
+<details>
+<summary>What is the Deployment?</summary>
+
+The Deployment keeps the Pods alive, the Service finds them, and the Ingress opens the door. ([00:38](https://course.example/kubernetes-for-developers-3?t=38))
+
+</details>
 
 ## Tools and technologies
 
 - **kubectl**: [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md), [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Kubernetes**: [1. Containers and Pods](Lesson%2001%20-%20Containers%20and%20Pods.md), [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
 - **Nginx**: [2. Deployments and Services](Lesson%2002%20-%20Deployments%20and%20Services.md)
-
-## Links to your other courses
-
-- **Pod** is also explained in [AWS for Beginners: Containers on EKS](../AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md)
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

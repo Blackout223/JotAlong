@@ -33,9 +33,9 @@ FILES = ROOT / "examples" / "documents"
 # File name, page, heading to scroll to, height
 PICTURES = [
     ("lesson-note", "#/lesson/1", "", 810),
-    ("lesson-commands", "#/lesson/2", "Commands", 700),
-    ("lesson-links", "#/lesson/3", "How the ideas connect", 420),
-    ("lesson-code", "#/lesson/3", "Code and configuration", 520),
+    ("lesson-commands", "#/lesson/2", "Open Ports", 700),
+    ("lesson-links", "#/lesson/3", "Related", 420),
+    ("lesson-code", "#/lesson/3", "Identity and Access", 860),
     ("test-yourself", "#/test/course/1", "", 420),
     ("diagram", "#/course/2", "Diagrams", 660),
     ("course-guide", "#/course/1", "", 760),

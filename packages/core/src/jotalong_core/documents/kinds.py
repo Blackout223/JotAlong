@@ -14,6 +14,7 @@ from typing import Any
 from .. import lab
 from ..course import GuideCode, term_key
 from ..effects import verify
+from ..exporters.base import without_about
 from ..guide import GuideRenderer
 from ..models import Code, Item, Lesson, LessonData, Note
 from ..render import Renderer, about_visual, define, esc, fence, inline_code, relation_line, table
@@ -76,7 +77,7 @@ class Handbook(_Kind):
         "",
         ["overview", "marked", "concepts", "comparisons", "topics", "technical", "takeaways"],
     )
-    left_out = ("Revision questions", "Flashcards", "Transcript", "Timestamps", "Screenshots")
+    left_out = ("Test yourself", "Revision questions", "Flashcards", "Transcript", "Timestamps", "Screenshots")
 
     def build(self, course: Course) -> list[Chapter]:
         out = [Chapter(BEGINNING, "About this course", self._beginning(course))]
@@ -104,8 +105,9 @@ class Handbook(_Kind):
 
     def _lesson(self, course: Course, lesson: Lesson, note: Note) -> str:
         if mine := course.edited.get(lesson.id):  # the words of the person count, not what was written before
+            mine = without_about(mine)  # it can be the end of the last section
             sections = re.split(r"^(?=## )", mine, flags=re.M)
-            kept = [x for x in sections[1:] if not x.startswith(tuple(f"## {name}" for name in self.left_out))]
+            kept = [x for x in sections[1:] if not x.startswith(tuple(f"## {name}\n" for name in self.left_out))]
             return deeper("".join(kept).strip() or re.sub(r"^# .*\n", "", mine).strip())
         data = course.read(lesson.id) if course.read else LessonData(lesson, [])
         made = Renderer(data, note, self.template, SCREENSHOTS, short=True, times=course.times)

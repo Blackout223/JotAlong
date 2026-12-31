@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import filecmp
 import hashlib
+import html
 import re
 import shutil
 from collections.abc import Callable
@@ -214,6 +215,36 @@ def plain_callouts(text: str) -> str:
     return _CALLOUT.sub(lambda m: f"> **{m.group(1)}**\n>" if m.group(1) else ">", text)
 
 
+_FOLD = re.compile(r"> \[!\w+\]- ?(.*)$")
+
+
+def folds(text: str) -> str:
+    """Callouts that open on a click, as HTML that Markdown viewers know. Its title is no Markdown any more."""
+    out: list[str] = []
+    lines = text.split("\n")
+    fence, n = "", 0
+    while n < len(lines):
+        line = lines[n]
+        n += 1
+        if mark := re.match(r"`{3,}", line):
+            if not fence:
+                fence = mark[0]
+            elif line.startswith(fence):
+                fence = ""
+        match = None if fence else _FOLD.match(line)
+        if not match:
+            out.append(line)
+            continue
+        body = []
+        while n < len(lines) and lines[n].startswith(">"):
+            body.append(re.sub(r"^> ?", "", lines[n]))
+            n += 1
+        title = re.sub(r"\\([\\<\[\]*#>+.\-])|\*\*", r"\1", match[1])
+        title = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(title, quote=False))
+        out += ["<details>", f"<summary>{title}</summary>", "", *body, "", "</details>"]
+    return "\n".join(out)
+
+
 _ABOUT = re.compile(r"^> \[!abstract\][-+]? About this (?:note|guide)\n(?:>.*(?:\n|$))*\n*", re.M)
 _OUR_ID = re.compile(rf"^(?:jotalong|{'|'.join(OLD_NAMES)})_id:", re.M)
 _OUR_TAGS = 6  # "jotalong" and up to five key terms, always at the start of the list
@@ -240,6 +271,10 @@ def _own_properties(old: str, own_fields: dict[str, str], fields: dict[str, Any]
         kept["tags"] = yaml_block("tags", added)
     # A value that was empty this time, such as a course that was removed, is still one of ours.
     return {k: v for k, v in kept.items() if k not in ("title", "course", "lesson", "source", "platform", "created")}
+
+
+def without_about(text: str) -> str:
+    return _ABOUT.sub("", text, count=1)
 
 
 class FileExporter:

@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from ..config import default_notes_dir
-from .base import FileExporter, plain_callouts
+from .base import FileExporter, folds, plain_callouts
 
 
 class MarkdownExporter(FileExporter):
@@ -25,4 +25,4 @@ class MarkdownExporter(FileExporter):
         return f"[{text}]({quote(Path(os.path.relpath(target, note.parent)).as_posix())})" if target else text
 
     def body(self, text: str) -> str:
-        return plain_callouts(text)
+        return plain_callouts(folds(text))

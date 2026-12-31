@@ -134,7 +134,7 @@ def test_watching_a_lesson_produces_a_note(browser, live, course):
         "Lesson 04 - Deployments and Services.md"
     ]
     dashboard.goto(f"{live[0]}/#/lesson/{lesson['id']}")
-    dashboard.wait_for_selector("h2:has-text('Key concepts')")
+    dashboard.wait_for_selector("h2:has-text('Test yourself')")
     dashboard.wait_for_selector(".note img")
 
 
@@ -642,7 +642,7 @@ def test_an_open_lesson_page_shows_the_note_when_it_is_written(browser, live, co
     lesson = wait_for(lambda: get(live, "lessons"))[0]["id"]
     dashboard.goto(f"{live[0]}/#/lesson/{lesson}")
     dashboard.wait_for_selector("text=Watching.")
-    dashboard.wait_for_selector("h2:has-text('Key concepts')", timeout=90000)
+    dashboard.wait_for_selector("h2:has-text('Test yourself')", timeout=90000)
 
 
 def test_a_browser_without_the_key_is_told_how_to_get_in(browser, live):

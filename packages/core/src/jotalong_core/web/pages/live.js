@@ -83,7 +83,7 @@ export async function livePage() {
     if (mine !== app.opened) return;
     title.textContent = lesson.title;
     tools.hidden = Boolean(lesson.reading); // marks go to a time, and the small window knows where on the page that is
-    if (lesson.reading) place.replaceChildren(phaseNode(lesson), " These notes grow while you read. The final ones are written when you go on to the next task.");
+    if (lesson.reading) place.replaceChildren(phaseNode(lesson), " These notes grow while you read. The final ones are written when you leave the page.");
     else place.replaceChildren(phaseNode(lesson), ` ${clock(data.position)}${lesson.duration ? ` of ${clock(lesson.duration)}` : ""}. ` +
       (data.transcript.length ? "These notes grow while you watch. The final ones are written at the end." : "Nothing that was said has arrived yet. Turn captions on in the player."));
     const recent = data.transcript.filter((l) => l.t <= here() + 1).slice(-4).reverse();

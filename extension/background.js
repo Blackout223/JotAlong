@@ -243,6 +243,13 @@ const fromPopup = {
     await chrome.tabs.create({ url: token ? `${server}/#token=${token}` : server });
     return {};
   },
+  /** The address of the live notes for the side panel, or why there is none. */
+  panel: async () => {
+    const { server, token } = await config();
+    const { error } = await api("GET", "status");
+    return error ? { error } : { url: `${server}/?live#token=${token}` };
+  },
+  /** For a browser without a side panel: a window, which goes behind the browser at a click there. */
   live: async () => {
     const { server, token } = await config();
     const open = (await chrome.storage.session.get("live")).live;

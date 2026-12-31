@@ -169,3 +169,44 @@ def test_a_video_takes_no_page(client):  # noqa: F811
     assert client.post(f"/api/capture/{video}/page", json=sent()).status_code == 422
     assert client.post(f"/api/capture/{video}/cues", json=cues()).json()["added"]
     assert client.get("/api/lessons").json()[0]["reading"] == 0
+
+
+def test_a_room_is_one_note_with_its_tasks_in_order(client):  # noqa: F811
+    lesson = client.post(
+        "/api/capture/lesson", json={**TASK, "key": "x/r#read", "title": "Doors", "reading": True}
+    ).json()
+    at = f"/api/capture/{lesson['id']}/page"
+
+    def task(number, name, raw):
+        body = sent(raw)
+        for block in body["blocks"]:
+            block["t"] += number * 5000
+        return client.post(at, json={**body, "number": number, "task": name}).json()["changed"]
+
+    second = [("text", "A firewall decides which packets may pass, and it drops the others without an answer.")]
+    assert task(2, "Walls", second) and task(1, "Open doors", RAW)
+    assert not task(2, "Walls", second), "nothing new"
+    store = client.app.state.pipeline.store
+    assert [b.number for b in store.page(lesson["id"])] == [1] * len(RAW) + [2]
+    client.app.state.pipeline.write_note(lesson["id"])
+    note = store.note(lesson["id"])["markdown"]
+    heads = [x for x in re.findall(r"^#+ .+$", note, re.M) if x not in ("## Summary", "## Must remember")]
+    assert heads[:6] == [
+        "# Doors",
+        "## Open doors",
+        "### What a port is",
+        "### Scanning with Nmap",
+        "### Automating it",
+        "## Walls",
+    ]
+    assert note.index("nmap -sV") < note.index("## Walls")
+
+
+def test_the_model_never_joins_two_tasks(app, fake):  # noqa: F811
+    from dataclasses import replace
+
+    lesson = app.store.lesson(app.lesson(**TASK, reading=True))
+    page = [replace(b, number=1, task="Doors") for b in blocks(RAW[:3])]
+    page += [replace(b, t=b.t + 5000, number=2, task="Tools") for b in blocks(RAW[6:9])]
+    note = AiEngine(dict(DEFAULTS)).generate(LessonData(lesson, page_cues(page), page=page))
+    assert [t.task for t in note.topics] == ["Doors", "Tools"]

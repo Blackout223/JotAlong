@@ -90,7 +90,8 @@ def begins(sentences: list[Sentence], frames: list[Frame], i: int, page: list[Bl
         return float("inf")
     before, start = sentences[i - 1].start, sentences[i].start
     if page:
-        return min((b.t for b in page if b.kind == "heading" and before < b.t < start), default=start)
+        own = next((b.number for b in reversed(page) if b.t <= start), 0)
+        return min((b.t for b in page if b.number == own and b.kind != "text" and before < b.t < start), default=start)
     return min((f.t for f in frames if before < f.t < start and read_slide(f)), default=start)
 
 

@@ -9,7 +9,7 @@ import sqlite3
 import threading
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -462,10 +462,16 @@ class Store:
             )
             return db.total_changes - before
 
-    def set_page(self, lesson_id: int, blocks: list[Block]) -> bool:
-        """What a web page says now, in place of what it said before. Returns whether that is anything new."""
-        found = json.dumps([asdict(b) for b in blocks], ensure_ascii=False)
+    def set_page(self, lesson_id: int, blocks: list[Block], number: int = 0, task: str = "") -> bool:
+        """What a web page says now, in place of what it said before. Returns whether that is anything new.
+
+        With the number of a task, only that task is replaced. The others stay, because a room is read in many visits.
+        """
         with self._write:
+            blocks = [replace(b, number=number, task=task) for b in blocks]
+            others = [b for b in self.page(lesson_id) if b.number != number]
+            blocks = sorted([*others, *blocks], key=lambda b: b.number)
+            found = json.dumps([asdict(b) for b in blocks], ensure_ascii=False)
             before = self.rows("SELECT blocks FROM pages WHERE lesson_id = ?", lesson_id)
             if before and before[0]["blocks"] == found:
                 return False

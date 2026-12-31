@@ -82,9 +82,10 @@ Go back to the dashboard, reload the page and press **Connect**.
 
 1. Open the page, such as a TryHackMe room, and click the JotAlong button.
 2. Choose **Take notes of this room**, or **Take notes of this page** on other sites.
-3. Open a task and read it. The button shows a green dot. When you go on to the next task, the note of the one before is written.
+3. Open a task and read it. The button shows a green dot. Do the same with the next task.
+4. The note is written when you leave the room. **Write the note now** does it at once.
 
-Every task has a note of its own, with the name of the task as its title. On TryHackMe the next room starts by itself, until you choose
+The room is one note, and each task you opened is a section with its name. Come back another day, and new tasks are added to it. On TryHackMe the next room starts by itself, until you choose
 **Stop taking notes here**. [More about reading](docs/user-guide.md#take-notes-of-what-you-read)
 
 ### Where the notes are

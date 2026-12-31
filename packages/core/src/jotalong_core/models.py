@@ -32,6 +32,8 @@ class Block:
     t: float  # where it stands, in seconds of reading, so that it can be handled like the words of a video
     level: int = 0  # of a heading, or how deep an item sits
     lang: str = ""  # of code, when the page names one
+    task: str = ""  # the name of the task that this belongs to, on a page that has tasks
+    number: int = 0  # of that task
 
 
 @dataclass
@@ -158,6 +160,7 @@ class Topic:
     summary: Item | None = None
     points: list[Item] = field(default_factory=list)
     frame_ids: list[int] = field(default_factory=list)
+    task: str = ""  # the task of a room that this is a part of
 
 
 @dataclass

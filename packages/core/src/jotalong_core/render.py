@@ -383,8 +383,13 @@ class Renderer:
     def _topics(self) -> str:
         out = []
         by_id = {f.id: f for f in self.shots}
+        marks = "##" if self.by_topic else "###"
+        task = ""
         for n, topic in enumerate(self.note.topics):
-            parts = [f"{'##' if self.by_topic else '###'} {esc(topic.title)}"]
+            # A task is a section with its name, and the headings inside it are one step smaller.
+            parts = [f"{marks}{'#' if topic.task else ''} {esc(topic.title)}"]
+            if topic.task == topic.title:
+                parts = [""]
             if self.times:
                 parts[0] += f"\n\n*{self.time(topic.start)} to {stamp(topic.end)}*"
             if topic.summary:
@@ -396,7 +401,10 @@ class Renderer:
             parts += self.listing(self.codes.get(n, []))
             parts += [self.shot(by_id[i]) for i in topic.frame_ids if i in by_id]
             if len(parts) > 1:
-                out.append("\n\n".join(parts))
+                if topic.task and topic.task != task:
+                    out.append(f"{marks} {esc(topic.task)}")
+                    task = topic.task
+                out.append("\n\n".join(p for p in parts if p))
         return "\n\n".join(out)
 
     def code(self, item: Code) -> str:

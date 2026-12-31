@@ -38,14 +38,14 @@ use **Never take notes on** for that site.
 
 ### Live notes beside the video
 
-Click the JotAlong button and choose **Live notes beside the video**. A narrow window opens where the notes grow while you watch.
-There you can:
+Click the JotAlong button and choose **Live notes beside the video**. The notes open in the side panel of the browser and grow while
+you watch or read. The panel stays there when you click on the page or go to another tab, until you close it. While you watch a video, you can:
 
 - press the **star** next to something that was just said, so that it ends up under **Moments you marked**
 - press **Mark this moment**, or type a note of your own
 
 These notes are written without AI, so they appear quickly. The final note is written at the end, with AI if you chose that, and then
-takes their place in the window.
+takes their place in the panel.
 
 ### Live, Review and Complete
 
@@ -81,14 +81,15 @@ Browsers require that click for every tab. The first use downloads the speech mo
 JotAlong can also take notes of a lesson in words, such as a room on TryHackMe or an article. Open the page, click the JotAlong
 button and choose **Take notes of this room** or **Take notes of this page**.
 
-- **Every task becomes a note of its own.** Its title is the name of the task, and the room is the course. So the files are called
-  `Lesson 02 - Scanning with Nmap`, and the room can get a course guide. An article is one note.
-- **The layout is that of a video.** The headings of the page name the parts. Commands and code are copied exactly, with what the terminal
+- **A room is one note.** Its title is the name of the room, and each task is a section with the name of the task. When you come back another
+  day, the tasks you open then are added to the same note. An article is one note too.
+- **The layout is that of a video.** The headings inside a task name its parts. Commands and code are copied exactly, with what the terminal
   printed. There are no times, because a page has none.
 - **Only what you open is read.** A task counts once it is open and on your screen for a few seconds. Pictures are kept when you scroll to
   them.
 - **Answers are never read.** What you type stays out, and so do the questions with a box for an answer.
-- The note is written when you go on to the next task, or a few minutes after the last change. **Write the note now** does it at once.
+- The note is written when you leave the room, or half an hour after you last did something there. **Write the note now** does it at once. Tasks
+  you open later are added. A note that you edited yourself is not replaced.
 
 On TryHackMe the other rooms then start by themselves, until you choose **Stop taking notes here**. On every other site JotAlong only reads
 the page where you asked for it. A pause and **Never take notes on this site** hold for pages too.

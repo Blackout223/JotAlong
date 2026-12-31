@@ -9,14 +9,25 @@ export const app = { status: {}, opened: 0, route: null, leave: null };
 
 export const $ = (id) => document.getElementById(id);
 export const view = $("view");
-export const beside = location.search === "?live"; // the small window that the extension opens beside the video
+export const beside = location.search === "?live"; // the side panel of the browser, or a small window
 document.body.classList.toggle("beside", beside);
 
 // The access token arrives once in the address, then lives in this browser only.
+let key = "";
+const storedKey = () => {
+  try {
+    return localStorage.getItem("jotalong-token") || key;
+  } catch {
+    return key;
+  }
+};
 export function takeKey(address) {
   const given = address.match(/#token=([\w-]+)\s*$/);
   if (!given) return false;
-  localStorage.setItem("jotalong-token", given[1]);
+  key = given[1];
+  try {
+    localStorage.setItem("jotalong-token", key);
+  } catch {} // a browser may refuse to store anything for a page inside the side panel
   history.replaceState(null, "", "#/");
   return true;
 }
@@ -42,7 +53,7 @@ export async function api(method, path, body) {
     response = await fetch(`/api/${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${localStorage.getItem("jotalong-token") || ""}`,
+        Authorization: `Bearer ${storedKey()}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -120,7 +131,7 @@ export const stateText = (l) => STATES[l.state] || (l.edited ? "Edited by you" :
 
 async function picture(id, alt) {
   const response = await fetch(`/api/frames/${id}`, {
-    headers: { Authorization: `Bearer ${localStorage.getItem("jotalong-token")}` },
+    headers: { Authorization: `Bearer ${storedKey()}` },
   });
   return response.ok ? h("img", { src: URL.createObjectURL(await response.blob()), alt }) : null;
 }
@@ -180,7 +191,7 @@ export async function send(path, force = false) {
 
 /** Fetch a file, which needs the key, and hand it to the browser. */
 export async function download(path) {
-  const response = await fetch(`/api/${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem("jotalong-token") || ""}` } });
+  const response = await fetch(`/api/${path}`, { headers: { Authorization: `Bearer ${storedKey()}` } });
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || "That did not work.");
   const name = response.headers.get("content-disposition")?.match(/filename\*=UTF-8''([^;]+)/)?.[1];
   const link = h("a", { href: URL.createObjectURL(await response.blob()), download: name ? decodeURIComponent(name) : "" });

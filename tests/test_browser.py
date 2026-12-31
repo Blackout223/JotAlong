@@ -1308,7 +1308,7 @@ def room_page(inside: str = "") -> bytes:
 READING = "--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.tryhackme.com 127.0.0.1"
 
 
-def test_each_task_of_a_room_becomes_a_note(browser, live, site, tmp_path):
+def test_a_room_becomes_one_note(browser, live, site, tmp_path):
     port, pages = site
     picture = Image.effect_noise((640, 300), 90)
     picture.save(tmp_path / "plan.png")
@@ -1327,38 +1327,48 @@ def test_each_task_of_a_room_becomes_a_note(browser, live, site, tmp_path):
     page.bring_to_front()
     wait_for(lambda: get(live, "lessons"), 20, "the first task")
     page.click("text=Scanning with Nmap")
-    first = wait_for(
-        lambda: next((x for x in get(live, "lessons") if x["state"] == "done"), None), 40, "the first note"
-    )
-    assert (first["title"], first["number"], first["course"]) == ("Before you start", 1, "Finding Open Doors")
-    wait_for(lambda: len(get(live, "lessons")) == 2 and get(live, "lessons/2")["frames"], 20, "the picture")
+    wait_for(lambda: get(live, "lessons/1")["frames"], 20, "the picture of the second task")
     popup.bring_to_front()
-    popup.wait_for_selector("h1:has-text('Scanning with Nmap')")
+    popup.wait_for_selector("h1:has-text('Finding Open Doors')")
+    popup.wait_for_selector("#course:has-text('Scanning with Nmap')")  # the task that is read now
+    assert popup.evaluate(
+        "[...document.querySelectorAll('main *')].every((x) => x.getBoundingClientRect().right <= 304)"
+    ), "nothing sticks out"
     popup.fill("#text", "Try this at home")
     popup.click("#note button")
     popup.click("text=Write the note now")
-    wait_for(lambda: get(live, "lessons/2")["lesson"]["state"] == "done", 60, "the second note")
-    second = get(live, "lessons/2")
-    note = second["note"]["markdown"]
-    assert note.startswith("# Scanning with Nmap\n")
-    assert "## What a port is" in note and "## Asking for versions" in note, "the headings of the page"
+    done = lambda: get(live, "lessons/1")["lesson"]["state"] == "done"  # noqa: E731
+    wait_for(done, 60, "the note")
+    [lesson] = get(live, "lessons")
+    assert (lesson["title"], lesson["course"]) == ("Finding Open Doors", "TryHackMe")
+    note = get(live, "lessons/1")["note"]["markdown"]
+    assert note.startswith("# Finding Open Doors\n")
+    heads = re.findall(r"^#{2,3} .+$", note, re.M)
+    tasks = ["## Before you start", "## Scanning with Nmap", "### What a port is", "### Asking for versions"]
+    assert [x for x in heads if x in tasks] == tasks, heads
     assert "A **port** is a numbered door" in note
     assert "**Filtered**: A firewall drops the packets" in note
     assert "```bash\nnmap -sV 10.0.0.5\n```" in note and "22/tcp open  ssh\n" in note
     assert "Try this at home" in note
     assert not re.search(r"\d\d:\d\d|video|captions|screen reader", note), note
-    assert [p.name for p in sorted(Path(live[2].config["notes_dir"]).rglob("Lesson*.md"))] == [
-        "Lesson 01 - Before you start.md",
-        "Lesson 02 - Scanning with Nmap.md",
-    ]
-    everything = json.dumps([get(live, f"lessons/{n}") for n in (1, 2)])
+    everything = json.dumps(get(live, "lessons/1"))
     for private in ("my-secret-answer", "secret word", "Nobody opened", "Dashboard"):
         assert private not in everything
-    assert len(get(live, "lessons")) == 2
+
+    # Another day, one more task. It is added, and the others stay.
+    page.reload()
+    page.bring_to_front()
+    page.click("text=Never opened")
+    wait_for(lambda: "Nobody opened" in json.dumps(get(live, "lessons/1")["transcript"]), 20, "the third task")
+    page.goto("about:blank")
+    wait_for(lambda: done() and "## Never opened" in get(live, "lessons/1")["note"]["markdown"], 60, "the longer note")
+    assert "## Before you start" in get(live, "lessons/1")["note"]["markdown"]
+    assert len(get(live, "lessons")) == 1
+    assert len(list(Path(live[2].config["notes_dir"]).rglob("*Finding Open Doors*.md"))) == 1
 
     page.goto(f"http://lab.tryhackme.com:{port}/room/another")
     page.bring_to_front()
-    wait_for(lambda: any(x["course"] == "Another Room" for x in get(live, "lessons")), 20, "the next room, by itself")
+    wait_for(lambda: any(x["title"] == "Another Room" for x in get(live, "lessons")), 20, "the next room, by itself")
     popup = button_window(context, worker, page)
     popup.click("text=Stop taking notes here")
     popup.wait_for_selector("text=Take notes of this room")
@@ -1408,11 +1418,12 @@ def test_nothing_is_read_during_a_pause(browser, live, site):
     popup.click("text=Take notes of this page")
     page.bring_to_front()
     [lesson] = wait_for(lambda: get(live, "lessons"), 20, "a task on a site that has no file of its own")
-    assert (lesson["title"], lesson["course"]) == ("Before you start", "Finding Open Doors")
+    assert (lesson["title"], lesson["course"]) == ("Finding Open Doors", "")
     live[2].config.update({"paused": True})
     page.click("text=Scanning with Nmap")
     time.sleep(7)
-    assert len(get(live, "lessons")) == 1
+    said = json.dumps(get(live, "lessons/1")["transcript"])
+    assert "Enumeration" in said and "numbered door" not in said
 
 
 WORDS = "Every service on a machine listens at a port, and a scanner asks each of them in turn. " * 2
@@ -1463,6 +1474,43 @@ def test_what_is_read_while_the_app_is_off_arrives_later(browser, live, site):
     wait_for(lambda: popup.evaluate(kept) >= 3, 20, "the second task to be kept")
     assert get(live, "lessons") == []
     worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
-    lessons = wait_for(lambda: len(x := get(live, "lessons")) == 2 and x, 40, "both tasks")
-    assert {x["title"] for x in lessons} == {"Before you start", "Scanning with Nmap"}
-    wait_for(lambda: get(live, "lessons/1")["lesson"]["state"] == "done", 40, "the note of the first task")
+    both = lambda: get(live, "lessons") and get(live, "lessons/1")["transcript"]  # noqa: E731
+    wait_for(lambda: "numbered door" in json.dumps(both()) and "Enumeration" in json.dumps(both()), 40, "both tasks")
+    page.goto("about:blank")
+    wait_for(lambda: get(live, "lessons/1")["lesson"]["state"] == "done", 40, "the note")
+    note = get(live, "lessons/1")["note"]["markdown"]
+    assert note.index("## Before you start") < note.index("## Scanning with Nmap")
+
+
+def test_live_notes_stay_beside_the_page(browser, live, site):
+    port, pages = site
+    pages["/room"] = ("text/html", room_page())
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://tasks.test:{port}/room")
+    popup = button_window(context, worker, page)
+    popup.click("text=Take notes of this page")
+    page.bring_to_front()
+    wait_for(lambda: get(live, "lessons"), 20, "the first task")
+    popup.bring_to_front()
+    popup.click("text=Live notes beside the page")
+    panels = "chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] }).then((x) => x.length)"
+    wait_for(lambda: worker.evaluate(panels) == 1, 10, "the side panel")
+    page.bring_to_front()
+    page.click("h1")
+    page.click("text=Scanning with Nmap")
+    time.sleep(1)
+    assert worker.evaluate(panels) == 1, "a click on the page leaves it open"
+    # The panel itself cannot be looked into from here, so its page is opened in a tab.
+    panel = context.new_page()
+    panel.goto(f"chrome-extension://{worker.url.split('/')[2]}/panel.html")
+    notes = panel.frame_locator("iframe")
+    notes.locator("h1:has-text('Finding Open Doors')").wait_for(timeout=15000)
+    notes.locator(".note h3:has-text('Before you start')").wait_for(timeout=20000)
+    # A website cannot show the notes inside itself.
+    pages["/evil"] = ("text/html", f"<iframe src='{live[0]}/?live'></iframe>".encode())
+    evil = context.new_page()
+    evil.goto(f"http://evil.test:{port}/evil")
+    time.sleep(1)
+    assert not any(f.url.startswith(live[0]) for f in evil.frames)

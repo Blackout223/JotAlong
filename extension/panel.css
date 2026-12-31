@@ -1,0 +1,5 @@
+:root { color-scheme: light dark; }
+body { margin: 0; background: light-dark(#fbf9f3, #191c1a); color: light-dark(#1d2421, #e8e6de); font: 14px/1.45 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+p { padding: 16px; margin: 0; }
+iframe { display: block; width: 100%; height: 100vh; border: 0; }

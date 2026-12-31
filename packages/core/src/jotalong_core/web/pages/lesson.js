@@ -13,7 +13,7 @@ function whyNoNote({ lesson, transcript, frames }) {
   if (lesson.reading) {
     if (lesson.state === "watching") {
       out[0].textContent = `${stateText(lesson)}. ${transcript.length} paragraphs and ${frames.length} pictures so far.`;
-      out.push(h("p", {}, "The note is written when you go on to the next task, or a few minutes after you stop. To get it now, press Write note."));
+      out.push(h("p", {}, "The note is written when you leave the page or stop. To get it now, press Write note."));
     }
     return out;
   }

@@ -78,6 +78,8 @@ class BlockIn(BaseModel):
 
 class PageIn(BaseModel):
     blocks: list[BlockIn] = Field(max_length=3000)
+    task: str = Field("", max_length=400)  # its name, when the page has tasks
+    number: int = Field(0, ge=0, le=100)  # of the task
 
 
 class ProgressIn(BaseModel):
@@ -187,8 +189,11 @@ def create_app(
             if big and request.url.path != "/api/restore":
                 return JSONResponse({"detail": "too large"}, 413)
         response = await call_next(request)
+        # Only the live notes may stand inside something else: the side panel of the extension, and never a website.
+        beside = request.url.path == "/" and request.url.query == "live"
+        framed_by = "chrome-extension:" if beside else "'none'"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'"
+            f"default-src 'self'; img-src 'self' blob:; base-uri 'none'; frame-ancestors {framed_by}"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -246,11 +251,17 @@ def create_app(
 
     @app.post("/api/capture/{lesson_id}/page")
     def set_page(lesson_id: int, body: PageIn) -> dict[str, bool]:
-        """Say what a web page says, in reading order. This replaces what it said before. `t` is any rising number."""
+        """Say what a web page says, in reading order. `t` is any rising number.
+
+        This replaces what it said before. With the `number` of a task it only replaces that task, and `t` has to rise
+        from task to task too.
+        """
         capturing()
         if not need(lesson_id).reading:
             raise HTTPException(422, "This lesson is a video.")
-        changed = store.set_page(lesson_id, [Block(**vars(b)) for b in body.blocks if b.text.strip()])
+        changed = store.set_page(
+            lesson_id, [Block(**vars(b)) for b in body.blocks if b.text.strip()], body.number, body.task.strip()
+        )
         if changed:
             goes_on(lesson_id)
         return {"changed": changed}
@@ -259,6 +270,10 @@ def create_app(
     def add_progress(lesson_id: int, body: ProgressIn) -> dict[str, bool]:
         """Say which parts were played, in seconds. This also shows that the video still goes on."""
         capturing()
+        if need(lesson_id).reading:  # the page is still open, and that alone is nothing new
+            if need(lesson_id).state == "watching":
+                store.touch(lesson_id)
+            return {"ok": True}
         # Playback went on after a note was written. A note that is still waiting to be written must not be forgotten.
         if need(lesson_id).state not in ("watching", "queued"):
             store.set_state(lesson_id, "watching")

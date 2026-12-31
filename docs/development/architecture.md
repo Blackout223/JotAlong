@@ -282,6 +282,7 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 | A course goes to an AI service by accident | Asked once for each course and service, see [consent.py](../../packages/core/src/jotalong_core/consent.py). Until then the rules write the note. No answer counts as no |
 | A website reads a file through JotAlong | Only screenshots are served, by number and with the token. The capture API takes no file addresses |
 | A page of JotAlong loads something from another site | The content policy allows no frames, scripts or media from anywhere else |
+| A website shows JotAlong inside itself | Refused. Only the live notes can be framed, and only by a browser extension |
 | Commands of a video run by themselves | Nothing runs them. The lab folder has no script of JotAlong, and its container files hold only fixed text and package names from a list |
 | A document as a web page contains text of a video | Everything is escaped, links other than web addresses are dropped, and the page itself forbids scripts and connections |
 | A name of a model or a plugin holds an option for another program | Model names must match a pattern and go to Ollama as data. Only the command line adds plugins, never the API |
@@ -299,6 +300,7 @@ extension/            the browser extension, loaded as it is
   content/session.js    one lesson being watched
   content/page.js       finds the tasks or the article of a page, and the text, code and pictures in them
   content/reading.js    one page being read, after the person asked for it
+  panel.html            the live notes in the side panel of the browser
   outbox.js             keeps on disk what the app could not take
   background.js         talks to the app, and decides which tab takes a lesson that is open twice
 packages/core/        shared: capture API, storage, OCR and speech plugins, exporters, dashboard

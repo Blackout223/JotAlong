@@ -1,7 +1,7 @@
 /**
  * Takes notes of a page that is read. Nothing here starts by itself on a page where nobody asked for it: the person
  * presses "Take notes" in the small window. Only a site with rooms, such as TryHackMe, is remembered after that, and
- * there only its rooms are read. Each task is a lesson of its own, with the room as its course.
+ * there only its rooms are read. A room is one lesson, and each task that was read is a part of it.
  */
 "use strict";
 
@@ -9,6 +9,9 @@
   if (window !== window.top) return;
   const EVERY = 2000; // milliseconds between two looks
   const LOOKS = 2; // so many in a row before a task counts as read, or everything scrolled past would be
+  const APART = 5000; // seconds between the beginnings of two tasks, so that each keeps its place whatever is read first
+  const STILL = 45000; // milliseconds after which the app hears that the page is still open
+  const LEFT = 30 * 60000; // milliseconds without any sign of the person, after which the note is written
   const MOST = 3000; // blocks that the app takes
   const LEAST = 15; // words. Less is a page that has not loaded, or a task that is closed
   const { ask, page } = JotAlong;
@@ -18,7 +21,8 @@
   let busy = false;
   let since = { key: "", looks: 0 };
   let current = null; // the lesson being read
-  let lessons = new Map(); // everything read since the page was opened, by key
+  let beat = 0; // when the app last heard of this page
+  let active = 0; // when the person last did something here
   let status = "recording";
   let retry = 0;
 
@@ -30,23 +34,20 @@
     }
   };
 
-  /** What can be read here: every task that the page has, or the page as one lesson. */
+  /** What can be read here: { info, list }, where the list has every task of the page, or the page itself. */
   const parts = () => {
     const found = JotAlong.describe(document, location.href);
-    const base = { url: found.url, platform: found.platform, reading: true, teacher: found.teacher };
-    const tasks = page.tasks();
-    if (tasks.length) {
-      const course = room() || flat(document.querySelector("h1")?.textContent) || found.title;
-      return tasks.map(({ number, title, header, body }) => ({
-        info: { ...base, key: `${found.key}#task=${number}`.slice(-600), title, number, course: course.slice(0, 300) },
-        header,
-        body,
-      }));
-    }
-    if (room()) return []; // its tasks have not loaded yet
     const h1 = flat([...document.querySelectorAll("h1")].find((x) => x.checkVisibility())?.textContent);
-    const info = { ...base, key: `${found.key}#read`.slice(-600), title: (h1 || found.title).slice(0, 400), number: found.number, course: found.course };
-    return [{ info, header: null, body: [page.article()] }];
+    const info = {
+      ...{ url: found.url, platform: found.platform, reading: true, teacher: found.teacher, course: found.course, number: found.number },
+      key: `${found.key}#read`.slice(-600),
+      title: (room() || h1 || found.title).slice(0, 400),
+    };
+    if (info.course === info.title) info.course = "";
+    const tasks = page.tasks().filter((x) => x.number > 0 && x.number <= 100);
+    if (tasks.length) return { info, list: tasks };
+    if (room()) return { info, list: [] }; // its tasks have not loaded yet
+    return { info, list: [{ number: 0, title: "", header: null, body: [page.article()] }] };
   };
   const flat = (text) => (text || "").replace(/\s+/g, " ").trim();
 
@@ -63,10 +64,10 @@
   const tell = (lesson, type, more) => ask({ type, lesson: lesson.id, info: lesson.info, ...more });
 
   /** Hand over what the task says now, unless the app has that already. */
-  const send = async (lesson, blocks) => {
-    const body = { blocks: blocks.slice(0, MOST).map(({ element: _, ...block }) => block) };
+  const send = async (lesson, part, blocks) => {
+    const body = { task: part.title, number: part.number, blocks: blocks.slice(0, MOST).map(({ element: _, ...block }) => block) };
     const text = JSON.stringify(body);
-    if (text === lesson.sent || Date.now() < retry) return;
+    if (text === lesson.sent.get(part.number) || Date.now() < retry) return;
     if (!lesson.id) {
       const answer = await ask({ type: "open", lesson: lesson.info });
       if (answer.id) {
@@ -76,14 +77,19 @@
     }
     const answer = await tell(lesson, "page", { body });
     if (answer.error && !answer.kept) {
-      if (answer.error === "gone") lesson.id = null; // deleted in the dashboard, so start again
+      if (answer.error === "gone") {
+        lesson.id = null; // deleted in the dashboard, so start again
+        lesson.sent.clear();
+      }
       return refused(answer);
     }
     status = answer.kept ? "offline" : "recording";
-    lesson.sent = text;
+    lesson.sent.set(part.number, text);
+    beat = active = Date.now();
     lesson.finished = false;
-    lesson.words = blocks.reduce((n, b) => n + b.text.split(/\s+/).length, 0);
+    lesson.words.set(part.number, wordsIn(blocks));
   };
+  const wordsIn = (blocks) => blocks.reduce((n, b) => n + b.text.split(/\s+/).length, 0);
   const refused = (answer) => {
     status = answer.error === "invalid" ? "refused" : answer.error;
     retry = Date.now() + 6000;
@@ -91,7 +97,7 @@
 
   /** A picture is taken once, when it can be seen whole. The browser only gives a picture of what is on the screen. */
   const look = async (lesson, pictures) => {
-    if (!lesson.sent || lesson.pictures === false || document.hidden) return;
+    if (!lesson.sent.size || lesson.pictures === false || document.hidden) return;
     const next = pictures.find(({ element }) => {
       const box = element.getBoundingClientRect();
       if (lesson.seen.has(element.currentSrc) || !element.complete || box.top < 0 || box.left < 0) return false;
@@ -108,34 +114,40 @@
   };
 
   const finish = async (lesson) => {
-    if (!lesson?.sent || lesson.finished) return;
+    if (!lesson?.sent.size || lesson.finished) return;
     lesson.finished = true;
     await tell(lesson, "finish");
   };
 
   const step = async () => {
     if (document.hidden) return;
-    const all = parts();
-    const part = all.map((x) => [share(x), x]).sort((a, b) => b[0] - a[0]).find(([pixels]) => pixels > 40)?.[1];
+    const { info, list } = parts();
+    const part = list.map((x) => [share(x), x]).sort((a, b) => b[0] - a[0]).find(([pixels]) => pixels > 15)?.[1];
     const { blocks, pictures } = part ? page.read(part.body, part.header) : { blocks: [], pictures: [] };
-    if (blocks.reduce((n, b) => n + b.text.split(/\s+/).length, 0) < LEAST) {
+    if (wordsIn(blocks) < LEAST) {
       since = { key: "", looks: 0 };
       return;
     }
-    const { key } = part.info;
+    const key = `${info.key} ${part.number}`;
     since = since.key === key ? { key, looks: since.looks + 1 } : { key, looks: 1 };
     if (since.looks < LOOKS) return;
-    const lesson = lessons.get(key) || { info: part.info, id: null, sent: "", seen: new Set(), frames: 0, words: 0 };
-    lessons.set(key, lesson);
-    if (current !== lesson) {
-      const before = current;
-      current = lesson;
-      await finish(before);
-    }
-    lesson.blocks = blocks;
-    await send(lesson, blocks);
-    await look(lesson, pictures);
+    for (const x of [...blocks, ...pictures]) x.t = Math.min(x.t, APART - 1) + part.number * APART;
+    current ||= { info, id: null, sent: new Map(), words: new Map(), seen: new Set(), frames: 0 };
+    current.blocks = blocks;
+    current.task = part.title;
+    await send(current, part, blocks);
+    await look(current, pictures);
   };
+
+  /** Exercises take longer than the app waits, so it hears that the room is still open. */
+  const stay = async () => {
+    if (!current?.sent.size || current.finished || Date.now() - beat < STILL || Date.now() - active > LEFT) return;
+    beat = Date.now();
+    await tell(current, "progress", { ranges: [] });
+  };
+  for (const event of ["scroll", "pointerdown", "keydown", "focus"]) {
+    addEventListener(event, () => (active = Date.now()), { capture: true, passive: true });
+  }
 
   const run = async () => {
     if (busy || !on) return;
@@ -143,6 +155,7 @@
     try {
       if (startedAt !== JotAlong.keyFor(location.href)) await moved();
       if (on) await step();
+      if (on) await stay();
     } finally {
       busy = false;
     }
@@ -162,7 +175,6 @@
     clearInterval(timer);
     const last = current;
     current = null;
-    lessons = new Map();
     since = { key: "", looks: 0 };
     await finish(last);
   };
@@ -212,8 +224,8 @@
       (message.on ? Promise.resolve(start()) : stop()).then(() => reply({ ok: true }));
       return true;
     } else if (message.type === "session" && on) {
-      const { info = {}, id = null, words = 0, frames = 0 } = current || {};
-      reply({ reading: true, title: info.title || "", course: info.course || "", lesson: id, words, frames, status });
+      const { info = {}, id = null, words = new Map(), frames = 0, task = "" } = current || {};
+      reply({ reading: true, title: info.title || "", course: task || info.course || "", lesson: id, words: [...words.values()].reduce((a, b) => a + b, 0), frames, status });
     } else if (message.type === "act" && on && current) {
       const action = {
         mark: () => mark("important"),

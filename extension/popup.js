@@ -40,7 +40,7 @@ async function refresh() {
   $("page").hidden = !read || read.on || read.call || paused || unwanted || Boolean(status.error && status.error !== "offline");
   $("read").textContent = room ? "Take notes of this room" : "Take notes of this page";
   $("read-help").textContent = room
-    ? `Every task you open becomes a note with the name of the task. Other rooms on ${host} then start by themselves.`
+    ? `You get one note of the room, in which every task you open is a part with its name. Other rooms on ${host} then start by themselves.`
     : "For an article or a lesson in words. Only this page is read, and nothing you type.";
   $("pause").hidden = Boolean(status.error) && status.error !== "offline";
   $("never").hidden = !host || status.error === "unpaired";
@@ -54,7 +54,9 @@ async function refresh() {
   else if (call) $("state").textContent = "This looks like a live call, so JotAlong leaves it alone.";
   else if (status.error) $("state").textContent = STATES.offline;
   else if (old) $("state").textContent = "Reload this page once, so that JotAlong can see what is on it.";
-  else if (!lesson) $("state").textContent = "No video is playing here. Start one and notes begin by themselves.";
+  else if (!lesson) {
+    $("state").textContent = room ? "This is a room to read." : "No video is playing here. Start one and notes begin by themselves.";
+  }
   else if (lesson.reading) {
     $("state").textContent = (lesson.status !== "paused" && STATES[lesson.status]) ||
       (lesson.title ? "Taking notes of what you read" : "Open a task, and its notes begin.");
@@ -121,7 +123,9 @@ $("never").onclick = async () => {
 };
 $("dashboard").onclick = () => send({ type: "dashboard" });
 $("live").onclick = async () => {
-  await send({ type: "live" });
+  // Nothing may be waited for before this, or the browser no longer counts it as the click of a person.
+  const opened = chrome.sidePanel?.open({ windowId: tab.windowId }).then(() => true, () => false);
+  if (!(await opened)) await send({ type: "live" });
   window.close();
 };
 $("mark").onclick = (e) => confirm(e.target, act("mark"), "Marked");

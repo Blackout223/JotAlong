@@ -25,18 +25,33 @@ _NO_TERM = re.compile(
 )
 
 
+def first_blocks(page: list[Block]) -> list[Block]:
+    """The block that each task begins with."""
+    return [b for n, b in enumerate(page) if b.task and (not n or page[n - 1].number != b.number)]
+
+
+def task_at(page: list[Block], t: float) -> str:
+    return next((b.task for b in reversed(page) if b.t <= t), "")
+
+
 def spans(sentences: list[Sentence], page: list[Block]) -> list[Span]:
-    """The parts between the headings of a page. Of headings without words between them, the last one names the part."""
+    """The parts between the headings of a page. Of headings without words between them, the last one names the part.
+
+    What stands in a task before its first heading has the name of the task.
+    """
     starts: dict[int, tuple[str, float]] = {}
+    tasks = {id(b) for b in first_blocks(page)}
     for block in page:
-        if block.kind == "heading":
+        if block.kind == "heading" or id(block) in tasks:
             first = next((i for i, s in enumerate(sentences) if s.start >= block.t), None)
-            if first is not None:
-                starts[first] = (block.text, starts[first][1] if first in starts else block.t)
+            if first is None or task_at(page, sentences[first].start) != block.task:
+                continue  # no words follow it
+            title = block.text if block.kind == "heading" else block.task
+            starts[first] = (title, starts[first][1] if first in starts else block.t)
     if not starts:
         return []
     if 0 not in starts:
-        starts[0] = ("Introduction", 0.0)
+        starts[0] = (task_at(page, sentences[0].start) or "Introduction", 0.0)
     order = sorted(starts)
     return [(a, b, *starts[a]) for a, b in zip(order, [*order[1:], len(sentences)], strict=True)]
 
@@ -67,12 +82,12 @@ def page_code(page: list[Block]) -> tuple[list[Code], list[Code]]:
     unique: dict[str, Code] = {}
     for command in commands:
         unique.setdefault(_squash(command.code), command)
-    return sorted(unique.values(), key=lambda c: c.t or 0)[:40], snippets[:20]
+    return sorted(unique.values(), key=lambda c: c.t or 0)[:120], snippets[:60]
 
 
 def around(t: float | None, sentences: list[Sentence], page: list[Block]) -> list[Sentence]:
     """The sentences under the same heading."""
-    edges = [b.t for b in page if b.kind == "heading"]
+    edges = [b.t for b in page if b.kind == "heading"] + [b.t for b in first_blocks(page)]
     start = max((x for x in edges if x <= (t or 0)), default=0.0)
     end = min((x for x in edges if x > (t or 0)), default=float("inf"))
     return [s for s in sentences if start <= s.start < end]

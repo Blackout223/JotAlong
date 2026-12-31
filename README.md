@@ -16,7 +16,7 @@ computer.**
 | Feature | Example |
 | --- | --- |
 | **Connects your lessons.** A term links to the lesson that explained it, even in another course | [See it](docs/examples.md#1-lessons-that-know-about-each-other) |
-| **Takes notes of what you read, too.** Each task of a room, or an article, becomes a note when you ask for it | [How it works](docs/user-guide.md#take-notes-of-what-you-read) |
+| **Takes notes of what you read, too.** A room with all its tasks, or an article, becomes one note when you ask for it | [How it works](docs/user-guide.md#take-notes-of-what-you-read) |
 | **Reads the screen.** It recognises terminals, code, slides and diagrams, and makes their text searchable | [See it](docs/examples.md#2-what-was-on-the-screen) |
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Sums up a whole course, if you want it.** One extra note with a glossary, command reference, takeaways and questions | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |
@@ -106,8 +106,8 @@ video ends or a few minutes after you stop.
 
 1. Open the page, such as a TryHackMe room, and click the JotAlong button in the toolbar.
 2. Choose **Take notes of this room**, or **Take notes of this page** on other sites.
-3. Open a task and read it. Each task becomes a note with the name of the task as its title.
-4. Go on to the next task, and the note of the one before is written. **Write the note now** does it at once.
+3. Open a task and read it. The room becomes one note, and each task you open is a section with the name of the task.
+4. Leave the room, and the note is written. **Write the note now** does it at once.
 
 Both kinds of notes have the same layout. Tasks you never open and answers you type are not read.
 [More about reading](docs/user-guide.md#take-notes-of-what-you-read)

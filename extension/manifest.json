@@ -4,10 +4,11 @@
   "version": "1.2.0",
   "description": "Takes structured study notes while you watch video courses or read lessons. Everything stays on your computer.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "tabCapture", "offscreen", "activeTab", "alarms"],
+  "permissions": ["storage", "tabCapture", "offscreen", "activeTab", "alarms", "sidePanel"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_popup": "popup.html", "default_title": "JotAlong" },
+  "side_panel": { "default_path": "panel.html" },
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
   "content_scripts": [
     {

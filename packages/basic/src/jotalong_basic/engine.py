@@ -29,7 +29,7 @@ from .extract import (
 )
 from .extract import _deictic as points_at_screen
 from .extract import _with_words as with_words
-from .page import around, page_code, page_terms, spans
+from .page import around, first_blocks, page_code, page_terms, spans, task_at
 from .shorten import shorten, split_long
 from .slides import Slide, read_slides, slide_concepts
 from .spoken import is_lower_case, name_things, reads_well, without_right
@@ -64,7 +64,7 @@ class RulesEngine:
         note = Note(title=data.lesson.title, engine=self.name, keywords=keywords)
         note.tools = find_tools(everything)[:12]
         known = [t for lesson in (*data.course_context, *data.library) for t in lesson.get("terms", {})]
-        note.concepts = find_concepts(sentences, keywords, known=known)
+        note.concepts = find_concepts(sentences, keywords, 12 + 6 * len(first_blocks(data.page)), known)
         read = data.lesson.reading
         # Nobody speaks on a page, and its code can be copied. Only its pictures still have to be read.
         note.commands = find_commands([] if read else sentences, data.frames)
@@ -166,7 +166,7 @@ class RulesEngine:
             shown = [f for f in frames if start <= f.t < end or n == len(parts) - 1 and f.t >= start]
             terms = [c.term for c in concepts if start <= (c.definition.t or 0) < end]
             title = heading or name_topic(part, [] if page else shown, terms, names)
-            topic = Topic(title, start, part[-1].end)
+            topic = Topic(title, start, part[-1].end, task=task_at(page, part[0].start))
             topic.frame_ids = [f.id for f in shown]
             here = [s for s in slides if start <= s.t < end or n == len(parts) - 1 and s.t >= start]
             topic.points = [

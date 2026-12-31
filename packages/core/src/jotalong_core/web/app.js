@@ -57,7 +57,7 @@ async function route() {
 }
 app.route = route;
 
-// The window beside the video keeps showing the live notes, so a link opens in the browser itself.
+// The panel beside the video keeps showing the live notes, so a link opens in the browser itself.
 if (beside) {
   document.addEventListener("click", (event) => {
     const link = event.target.closest('a[href^="#/"]');

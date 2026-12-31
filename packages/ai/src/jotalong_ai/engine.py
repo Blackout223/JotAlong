@@ -21,7 +21,7 @@ from typing import Any
 from jotalong_basic.compare import find_comparisons
 from jotalong_basic.engine import RulesEngine, ask
 from jotalong_basic.extract import distinct, is_chatter
-from jotalong_basic.page import spans
+from jotalong_basic.page import spans, task_at
 from jotalong_basic.slides import Slide, read_slides
 from jotalong_basic.text import content_stems, similarity
 from jotalong_basic.topics import begins, split_topics
@@ -139,6 +139,7 @@ class AiEngine:
                 source = Source(part, "\n".join(f.text for f in frames), earlier)
                 topic.points = self._reword(provider, data, missed, part, source, topic.points) + topic.points
             topic.title = _heading(sentences, data.page, a, b) or topic.title
+            topic.task = task_at(data.page, part[0].start)
             topic.frame_ids = [f.id for f in frames]
             note.topics.append(topic)
 
@@ -738,6 +739,8 @@ def _made_up(text: str, data: LessonData, note: Note) -> list[str]:
 def _heading(sentences: list[Sentence], page: list[Block], a: int, b: int) -> str:
     """The page's own name for this part, when it has one or two."""
     names = [title for first, _, title, _ in spans(sentences, page) if a <= first < b]
+    if names and names[0] == task_at(page, sentences[a].start):
+        return names[0]  # the words below the name of a task, with the small parts that follow
     inside = any(first < a < stop for first, stop, *_ in spans(sentences, page))
     return "" if inside or not all(names) or len(names) > 2 else " and ".join(names)
 
@@ -753,7 +756,8 @@ def split_parts(sentences: list[Sentence], frames: list[Frame], page: list[Block
     least = PAGE_WORDS if page else MIN_WORDS
     whole = [(a, b) for a, b, *_ in spans(sentences, page)] or split_topics(sentences, [] if page else frames)
     for a, b in whole:
-        if out and (size(*out[-1]) < least or size(a, b) < least / 3) and size(out[-1][0], b) <= MAX_WORDS:
+        same = out and task_at(page, sentences[out[-1][0]].start) == task_at(page, sentences[a].start)
+        if same and (size(*out[-1]) < least or size(a, b) < least / 3) and size(out[-1][0], b) <= MAX_WORDS:
             out[-1] = (out[-1][0], b)
         else:
             out.append((a, b))

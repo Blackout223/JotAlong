@@ -12,7 +12,7 @@ and the course. This page says what was checked, and how.
 | **Coursera** | Lecture and course | Through the extension | With a made-up page |
 | **Pluralsight** | Clip and course | Through the extension | With a made-up page |
 | **LinkedIn Learning** | Video and course | Through the extension | With a made-up page |
-| **TryHackMe**, rooms in words | Task, and the room as the course | No | With a made-up page. [How it works](user-guide.md#take-notes-of-what-you-read) |
+| **TryHackMe**, rooms in words | Room, with each task as a part | No | With a made-up page. [How it works](user-guide.md#take-notes-of-what-you-read) |
 | **Any other site** | From the tab title | Through the extension | With made-up pages |
 
 "With a made-up page" means that nobody has confirmed it on the real site, because the lessons are behind a login. If a name is wrong there,

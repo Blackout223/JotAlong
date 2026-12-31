@@ -68,7 +68,7 @@ harmful commands cannot be complete.
 
 | | Without AI (rules) | With AI, you also get |
 | --- | --- | --- |
-| Lesson | Overview, concepts, topics, technical notes, takeaways, questions | Explained in new words, with simpler versions of hard ideas |
+| Lesson | Summary, what to remember, topics with their definitions, commands and files, questions | Explained in new words, with simpler versions of hard ideas |
 | Documents | Handbook, cheat sheet, configuration reference, troubleshooting guide, architecture, lab manual and revision notes, as HTML, PDF, Markdown or ZIP | The overview and themes of the course guide in the handbook |
 | Course guide | Glossary, command reference, files, diagrams, takeaways, questions and tools, without repeats | Overview, themes, and questions that need several lessons |
 

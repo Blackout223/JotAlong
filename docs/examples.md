@@ -175,7 +175,7 @@ flowchart LR
     n2 --> n3
 ```
 
-Compare the whole lesson
+Compare the whole lesson (the one with AI was made before notes were ordered by topic, so its headings differ)
 [without AI](../examples/model-free/Cloud%20Security%20on%20AWS/Lesson%2002%20-%20Protecting%20a%20Web%20Application.md) and
 [with AI](../examples/ai/Cloud%20Security%20on%20AWS/Lesson%2002%20-%20Protecting%20a%20Web%20Application.md).
 

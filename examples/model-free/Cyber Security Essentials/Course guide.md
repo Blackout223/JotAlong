@@ -2,7 +2,7 @@
 jotalong_id: "206160131ffc8808"
 title: "Course guide"
 course: "Cyber Security Essentials"
-created: 2026-12-26
+created: 2026-12-31
 tags:
   - jotalong
   - course-guide
@@ -74,39 +74,63 @@ sudo ufw status
 
 ### [1. Threats and Protection](Lesson%2001%20-%20Threats%20and%20Protection.md)
 
-> **What is a vulnerability?**
->
-> A vulnerability is a weakness in a system that an attacker can use. ([00:05](https://course.example/cyber-security-essentials-1?t=5))
+<details>
+<summary>What is a vulnerability?</summary>
 
-> **What is a threat?**
->
-> A threat is anything that could use a vulnerability to cause harm. ([00:10](https://course.example/cyber-security-essentials-1?t=10))
+A vulnerability is a weakness in a system that an attacker can use. ([00:05](https://course.example/cyber-security-essentials-1?t=5))
 
-> **What is Phishing?**
->
-> Phishing is an attack that tricks people into giving away passwords or opening a harmful file. ([00:15](https://course.example/cyber-security-essentials-1?t=15))
+</details>
 
-> **What is multi-factor authentication?**
->
-> Multi-factor authentication is a login that asks for a second proof, such as a code from your phone. ([00:30](https://course.example/cyber-security-essentials-1?t=30))
+<details>
+<summary>What is a threat?</summary>
+
+A threat is anything that could use a vulnerability to cause harm. ([00:10](https://course.example/cyber-security-essentials-1?t=10))
+
+</details>
+
+<details>
+<summary>What is Phishing?</summary>
+
+Phishing is an attack that tricks people into giving away passwords or opening a harmful file. ([00:15](https://course.example/cyber-security-essentials-1?t=15))
+
+</details>
+
+<details>
+<summary>What is multi-factor authentication?</summary>
+
+Multi-factor authentication is a login that asks for a second proof, such as a code from your phone. ([00:30](https://course.example/cyber-security-essentials-1?t=30))
+
+</details>
 
 ### [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 
-> **What is a port?**
->
-> A port is a numbered door through which a program accepts network connections. ([00:07](https://course.example/cyber-security-essentials-2?t=7))
+<details>
+<summary>What is a port?</summary>
 
-> **What is Nmap?**
->
-> Nmap is a tool that shows which ports of a machine are open and which services answer. ([00:13](https://course.example/cyber-security-essentials-2?t=13))
+A port is a numbered door through which a program accepts network connections. ([00:07](https://course.example/cyber-security-essentials-2?t=7))
 
-> **What is Telnet?**
->
-> Telnet is an old protocol that sends passwords without encryption, so replace it with SSH. ([00:45](https://course.example/cyber-security-essentials-2?t=45))
+</details>
 
-> **What does `nmap -sV 192.168.56.10` do?**
->
-> To see the services and their versions, we use nmap with the option sV. ([00:26](https://course.example/cyber-security-essentials-2?t=26))
+<details>
+<summary>What is Nmap?</summary>
+
+Nmap is a tool that shows which ports of a machine are open and which services answer. ([00:13](https://course.example/cyber-security-essentials-2?t=13))
+
+</details>
+
+<details>
+<summary>What is Telnet?</summary>
+
+Telnet is an old protocol that sends passwords without encryption, so replace it with SSH. ([00:45](https://course.example/cyber-security-essentials-2?t=45))
+
+</details>
+
+<details>
+<summary>What does <code>nmap -sV 192.168.56.10</code> do?</summary>
+
+To see the services and their versions, we use nmap with the option sV. ([00:26](https://course.example/cyber-security-essentials-2?t=26))
+
+</details>
 
 ## Tools and technologies
 
@@ -116,10 +140,6 @@ sudo ufw status
 - **Linux**: [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 - **HTTPS**: [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
 - **Nginx**: [2. Finding Open Ports](Lesson%2002%20-%20Finding%20Open%20Ports.md)
-
-## Links to your other courses
-
-- **Least privilege** is also explained in [Cloud Security on AWS: Identity and Least Privilege](../Cloud%20Security%20on%20AWS/Lesson%2001%20-%20Identity%20and%20Least%20Privilege.md)
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

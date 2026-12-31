@@ -187,7 +187,9 @@ def final_prompt(
         "Write: what is taught (two or three sentences), why it matters (one sentence), the things to remember"
         " (advice and facts worth knowing for an exam or at work, in short sentences, starting with what to do where"
         " possible), and"
-        " questions that test understanding rather than memory, each with a complete answer taken from the notes."
+        " three to five questions that test understanding rather than memory, each with a complete answer taken from"
+        " the notes. Ask why something is done, when to choose one thing over another, or what happens if a step is"
+        " left out. Do not ask what a term means."
     )
     if len(terms) > 1:
         ask += (

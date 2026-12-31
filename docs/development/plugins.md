@@ -289,3 +289,6 @@ takeaways = "Exam points"
 
 Sections: `overview`, `marked`, `concepts`, `comparisons`, `practice`, `topics`, `technical`, `examples`, `relations`, `takeaways`, `questions`,
 `flashcards`, `timestamps`, `screenshots`, `transcript`.
+
+With `by_topic = true` above `sections`, each topic becomes a section of its own, with its definitions, commands and files in it, as in
+the `study` template. `concepts` and `technical` then hold only what belongs to no topic.

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import difflib
 import re
+from dataclasses import replace
 
 from .condense import condense
 from .models import Code, Concept, Frame, Item, Lesson, LessonData, Note, Practice, Relation, Visual
@@ -95,8 +96,11 @@ def practice_text(practice: Practice) -> str:
     return "\n\n".join(out)
 
 
-def code_block(item: Code, source: str, output: bool = True, times: bool = True) -> str:
+def code_block(item: Code, source: str, output: bool = True, times: bool = True, brief: bool = False) -> str:
+    """`brief` says what a command does before it, and folds what it printed."""
     parts = []
+    if brief and item.explanation:
+        parts.append(esc(item.explanation))
     if item.said:
         at = "" if item.said_at is None or not times else f" *(said at {stamp(item.said_at)})*"
         parts.append(f"> {esc(item.said)}{at}")
@@ -112,9 +116,11 @@ def code_block(item: Code, source: str, output: bool = True, times: bool = True)
         parts.append(f"*Read from the screen as* {inline_code(item.original)}*, and corrected.*")
     elif item.original:
         parts.append(folded("As it was read from the screen", fence(item.original, item.lang)))
-    if item.output and output:
+    if item.output and output and brief:
+        parts.append(folded("Output on screen", fence(item.output, "text")))
+    elif item.output and output:
         parts += ["Output on screen:", fence(item.output, "text")]
-    if item.explanation:
+    if item.explanation and not brief:
         parts.append(f"*What it does:* {esc(item.explanation)}")
     if output:
         parts += changes(item, times)
@@ -194,6 +200,33 @@ class Renderer:
             i for t in self.note.topics for i in t.frame_ids
         }
         self.left_out -= {f.id for f in data.frames if f.reason == "manual"}
+        self.by_topic = template.by_topic and "topics" in template.sections
+        self.codes: dict[int, list[Code]] = {}  # by the number of their topic
+        self.terms: dict[int, list[Concept]] = {}
+        if self.by_topic:
+            self._place()
+
+    def _place(self) -> None:
+        """Move what belongs to a topic there. What has no time stays in the section for its kind."""
+        note = self.note
+
+        def topic_at(t: float | None) -> int | None:
+            if t is None or not note.topics:
+                return None
+            return max((n for n, x in enumerate(note.topics) if x.start <= t), default=0)
+
+        if "technical" in self.template.sections:
+            for code in sorted((c for c in note.commands + note.snippets if c.t is not None), key=lambda c: c.t or 0):
+                if (n := topic_at(code.t)) is not None:
+                    self.codes.setdefault(n, []).append(code)
+            placed = {id(c) for codes in self.codes.values() for c in codes}
+            self.loose = [c for c in note.commands + note.snippets if id(c) not in placed]
+        # The full form can hold a definition in a topic already, so there the list of concepts stays.
+        if self.short and "concepts" in self.template.sections:
+            in_table = {c.term for concepts, *_ in self.tables for c in concepts}
+            for concept in note.concepts:
+                if concept.term not in in_table and (n := topic_at(concept.definition.t)) is not None:
+                    self.terms.setdefault(n, []).append(concept)
 
     def time(self, t: float | None) -> str:
         return "" if t is None or not self.times else stamp_link(self.lesson, t)
@@ -241,7 +274,10 @@ class Renderer:
         return "\n\n".join(out)
 
     def render(self) -> str:
-        return "\n\n".join([f"# {esc(self.lesson.title)}", self.header(), *self.sections()]) + "\n"
+        parts = [f"# {esc(self.lesson.title)}", self.header(), *self.sections()]
+        if self.by_topic and not self.serious():
+            parts.append(self.about())
+        return "\n\n".join(p for p in parts if p) + "\n"
 
     def sections(self) -> list[str]:
         out = []
@@ -249,19 +285,30 @@ class Renderer:
         # The person asked for this one, so a template of their own that does not know it cannot hide it.
         for section in wanted if "practice" in wanted else [*wanted, "practice"]:
             body = getattr(self, f"_{section}")()
-            if body:
+            if body and section == "topics" and self.by_topic:
+                out.append(body)  # each topic is a section
+            elif body:
                 out.append(f"## {self.template.heading(section)}\n\n{body}")
         return out
 
     def header(self) -> str:
-        lesson, note = self.lesson, self.note
+        lesson = self.lesson
         facts = [esc(lesson.course)] if lesson.course else []
         if lesson.duration:
             facts.append(stamp(lesson.duration))
             seen = sum(b - a for a, b in merge_ranges(self.data.watched))
             if self.data.watched and seen < lesson.duration * 0.95:
                 facts.append(f"you watched {min(99, round(100 * seen / lesson.duration))}%")
-        ai = note.engine != "rules"
+        about = "" if self.by_topic and not self.serious() else self.about()  # else it is at the end
+        return "\n\n".join(x for x in (" · ".join(facts), about) if x)
+
+    def serious(self) -> list[str]:
+        """Warnings that a reader should see before the note."""
+        return [w for w in self.note.warnings if not (self.short and w.startswith("Statements by the model left out"))]
+
+    def about(self) -> str:
+        """How the note was made, and what went wrong."""
+        ai = self.note.engine != "rules"
         how = (
             "Written by an AI model from this lesson. Commands and code are copied from the source, not"
             " rewritten. It can also explain things that the lesson did not say."
@@ -269,11 +316,8 @@ class Renderer:
             else "Built by rules, without AI. Points come from the slides and from what the instructor said,"
             " shortened by fixed rules." + (" Open a time to hear the full sentence." if self.times else "")
         )
-        serious = [w for w in note.warnings if not (self.short and w.startswith("Statements by the model left out"))]
-        lines = [" · ".join(facts), ""] if facts else []
-        lines += [f"> [!abstract]{'' if serious else '-'} About this note\n> {how}"]
-        lines += [f"> {esc(w)}" for w in note.warnings]
-        return "\n".join(lines)
+        lines = [f"> [!abstract]{'' if self.serious() else '-'} About this note\n> {how}"]
+        return "\n".join([*lines, *(f"> {esc(w)}" for w in self.note.warnings)])
 
     def _overview(self) -> str:
         return "\n\n".join(self.item(i) for i in self.note.overview)
@@ -317,9 +361,13 @@ class Renderer:
         return practice_text(self.note.practice) if self.note.practice else ""
 
     def _concepts(self) -> str:
-        out = []
         shown = [c.term for concepts, *_ in self.tables for c in concepts]
-        for c in (c for c in self.note.concepts if c.term not in shown):
+        shown += [c.term for concepts in self.terms.values() for c in concepts]
+        return self.definitions([c for c in self.note.concepts if c.term not in shown])
+
+    def definitions(self, concepts: list[Concept]) -> str:
+        out = []
+        for c in concepts:
             out.append(f"- {self.item(c.definition, c.term)}")
             if c.simpler:
                 out.append(f"    - *In simpler words:* {esc(c.simpler)}")
@@ -328,14 +376,17 @@ class Renderer:
     def _topics(self) -> str:
         out = []
         by_id = {f.id: f for f in self.shots}
-        for topic in self.note.topics:
-            parts = [f"### {esc(topic.title)}"]
+        for n, topic in enumerate(self.note.topics):
+            parts = [f"{'##' if self.by_topic else '###'} {esc(topic.title)}"]
             if self.times:
                 parts[0] += f"\n\n*{self.time(topic.start)} to {stamp(topic.end)}*"
             if topic.summary:
                 parts.append(self.item(topic.summary))
-            if topic.points:
-                parts.append(self.bullets(topic.points))
+            terms = self.definitions(self.terms.get(n, []))
+            points = self.bullets(topic.points) if topic.points else ""
+            if terms or points:
+                parts.append("\n".join(x for x in (terms, points) if x))  # one list
+            parts += self.listing(self.codes.get(n, []))
             parts += [self.shot(by_id[i]) for i in topic.frame_ids if i in by_id]
             if len(parts) > 1:
                 out.append("\n\n".join(parts))
@@ -348,8 +399,47 @@ class Renderer:
         source = f"{name}{SOURCES.get(item.origin, 'From the lesson')}{when}{joined}:"
         return code_block(item, source, times=self.times)
 
+    def listing(self, codes: list[Code]) -> list[str]:
+        """Commands and files at their topic."""
+        if not self.short:
+            return [self.code(c) for c in codes]
+        out: list[str] = []
+        block: list[Code] = []  # commands that need no words share one block, and what they printed is folded once
+
+        def close() -> None:
+            if not block:
+                return
+            if self.times and block[0].t is not None:
+                out.append(f"At {self.time(block[0].t)}:")
+            out.append(fence("\n".join(c.code for c in block), block[0].lang))
+            printed = [c for c in block if c.output]
+            if printed:
+                shown = [f"$ {c.code}\n{c.output.rstrip()}" if len(block) > 1 else c.output for c in printed]
+                out.append(folded("Output on screen", fence("\n\n".join(shown), "text")))
+            block.clear()
+
+        for item in codes:
+            joined = f"joined from {item.joined} screenshots" if item.joined > 1 else ""
+            heard = SOURCES["said"] if item.origin == "said" else ""
+            about = " · ".join(x for x in (f"**{esc(item.name)}**" if item.name else "", heard, joined) if x)
+            wordless = code_block(replace(item, output=""), about, times=self.times, brief=True)
+            if "\n" not in item.code.strip() and wordless == fence(item.code, item.lang):
+                if block and block[0].lang != item.lang:
+                    close()
+                block.append(item)
+                continue
+            close()
+            when = self.at(item.t) if about else ""
+            out.append(code_block(item, f"{about}{when}", times=self.times, brief=True))
+        close()
+        return out
+
     def _technical(self) -> str:
         note, out = self.note, []
+        if self.by_topic:
+            tools = "" if self.short else ", ".join(esc(t) for t in note.tools)
+            out = [f"**Tools and technologies:** {tools}"] if tools else []
+            return "\n\n".join([*out, *self.listing(self.loose)])
         if note.tools:
             out.append("**Tools and technologies:** " + ", ".join(esc(t) for t in note.tools))
         if note.commands:

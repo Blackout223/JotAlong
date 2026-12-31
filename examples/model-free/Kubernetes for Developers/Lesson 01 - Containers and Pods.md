@@ -5,7 +5,7 @@ course: "Kubernetes for Developers"
 lesson: 1
 source: "https://course.example/kubernetes-for-developers-1"
 platform: generic
-created: 2026-12-26
+created: 2026-12-31
 tags:
   - jotalong
   - pods
@@ -16,75 +16,75 @@ tags:
 
 Kubernetes for Developers
 
-> **About this note**
->
-> Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
-
-## Important takeaways
+## Must remember
 
 - Never create Pods directly in production, because nothing restarts them ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
 
-## Key concepts
-
-- A **container** is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
-- A **Pod** is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
-
-## Lesson notes
-
-### What is a Pod?
+## What is a Pod?
 
 *[00:00](https://course.example/kubernetes-for-developers-1?t=0) to 00:35*
 
+- A **container** is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
+- A **Pod** is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
 - Smallest deployable unit
 - One or more containers
 - Shared network
     - Containers in the same Pod share a network, so they can reach each other on localhost ([00:19](https://course.example/kubernetes-for-developers-1?t=19))
-- Ephemeral
-
-![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-5-11.jpg)
-
-## Technical notes
-
-**Tools and technologies:** kubectl, Kubernetes
-
-### Commands
 
 > To see which Pods are running, we use kubectl get pods. *(said at 00:30)*
-
-Read from the screen at [00:31](https://course.example/kubernetes-for-developers-1?t=31):
 
 ```bash
 kubectl get pods
 ```
 
-Output on screen:
+<details>
+<summary>Output on screen</summary>
 
 ```text
 NAME    READY   STATUS    AGE
 web-1   1/1     Running   8s
 ```
 
-## How the ideas connect
+</details>
 
-- **Pod** is also explained in [AWS for Beginners: Containers on EKS](../AWS%20for%20Beginners/Lesson%2001%20-%20Containers%20on%20EKS.md)
+![Screenshot at 00:01](Attachments/Kubernetes-for-Developers-5-11.jpg)
 
-## Revision questions
+## Test yourself
 
-> **What is a container?**
->
-> A container is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
+<details>
+<summary>What is a container?</summary>
 
-> **What is a Pod?**
->
-> A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
+A container is a package that holds an application together with everything it needs to run. ([00:05](https://course.example/kubernetes-for-developers-1?t=5))
 
-> **What does `kubectl get pods` do?**
->
-> To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
+</details>
 
-> **Fill in the gap: Never create _____ directly in production, because nothing restarts them**
->
-> Pods ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
+<details>
+<summary>What is a Pod?</summary>
+
+A Pod is the smallest unit that you can deploy in Kubernetes, and it wraps one or more containers. ([00:11](https://course.example/kubernetes-for-developers-1?t=11))
+
+</details>
+
+<details>
+<summary>What does <code>kubectl get pods</code> do?</summary>
+
+To see which Pods are running, we use kubectl get pods. ([00:30](https://course.example/kubernetes-for-developers-1?t=30))
+
+</details>
+
+<details>
+<summary>Fill in the gap: Never create _____ directly in production, because nothing restarts them</summary>
+
+Pods ([00:25](https://course.example/kubernetes-for-developers-1?t=25))
+
+</details>
+
+<details>
+<summary>About this note</summary>
+
+Built by rules, without AI. Points come from the slides and from what the instructor said, shortened by fixed rules. Open a time to hear the full sentence.
+
+</details>
 
 <!-- jotalong:end Write below this line. JotAlong never changes it. -->
 

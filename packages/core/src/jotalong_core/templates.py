@@ -31,6 +31,8 @@ class Template:
     description: str
     sections: list[str]
     headings: dict[str, str] = field(default_factory=dict)
+    # Definitions, commands and files stand at the topic they belong to, and each topic is a section of its own.
+    by_topic: bool = False
 
     def heading(self, section: str) -> str:
         return self.headings.get(section, HEADINGS[section])
@@ -39,22 +41,31 @@ class Template:
 BUILT_IN = {
     "study": Template(
         "study",
-        "Everything: concepts, notes by topic, commands, questions and screenshots.",
+        "Everything, topic by topic: explanations with their commands and screenshots, then questions.",
         [
             "overview",
             "marked",
             "takeaways",
-            "concepts",
             "comparisons",
+            "concepts",
             "topics",
             "technical",
             "examples",
-            "relations",
             "questions",
             "practice",
+            "relations",
             "timestamps",
             "screenshots",
         ],
+        {
+            "overview": "Summary",
+            "takeaways": "Must remember",
+            "technical": "Commands and code",
+            "examples": "Examples",
+            "questions": "Test yourself",
+            "relations": "Related",
+        },
+        by_topic=True,
     ),
     "concise": Template(
         "concise",
@@ -93,5 +104,7 @@ def load_templates(home: Path) -> dict[str, Template]:
         except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError, AttributeError):
             continue
         if sections:
-            found[path.stem] = Template(path.stem, str(raw.get("description", "")), sections, headings)
+            found[path.stem] = Template(
+                path.stem, str(raw.get("description", "")), sections, headings, raw.get("by_topic") is True
+            )
     return found

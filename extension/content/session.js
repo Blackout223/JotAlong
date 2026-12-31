@@ -202,7 +202,10 @@ globalThis.JotAlong = JotAlong;
       if (this.sending) return;
       this.sending = true;
       try {
+        // A lesson that only played during a pause is not a lesson that was watched, so wait until it plays again.
+        if (!this.id && this.status === "paused" && !this.playing) return this.forget();
         if (!this.id) await this.open();
+        if (this.status === "paused") this.forget();
         if (!this.id && this.status !== "offline") return;
         const source = this.cues[0]?.source;
         const cues = this.cues.filter((c) => c.source === source).slice(0, 1000);
@@ -231,12 +234,17 @@ globalThis.JotAlong = JotAlong;
       this.status = answer.error;
       if (answer.kept) return true;
       if (answer.error === "gone") this.id = null; // deleted in the dashboard, so start again
-      if (answer.error === "paused") {
-        // Paused means "do not keep this", not "keep it for later".
-        this.cues = [];
-        this.ranges = [];
-      }
+      if (answer.error === "paused") this.forget();
       return false;
+    }
+
+    /**
+     * Paused means "do not keep this", not "keep it for later". The caption file of the player is no trace of what
+     * was watched, and it is read only once, so without it the rest of the lesson would have no transcript.
+     */
+    forget() {
+      this.cues = this.cues.filter((c) => c.source === "track");
+      this.ranges = [];
     }
 
     async rename(info) {

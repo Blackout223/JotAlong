@@ -6,7 +6,10 @@ import wave
 
 import pytest
 from fastapi.testclient import TestClient
+from jotalong_core.config import Config
+from jotalong_core.pipeline import Pipeline
 from jotalong_core.server import create_app
+from jotalong_core.storage import Store
 from PIL import Image, ImageDraw
 
 LESSON = {"key": "x:1", "url": "https://learn.test/1", "title": "Pods", "course": "K8s", "number": 1, "duration": 60}
@@ -127,12 +130,14 @@ def test_screenshots(client):
     assert client.get("/api/frames/1").headers["content-type"] == "image/jpeg"
 
 
-def test_pausing_stores_nothing(client):
+def test_pausing_stores_nothing(client, tmp_path):
     lesson = client.post("/api/capture/lesson", json=LESSON).json()["id"]
     client.post("/api/pause", json={"paused": True})
     assert client.post(f"/api/capture/{lesson}/cues", json=cues()).status_code == 409
     assert client.post("/api/capture/lesson", json={**LESSON, "key": "x:2"}).status_code == 409
+    assert Pipeline(Store(tmp_path), Config(tmp_path)).paused, "a restart does not end a pause"
     client.post("/api/pause", json={"paused": False})
+    assert not Config(tmp_path)["paused"]
     assert client.get(f"/api/lessons/{lesson}").json()["transcript"] == []
 
 

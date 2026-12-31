@@ -29,6 +29,7 @@ note-taking still works. You can correct the name under **Details**, and [tellin
 | Different lessons play in two tabs | Each gets its own note. Listening to sound works for one tab at a time |
 | The video has captions | They are used |
 | It has none | JotAlong can [listen to the tab](user-guide.md#videos-without-captions) |
+| It is a video call or another live picture of people | Nothing is taken, unless you click the button and choose **Take notes anyway** |
 | The site protects its picture | Names, captions and sound still work. Screenshots may stay black, and JotAlong does not get around that |
 
 ## Add a site

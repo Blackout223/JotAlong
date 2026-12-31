@@ -5,6 +5,9 @@
 
 import { handOver, keep, waiting } from "./outbox.js";
 
+// What the app stores only while it is not paused.
+const CAPTURED = /^capture\/(?:lesson$|\d+\/(?:cues|progress|frame|audio))/;
+
 const DEFAULTS = { server: "http://127.0.0.1:47600", token: "" };
 
 const config = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get(["server", "token"])) });
@@ -13,6 +16,12 @@ const config = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get(["
 async function api(method, path, body, type = "application/json") {
   const { server, token } = await config();
   if (!token) return { error: "unpaired" };
+  const pause = await chrome.storage.local.get(["paused", "untold"]);
+  // The person paused or went on while the app was not running, so it hears that before anything else.
+  if (pause.untold && path !== "pause") {
+    const told = await api("POST", "pause", { paused: pause.paused });
+    if (!told.error) pause.paused = told.paused;
+  }
   let response;
   try {
     response = await fetch(`${server}/api/${path}`, {
@@ -21,11 +30,35 @@ async function api(method, path, body, type = "application/json") {
       body: body === undefined ? undefined : type === "application/json" ? JSON.stringify(body) : body,
     });
   } catch {
-    return { error: "offline" };
+    // A pause also holds while the app is not running. Else the browser would keep what nobody wanted kept.
+    return { error: pause.paused && CAPTURED.test(path) ? "paused" : "offline" };
   }
-  if (response.ok) return response.json();
+  const answer = response.ok ? await response.json() : {};
+  const now = path === "status" || path === "pause" ? answer.paused : CAPTURED.test(path) ? response.status === 409 : null;
+  if (typeof now === "boolean" && (response.ok || response.status === 409) && (now !== pause.paused || pause.untold)) {
+    await chrome.storage.local.set({ paused: now, untold: false });
+  }
+  if (response.ok) return answer;
   return { error: { 401: "unpaired", 404: "gone", 409: "paused", 413: "invalid", 422: "invalid" }[response.status] || "refused" };
 }
+
+/** Pause or go on, also while the app is not running. */
+async function setPaused(paused) {
+  const answer = await api("POST", "pause", { paused });
+  if (answer.error !== "offline") return answer;
+  await chrome.storage.local.set({ paused, untold: true });
+  chrome.alarms.create("catch-up", { periodInMinutes: 0.5 });
+  return { paused };
+}
+
+async function state() {
+  const status = await api("GET", "status");
+  return status.error === "offline" ? { ...status, paused: Boolean((await chrome.storage.local.get("paused")).paused) } : status;
+}
+
+/** The sites that the person wants no notes of, by host name. */
+const never = async () => (await chrome.storage.local.get("never")).never || [];
+const hostOf = (url) => new URL(url).hostname.replace(/^www\./, "");
 
 const BADGES = {
   recording: ["●", "#2f7d4f"],
@@ -70,8 +103,10 @@ chrome.tabs.onRemoved.addListener((tab) => letGo((o) => o.tab === tab));
 
 /** Give the app what was kept for it while it was not running. */
 async function catchUp() {
+  const untold = async () => (await chrome.storage.local.get("untold")).untold;
+  if (await untold()) await api("GET", "status");
   if (await waiting()) await handOver(api);
-  if (await waiting()) chrome.alarms.create("catch-up", { periodInMinutes: 0.5 });
+  if ((await waiting()) || (await untold())) chrome.alarms.create("catch-up", { periodInMinutes: 0.5 });
   else chrome.alarms.clear("catch-up");
 }
 
@@ -86,6 +121,7 @@ async function capture(m, sender, what, body, type) {
     const answer = await api("POST", `capture/${m.lesson}/${what}`, body, type);
     if (answer.error !== "offline") return answer;
   }
+  if (what !== "mark" && (await chrome.storage.local.get("paused")).paused) return { error: "paused" };
   const kept = await keep({ info: m.info, what, body, type }).catch(() => false);
   if (kept) chrome.alarms.create("catch-up", { periodInMinutes: 0.5 });
   return { error: "offline", kept };
@@ -143,6 +179,7 @@ const fromPage = {
     const blob = await visiblePicture(tab, m.rect);
     return blob ? sendFrame(m, sender, blob) : { error: "hidden" };
   },
+  site: async (_m, tab) => ({ never: (await never()).includes(hostOf(tab.url)) }),
   "describe-top": (_m, tab) => chrome.tabs.sendMessage(tab.id, { type: "describe" }, { frameId: 0 }),
   "seek-request": async (m, tab) => {
     // The player may sit in an iframe that loads later, so offer the position a few times.
@@ -171,7 +208,7 @@ const fromPage = {
 
 /** Messages from the extension's own popup. */
 const fromPopup = {
-  status: async () => ({ ...(await api("GET", "status")), kept: await waiting().catch(() => 0) }),
+  status: async () => ({ ...(await state()), kept: await waiting().catch(() => 0) }),
   kept: async () => {
     await catchUp();
     return {};
@@ -180,7 +217,16 @@ const fromPopup = {
     badge(m.tabId, "silent");
     return {};
   },
-  pause: (m) => api("POST", "pause", { paused: Boolean(m.paused) }),
+  pause: (m) => setPaused(Boolean(m.paused)),
+  "paused-here": async () => ({ paused: Boolean((await chrome.storage.local.get("paused")).paused) }),
+  never: async (m) => {
+    const others = (await never()).filter((host) => host !== m.host);
+    await chrome.storage.local.set({ never: m.on ? [...others, m.host] : others });
+    const heard = m.on && (await fromPopup.listening())?.tabId;
+    if (heard && hostOf((await chrome.tabs.get(heard)).url) === m.host) await fromPopup["stop-listening"]();
+    return {};
+  },
+  "is-never": async (m) => ({ never: (await never()).includes(m.host) }),
   dashboard: async () => {
     const { server, token } = await config();
     await chrome.tabs.create({ url: token ? `${server}/#token=${token}` : server });
@@ -241,8 +287,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === "pause") {
-    const status = await api("GET", "status");
-    if (!status.error) await api("POST", "pause", { paused: !status.paused });
+    const status = await state();
+    if (status.error && status.error !== "offline") return;
+    await setPaused(!status.paused);
     if (tab) badge(tab.id, status.paused ? "" : "paused"); // a lesson that is playing sets its own sign again
   } else if (tab) {
     const answer = await chrome.tabs.sendMessage(tab.id, { type: "act", action: command }).catch(() => null);

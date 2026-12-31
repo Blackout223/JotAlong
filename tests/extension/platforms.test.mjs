@@ -147,3 +147,24 @@ test("a course can be named in structured data", () => {
   const doc = { ...page("Pods"), querySelectorAll: () => [{ textContent: "{broken" }, { textContent: JSON.stringify(data) }] };
   assert.equal(describe(doc, "https://a.example/pods").course, "Kubernetes Basics");
 });
+
+test("meetings are known, and their recordings are not taken for one", () => {
+  const { isMeeting, isLive } = globalThis.JotAlong;
+  for (const url of [
+    "https://meet.google.com/abc-defg-hij",
+    "https://teams.microsoft.com/v2/",
+    "https://teams.live.com/meet/1",
+    "https://app.zoom.us/wc/123/join",
+    "https://us02web.zoom.us/wc/join/123",
+    "https://discord.com/channels/1/2",
+  ]) assert.ok(isMeeting(url), url);
+  for (const url of [
+    "https://us02web.zoom.us/rec/play/abc",
+    "https://www.youtube.com/watch?v=meet.google.com",
+    "https://course.test/meet.google.com/lesson",
+    "https://notzoom.us/wc/1",
+    "https://meet.jit.si/",
+  ]) assert.ok(!isMeeting(url), url);
+  assert.ok(isLive({ srcObject: { getTracks: () => [] } }));
+  assert.ok(!isLive({ srcObject: null }) && !isLive({ srcObject: {} }), "a playlist that a worker loads is no call");
+});

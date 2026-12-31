@@ -24,9 +24,15 @@ Play any video, for example on YouTube, Udemy or another learning platform. The 
 - **mark** the moment as important (`Alt+Shift+M`)
 - take a **screenshot** (`Alt+Shift+S`)
 - write a **note** of your own at this moment
-- **pause** note-taking (`Alt+Shift+P`)
+- **pause** note-taking (`Alt+Shift+P`). A pause lasts until you end it, also after a restart and while JotAlong is not running
+- **never take notes** on a site. A lesson that is playing there ends, and what was taken so far stays until you delete it
 
 The note is written when the video ends, or three minutes after you stop watching. Videos shorter than 45 seconds are ignored.
+
+**Video calls are left alone.** JotAlong takes no notes of live video from other people or a camera, nor on the pages of Google Meet, Teams,
+Zoom and similar sites. For a live class, click the button and choose **Take notes anyway**. Do that only when everybody in the call
+agrees. A recording of a meeting is a video like any other. A call that a site sends as an ordinary video cannot be recognised, so
+use **Never take notes on** for that site.
 
 **Turn captions on if the site has them.** They are more accurate than any speech recognition. On YouTube they must be visible.
 

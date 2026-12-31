@@ -18,6 +18,7 @@ DEFAULTS: dict[str, Any] = {
     "language": "en",
     "notes_scope": "watched",  # watched | full
     "auto_generate": True,
+    "paused": False,  # a pause lasts until the person ends it, also when the computer starts again
     "course_guides": False,  # add a guide to the notes app for every course with two or more notes
     "idle_minutes": 3,
     "speech": "auto",  # auto | off | plugin name. Only used when a video has no captions.

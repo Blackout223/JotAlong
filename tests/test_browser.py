@@ -633,6 +633,107 @@ def test_a_paused_video_is_left_alone(browser, live, course):
     assert (after["state"], after["updated"]) == ("watching", before["updated"])
 
 
+CALL = b"""<!doctype html><title>Weekly 1:1</title><canvas id="c" width="960" height="540" hidden></canvas>
+  <video id="v" width="960" height="540" muted autoplay></video><script>
+  const c = document.getElementById("c").getContext("2d");
+  setInterval(() => { c.fillStyle = `hsl(${(Date.now() / 20) % 360} 80% 50%)`; c.fillRect(0, 0, 960, 540); }, 100);
+  document.getElementById("v").srcObject = document.getElementById("c").captureStream(10);
+  </script>"""
+
+
+def button_window(context, worker, page):
+    """The window behind the toolbar button, as if it was opened on `page`."""
+    page.bring_to_front()
+    popup = context.new_page()
+    popup.goto(f"chrome-extension://{worker.url.split('/')[2]}/popup.html")
+    popup.add_init_script(
+        "const all = chrome.tabs.query.bind(chrome.tabs);"
+        f"chrome.tabs.query = async () => (await all({{}})).filter((t) => t.url === {page.url!r});"
+    )
+    popup.reload()
+    return popup
+
+
+def test_a_call_is_left_alone_until_somebody_asks(browser, live, site):
+    port, pages = site
+    pages["/call"] = ("text/html", CALL)
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://call.test:{port}/call")
+    page.wait_for_function("document.querySelector('video').currentTime > 8")
+    assert get(live, "lessons") == []
+    popup = button_window(context, worker, page)
+    popup.wait_for_selector("text=This looks like a live call")
+    popup.click("text=Take notes anyway")
+    [lesson] = wait_for(lambda: get(live, "lessons"), 20, "the class that somebody asked for")
+    assert lesson["title"] == "Weekly 1:1"
+    popup.wait_for_selector("#lesson:not([hidden])")
+
+
+def test_a_site_can_be_left_out(browser, live, course):
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    popup = button_window(context, worker, page)
+    popup.click("text=Never take notes on course.test")
+    popup.wait_for_selector("text=You chose to take no notes on this site.")
+    play(page, 1)
+    page.wait_for_function("document.querySelector('video').currentTime > 7")
+    assert get(live, "lessons") == []
+    popup.click("text=Take notes on course.test again")
+    wait_for(lambda: get(live, "lessons"), 20, "the lesson")
+    popup.click("text=Never take notes on course.test")
+    wait_for(lambda: get(live, "lessons")[0]["state"] != "watching", 20, "the end of the lesson that was playing")
+    before = live[2].store.watched(1)
+    at = page.evaluate("document.querySelector('video').currentTime")
+    page.wait_for_function("(t) => document.querySelector('video').currentTime > t + 6", arg=at)
+    assert live[2].store.watched(1) == before
+
+
+def test_what_was_watched_during_a_pause_is_never_stored(browser, live, course):
+    live[2].config.update({"paused": True})
+    context, _ = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    play(page, 4)
+    page.wait_for_function("document.querySelector('video').currentTime > 45")
+    live[2].config.update({"paused": False})
+    wait_for(lambda: get(live, "lessons") and live[2].store.watched(1), 20, "the part after the pause")
+    first = live[2].store.watched(1)[0][0]
+    assert first > 25, "only what waited for the next message at most"
+    wait_for(lambda: get(live, "lessons/1")["transcript"], 20, "the captions, for the rest of the lesson")
+    assert min(f["t"] for f in wait_for(lambda: get(live, "lessons/1")["frames"], 20, "a screenshot")) > 25
+
+
+def test_a_pause_holds_while_the_app_is_off(browser, live, course):
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://course.test:{course[0]}/learn/4")
+    worker.evaluate("chrome.storage.local.set({ server: 'http://127.0.0.1:9' })")  # nothing listens there
+    popup = button_window(context, worker, page)
+    popup.click("text=Pause note-taking")
+    popup.wait_for_selector("text=Note-taking is paused.")
+    play(page, 4)
+    page.wait_for_function("document.querySelector('video').currentTime > 45")
+    assert popup.evaluate("chrome.runtime.sendMessage({ type: 'status' })")["kept"] == 0
+    worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
+    wait_for(lambda: live[2].paused, 20, "the app to hear of the pause")
+    page.evaluate("document.querySelector('video').pause()")
+    popup.click("text=Resume note-taking")
+    wait_for(lambda: not live[2].paused, 10, "the end of the pause")
+    popup.wait_for_selector("text=Waiting while the video is paused")
+    time.sleep(6)
+    assert get(live, "lessons") == [], "nothing was watched outside of the pause"
+    at = page.evaluate("document.querySelector('video').currentTime")
+    play(page, 4)
+    wait_for(lambda: get(live, "lessons") and live[2].store.watched(1), 20, "the part after the pause")
+    assert live[2].store.watched(1)[0][0] >= at - 1
+
+
 def test_an_open_lesson_page_shows_the_note_when_it_is_written(browser, live, course):
     context, _ = browser()
     dashboard = pair(context, live)

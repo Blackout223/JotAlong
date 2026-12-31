@@ -50,7 +50,6 @@ class Pipeline:
     def __init__(self, store: Store, config: Config, allow_ai: bool = True) -> None:
         self.allow_ai = allow_ai
         self.store, self.config = store, config
-        self.paused = False
         self._reading = self._writing = ""  # what each of the two workers is doing
         self._wake = {"media": threading.Event(), "notes": threading.Event()}
         self._stop = threading.Event()
@@ -64,6 +63,10 @@ class Pipeline:
         self._recent_errors: deque[str] = deque(maxlen=20)
         self.meaning_problem = ""  # why the search by meaning does not work now
         self._learn_after = 0.0
+
+    @property
+    def paused(self) -> bool:
+        return self.config["paused"]
 
     @property
     def activity(self) -> str:

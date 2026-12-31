@@ -120,6 +120,25 @@ globalThis.JotAlong = JotAlong;
     return JotAlong.platforms.find((p) => p.hosts.some((h) => host === h || host.endsWith(`.${h}`)));
   };
 
+  // Sites for meetings. Their recordings are ordinary videos at other addresses, and those are fine.
+  const MEETINGS = [
+    /^meet\.google\.com\//,
+    /^teams\.(?:microsoft|live)\.com\//,
+    /^teams\.cloud\.microsoft\//,
+    /^(?:[\w-]+\.)*zoom\.us\/wc\//,
+    /^meet\.jit\.si\/./,
+    /^(?:[\w-]+\.)?whereby\.com\/./,
+    /^web\.whatsapp\.com\//,
+    /^(?:[\w-]+\.)?discord\.com\/channels\//,
+  ];
+  JotAlong.isMeeting = (url) => {
+    const { hostname, pathname } = new URL(url);
+    return MEETINGS.some((m) => m.test(hostname + pathname));
+  };
+
+  /** Sound and picture that arrive live from other people or from a camera. A recorded lesson is a file or a playlist. */
+  JotAlong.isLive = (video) => typeof video.srcObject?.getTracks === "function";
+
   JotAlong.captionSelector = (url) => {
     const own = JotAlong.platformFor(url)?.captions;
     return own ? `${own}, ${GENERIC_CAPTIONS}` : GENERIC_CAPTIONS;

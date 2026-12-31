@@ -162,7 +162,7 @@ A question mark after a name means that you can leave it out.
 | --- | --- |
 | `GET /api/status` | What JotAlong is doing now, and what is installed. |
 | `GET /api/report` | A text for a report of a problem. It holds nothing from lessons. |
-| `POST /api/pause` | Stop or go on taking notes, for all videos.<br>Send: `paused`: true or false |
+| `POST /api/pause` | Stop or go on taking notes, for all videos. A pause lasts until it is ended, also after a restart.<br>Send: `paused`: true or false |
 | `GET /api/settings` | All settings. Keys and passwords are hidden. |
 | `PUT /api/settings` | Change the settings that are sent, and leave the others. |
 | `POST /api/backup` | Save a backup into the data folder. |

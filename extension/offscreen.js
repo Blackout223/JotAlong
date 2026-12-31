@@ -46,6 +46,8 @@ async function upload(session, server, token, t, rate, body) {
       // The app is not running.
     }
   }
+  // Nothing is kept for later while note-taking is paused.
+  if ((await chrome.runtime.sendMessage({ type: "paused-here" }).catch(() => null))?.paused) return;
   const kept = await keep({ info, what, body: new Blob([body]), type: "audio/wav" }).catch(() => false);
   if (kept) chrome.runtime.sendMessage({ type: "kept" });
 }

@@ -15,6 +15,12 @@
   let timer = null;
   let busy = false;
 
+  const chosen = new WeakSet(); // live videos that the person asked to have notes of
+  let never = null; // whether the person wants no notes of this site, or null when that is not known yet
+
+  /** A call shows people who never agreed to be recorded, so it is left alone until somebody asks for notes. */
+  const isCall = (video) => !chosen.has(video) && (JotAlong.isLive(video) || JotAlong.isMeeting(location.href));
+
   const isLesson = (video) => {
     if (!video || video.muted && video.loop) return false;
     const box = video.getBoundingClientRect();
@@ -26,11 +32,12 @@
 
   const videos = () => [document, ...shadows].flatMap((root) => [...root.querySelectorAll("video")]);
 
-  const playingVideo = () =>
-    !isAd() &&
+  const largest = (wanted) =>
     videos()
-      .filter((v) => !v.paused && isLesson(v))
+      .filter((v) => !v.paused && isLesson(v) && wanted(v))
       .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+
+  const playingVideo = () => (isAd() ? undefined : largest((v) => !isCall(v)));
 
   /** The page around an embedded player knows the lesson's name. The player itself usually does not. */
   const describe = async () => {
@@ -40,8 +47,11 @@
   };
 
   const begin = async (video) => {
+    never ??= (await ask({ type: "site" })).never ?? null;
+    if (never) return;
     const info = await describe();
-    if (session || !video.isConnected) return;
+    if (JotAlong.isMeeting(info.url) && !chosen.has(video)) return; // a player inside the page of a meeting
+    if (session || never || !video.isConnected) return;
     finishedKey = null;
     session = new JotAlong.Session(video, info, JotAlong.platformFor(location.href));
   };
@@ -96,6 +106,7 @@
       session = null;
       return;
     }
+    if (isCall(session.video)) return end(); // the player went from a lesson to something live
     // Look before anything of the next lesson is filed under this one.
     if (top && JotAlong.keyFor(location.href) !== session.info.key) return moveOn();
     session.noteSource();
@@ -190,6 +201,12 @@
   document.addEventListener("loadedmetadata", () => setTimeout(seekWhenReady, 300), true);
   document.addEventListener("playing", seekWhenReady, true);
 
+  chrome.storage.onChanged.addListener(async (changed) => {
+    if (!changed.never) return;
+    never = (await ask({ type: "site" })).never ?? null;
+    if (never) await end();
+  });
+
   chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     if (message.type === "describe" && window === window.top) {
       reply(JotAlong.describe(document, location.href));
@@ -198,6 +215,13 @@
       seekWhenReady();
     } else if (message.type === "session" && session) {
       reply(session.summary());
+    } else if (message.type === "session" && !never && largest(isCall)) {
+      reply({ call: true });
+    } else if (message.type === "start" && !session && largest(isCall)) {
+      chosen.add(largest(isCall));
+      wake();
+      run().then(() => reply({ ok: true }));
+      return true;
     } else if (message.type === "act" && session) {
       const action = {
         mark: () => session.mark("important"),

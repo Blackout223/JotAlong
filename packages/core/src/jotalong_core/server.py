@@ -301,8 +301,8 @@ def create_app(
 
     @app.post("/api/pause")
     def pause(paused: Annotated[bool, Body(embed=True)]) -> dict[str, bool]:
-        """Stop or go on taking notes, for all videos."""
-        pipeline.paused = paused
+        """Stop or go on taking notes, for all videos. A pause lasts until it is ended, also after a restart."""
+        config.update({"paused": paused})
         return {"paused": paused}
 
     @app.get("/api/settings")

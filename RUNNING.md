@@ -2,7 +2,7 @@
 
 See [examples](docs/examples.md) of the notes it writes.
 
-Setting up takes four steps, and you do them once. After that, you double-click one file and play a video.
+Setting up takes four steps, and you do them once. After that, you double-click one file and play a video or open a lesson to read.
 
 The app is tested automatically on Windows, Mac and Linux. The browser steps have only been tested on Linux, with Chromium.
 
@@ -71,10 +71,23 @@ Go back to the dashboard, reload the page and press **Connect**.
 
 ## Take notes
 
+### Of a video
+
 1. Play any video, for example on YouTube, Udemy or another learning platform, and turn its
    captions on. Videos shorter than 45 seconds are ignored.
 2. Check that the JotAlong button in the toolbar has a green dot.
 3. Watch. The note is written when the video ends, or three minutes after you stop.
+
+### Of a room or an article
+
+1. Open the page, such as a TryHackMe room, and click the JotAlong button.
+2. Choose **Take notes of this room**, or **Take notes of this page** on other sites.
+3. Open a task and read it. The button shows a green dot. When you go on to the next task, the note of the one before is written.
+
+Every task has a note of its own, with the name of the task as its title. On TryHackMe the next room starts by itself, until you choose
+**Stop taking notes here**. [More about reading](docs/user-guide.md#take-notes-of-what-you-read)
+
+### Where the notes are
 
 The note appears in the dashboard and in `Documents/JotAlong`. To send notes to Obsidian, open **Settings**, set **Notes app** to
 **Obsidian**, enter the folder of your vault and press **Save and test this destination**. New notes then go there by themselves. To use a folder you already have, see
@@ -100,9 +113,10 @@ start the file in its new place once, and they follow. **With AI, Ollama has to 
 1. Close the JotAlong window, or press **Stop JotAlong** in the settings.
 2. Download and unzip the new version, and start it from the new folder.
 3. Open `chrome://extensions`, or `brave://extensions` in Brave. Remove the old extension and load the new `extension` folder.
-4. Reload the dashboard and press **Connect**.
+4. Reload the dashboard and press **Connect**. Reload lesson pages that were open.
 
-Your lessons, notes, settings and plugins stay. A shortcut follows to the new folder when you start it there.
+Your lessons, notes, settings and plugins stay. When a version changes how they are stored, the first start keeps a copy from before in the
+`backups` folder of the data folder. An older JotAlong cannot open the updated data. A shortcut follows to the new folder when you start it there.
 
 ## If you used it as AutoNotes or LessonCairn
 
@@ -156,6 +170,8 @@ read commands from the screen there, install [Homebrew](https://brew.sh) and run
 | "The package or workspace is not found" after a command | The terminal is in the wrong folder. It must be in the `jotalong` folder |
 | "Open your notes in this browser" | Copy the whole address from the start window, including everything after `#token=`, and paste it into the box |
 | A red ! on the JotAlong button | Start JotAlong, open the dashboard and press **Connect** |
+| No button to take notes of a page | Reload the page once. The button is hidden while note-taking is paused, and on sites where you chose never to take notes |
+| Notes of a room do not begin | Open a task and leave it on the screen for a few seconds |
 | "No captions" | Turn captions on in the player, or use **Listen to this tab** |
 | No screenshots | The site protects its picture. Notes from captions still work |
 

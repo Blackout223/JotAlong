@@ -2,7 +2,7 @@
 
 New here? Start with [How to run JotAlong](../RUNNING.md). To see what you will get, look at the [examples](examples.md).
 
-**Jump to:** [watch a lesson](#watch-a-lesson) · [videos without captions](#videos-without-captions) ·
+**Jump to:** [watch a lesson](#watch-a-lesson) · [read a lesson](#take-notes-of-what-you-read) · [videos without captions](#videos-without-captions) ·
 [shorter notes](#length-timestamps-and-screenshots) · [side by side](#notes-side-by-side) · [test yourself](#test-yourself) ·
 [course guides](#course-guides-and-the-library) · [documents](#documents) · [Obsidian](#use-obsidian) · [other apps](#other-apps) ·
 [with AI](#set-up-ai) · [import a file](#import-a-file) · [command line](#the-command-line) · [plugins](#plugins) · [problems](#when-something-is-wrong)

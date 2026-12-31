@@ -1444,3 +1444,25 @@ def test_tasks_are_found_however_the_page_is_built(browser):
         assert " ".join(found[0][2]).startswith("Every service on"), f"{name}: {found}"
         assert "Second thing" not in " ".join(found[0][2]), name
         assert all(x[0] in (1, 2) for x in found), name
+
+
+def test_what_is_read_while_the_app_is_off_arrives_later(browser, live, site):
+    port, pages = site
+    pages["/room"] = ("text/html", room_page())
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://tasks.test:{port}/room")
+    popup = button_window(context, worker, page)
+    worker.evaluate("chrome.storage.local.set({ server: 'http://127.0.0.1:9' })")  # nothing listens there
+    popup.click("text=Take notes of this page")
+    page.bring_to_front()
+    kept = "chrome.runtime.sendMessage({ type: 'status' }).then((x) => x.kept)"
+    wait_for(lambda: popup.evaluate(kept), 20, "the first task to be kept")
+    page.click("text=Scanning with Nmap")
+    wait_for(lambda: popup.evaluate(kept) >= 3, 20, "the second task to be kept")
+    assert get(live, "lessons") == []
+    worker.evaluate("(server) => chrome.storage.local.set({ server })", live[0])
+    lessons = wait_for(lambda: len(x := get(live, "lessons")) == 2 and x, 40, "both tasks")
+    assert {x["title"] for x in lessons} == {"Before you start", "Scanning with Nmap"}
+    wait_for(lambda: get(live, "lessons/1")["lesson"]["state"] == "done", 40, "the note of the first task")

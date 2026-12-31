@@ -1,9 +1,10 @@
 # JotAlong
 
-**Study notes that write themselves while you watch a video.** Free, open source, and everything stays on your computer.
+**Study notes that write themselves while you watch a video or read a lesson.** Free, open source, and everything stays on your computer.
 
 Play any video you want to learn from, for example on YouTube, Udemy or another learning platform. When it ends, a structured
-note is waiting in Obsidian, Logseq, Joplin or a plain folder. **It works without AI, or with an AI model on your own
+note is waiting in Obsidian, Logseq, Joplin or a plain folder. It also takes notes of lessons in words, such as the tasks of a TryHackMe
+room. **It works without AI, or with an AI model on your own
 computer.**
 
 ![A lesson note with an overview and key concepts, each with a link to its moment in the video](docs/images/lesson-note.png)
@@ -92,9 +93,33 @@ Part of a note that the AI model wrote from a real YouTube video on phishing. Ea
    whether you want notes without AI or with AI, and gets everything else.
 3. **Add the extension.** In Chrome, Edge or Brave, open `chrome://extensions`, turn on **Developer mode**, choose **Load
    unpacked** and pick the `extension` folder.
-4. **Connect.** Reload the dashboard and press **Connect**. Then play a video, for example on YouTube or Udemy.
+4. **Connect.** Reload the dashboard and press **Connect**.
 
 The [setup guide](RUNNING.md) explains each step, and what to do if your computer warns about the start file.
+
+## Take your first notes
+
+**From a video:** play it, for example on YouTube or Udemy, with its captions on. Notes begin by themselves, and the note is written when the
+video ends or a few minutes after you stop.
+
+**From a room or an article:**
+
+1. Open the page, such as a TryHackMe room, and click the JotAlong button in the toolbar.
+2. Choose **Take notes of this room**, or **Take notes of this page** on other sites.
+3. Open a task and read it. Each task becomes a note with the name of the task as its title.
+4. Go on to the next task, and the note of the one before is written. **Write the note now** does it at once.
+
+Both kinds of notes have the same layout. Tasks you never open and answers you type are not read.
+[More about reading](docs/user-guide.md#take-notes-of-what-you-read)
+
+## Update from an earlier version
+
+1. Stop JotAlong, download the new ZIP, unzip it and start it from the new folder.
+2. On `chrome://extensions`, remove the old extension and load the new `extension` folder.
+3. Reload the dashboard and press **Connect**. Reload any lesson page that was open.
+
+Your lessons, notes and settings stay. The first start updates your data and keeps a copy of it from before, because older versions cannot
+open it afterwards. [More about updating](RUNNING.md#update-to-a-newer-version)
 
 ## Make it your own
 
@@ -114,17 +139,19 @@ sound into text on your computer. Type `y` when the start window asks about this
 - No account, no telemetry, and no server of ours.
 - Sound is turned into text on your computer and then deleted.
 - An online AI service is possible, but off until you allow it. JotAlong then still asks once for each course before it sends anything.
+- A page is only read after you ask for it, and what you type on it is never kept.
 - JotAlong keeps no video and plays none. Your notes hold text and screenshots, and a link back to the lesson.
 - JotAlong never runs a command from a video. A lab is a page to follow, or a folder of files.
 - JotAlong reads what your browser already shows you. It does not download videos or get around DRM or logins.
 
-Notes are for your own study. Check a platform's terms before you share notes made from its courses.
+Notes are for your own study. Check a platform's terms before you share notes made from its courses. TryHackMe does not allow
+sharing answers, flags or step-by-step solutions of its active rooms.
 
 ## Status
 
 This is version 1.2. Its features are complete, and your notes and plugins keep working in every later 1.x version.
 
-Automated tests run on Windows, Mac and Linux, and in a real browser with made-up course pages. It has not been tried on every site with a real
+Automated tests run on Windows, Mac and Linux, and in a real browser with made-up course pages and a made-up room. It has not been tried on every site with a real
 account, see [video sites](docs/platforms.md), and the start files are not signed, so your computer warns about them once.
 [What the tests do not cover](docs/development/testing.md#what-is-not-covered) is written down. If something looks wrong, please [open an
 issue](../../issues).

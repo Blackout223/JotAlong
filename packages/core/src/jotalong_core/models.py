@@ -8,10 +8,11 @@ from typing import Any, Literal
 # Where a piece of a note came from. The renderer labels everything that is not the source itself.
 #   said    the instructor's words, cleaned and shortened by rules
 #   screen  text read from the video picture
+#   page    copied from a web page that was read
 #   user    typed or marked by the person watching
 #   ai      written by a model and backed by evidence in the lesson
 #   extra   written by a model and NOT found in the lesson
-Origin = Literal["said", "screen", "user", "ai", "extra"]
+Origin = Literal["said", "screen", "page", "user", "ai", "extra"]
 
 
 @dataclass
@@ -19,7 +20,18 @@ class Cue:
     start: float
     end: float
     text: str
-    source: str = "track"  # track | dom | speech | import
+    source: str = "track"  # track | dom | speech | import | page
+
+
+@dataclass
+class Block:
+    """One piece of a web page that was read, in reading order."""
+
+    kind: str  # heading | text | item | code
+    text: str
+    t: float  # where it stands, in seconds of reading, so that it can be handled like the words of a video
+    level: int = 0  # of a heading, or how deep an item sits
+    lang: str = ""  # of code, when the page names one
 
 
 @dataclass
@@ -66,6 +78,7 @@ class Lesson:
     created: str = ""
     updated: str = ""
     teacher: str = ""
+    reading: bool = False  # a web page that was read, not a video. Its times mean nothing to a person
 
 
 @dataclass
@@ -80,6 +93,7 @@ class LessonData:
     course_context: list[dict[str, Any]] = field(default_factory=list)  # earlier lessons of this course
     library: list[dict[str, Any]] = field(default_factory=list)  # lessons of other courses
     media: str = ""  # folder that the frame paths are relative to
+    page: list[Block] = field(default_factory=list)  # what was read, when the lesson is a web page
 
 
 @dataclass

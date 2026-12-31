@@ -95,6 +95,8 @@ details > p { margin: 8px 0 0 18px; }
 textarea.editor { min-height: 70vh; font: 14px/1.6 var(--mono); resize: vertical; }
 .lines { list-style: none; padding: 0; }
 .lines li { display: grid; grid-template-columns: 64px 1fr; }
+.lines.plain li { display: block; margin-bottom: 8px; }
+.lines.plain span:first-child { color: inherit; }
 .lines span:first-child { color: var(--soft); font-variant-numeric: tabular-nums; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 figure { margin: 0; }

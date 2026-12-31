@@ -383,7 +383,7 @@ _EXPLAINS = re.compile(
 
 def _with_words(command: Code, sentences: list[Sentence]) -> Code:
     """Add the sentence in which the instructor explains the command, if one is close to it."""
-    if command.origin != "screen" or command.t is None:
+    if command.origin not in ("screen", "page") or command.t is None:
         return command
     program, *rest = [w for w in re.findall(r"[A-Za-z][\w-]+", command.code) if w != "sudo"] or [""]
     parts = {stem(w.lower()) for w in rest if len(w) > 2}

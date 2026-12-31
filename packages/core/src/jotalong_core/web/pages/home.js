@@ -14,9 +14,11 @@ export async function home(lessons) {
       h("section", { className: "now" },
         h("h2", {}, watching.title, " ", phaseNode(watching)),
         h("p", { className: "meta" },
-          `${app.status.paused ? "Paused" : "Taking notes"} at ${clock(position)}` +
-            (watching.duration ? ` of ${clock(watching.duration)}` : "") +
-            `. ${transcript.length} lines of transcript, ${frames.length} screenshots.`),
+          watching.reading
+            ? `${app.status.paused ? "Paused" : "Taking notes of a page"}. ${transcript.length} paragraphs, ${frames.length} pictures.`
+            : `${app.status.paused ? "Paused" : "Taking notes"} at ${clock(position)}` +
+              (watching.duration ? ` of ${clock(watching.duration)}` : "") +
+              `. ${transcript.length} lines of transcript, ${frames.length} screenshots.`),
         h("div", { className: "bar" },
           button("Write the note now", async () => {
             if (!confirmed(watching)) return;

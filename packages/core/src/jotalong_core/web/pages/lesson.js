@@ -10,6 +10,13 @@ import {
 function whyNoNote({ lesson, transcript, frames }) {
   const heard = `${transcript.length} lines of transcript and ${frames.length} screenshots so far.`;
   const out = [h("p", { className: "lead" }, lesson.message || `${stateText(lesson)}. ${heard}`)];
+  if (lesson.reading) {
+    if (lesson.state === "watching") {
+      out[0].textContent = `${stateText(lesson)}. ${transcript.length} paragraphs and ${frames.length} pictures so far.`;
+      out.push(h("p", {}, "The note is written when you go on to the next task, or a few minutes after you stop. To get it now, press Write note."));
+    }
+    return out;
+  }
   if (lesson.state === "watching") {
     out.push(h("p", {}, "The note is written when the video ends, or a few minutes after you stop. To get it now, press Write note."));
   }
@@ -60,7 +67,7 @@ export async function lessonPage(id, tab = "note") {
       location.hash = "#/";
     }, "danger"));
 
-  const tabs = { note: "Note", transcript: "Transcript", screenshots: `Screenshots (${data.frames.length})` };
+  const tabs = { note: "Note", transcript: lesson.reading ? "Text of the page" : "Transcript", screenshots: `Screenshots (${data.frames.length})` };
   const tabBar = h("div", { className: "tabs", role: "tablist" },
     ...Object.entries(tabs).map(([key, label]) =>
       h("button", { type: "button", role: "tab", "aria-selected": String(key === tab), onclick: () => lessonPage(id, key) }, label)));
@@ -69,14 +76,14 @@ export async function lessonPage(id, tab = "note") {
     if (note) body.append(render(note.markdown, frameNode));
     else body.append(...whyNoNote(data));
   } else if (tab === "transcript") {
-    body.append(correctionBox(reload));
+    if (!lesson.reading) body.append(correctionBox(reload));
     body.append(data.transcript.length
-      ? h("ul", { className: "lines" }, ...data.transcript.map((l) => h("li", {}, h("span", {}, clock(l.t)), h("span", {}, l.text))))
+      ? h("ul", { className: lesson.reading ? "lines plain" : "lines" }, ...data.transcript.map((l) => h("li", {}, !lesson.reading && h("span", {}, clock(l.t)), h("span", {}, l.text))))
       : h("p", { className: "lead" }, "No speech was captured for this lesson."));
   } else {
     body.append(h("div", { className: "shots" },
       ...data.frames.map((f) => h("figure", {}, frameNode(f.id, f.text.slice(0, 200) || "Screenshot"),
-        h("figcaption", {}, clock(f.t), " ", deleteShot(f, reload))))));
+        h("figcaption", {}, lesson.reading ? "" : clock(f.t), " ", deleteShot(f, reload))))));
   }
 
   const busy = ["queued", "processing"].includes(lesson.state);
@@ -93,7 +100,7 @@ export async function lessonPage(id, tab = "note") {
     line,
     consentBox(`lessons/${id}`, data.consent, lesson.course ? "course" : "lesson", reload) || "",
     bar, tabBar,
-    ...(tab === "note" && note && !busy ? [lookBar(id, note, reload)] : []),
+    ...(tab === "note" && note && !busy ? [lookBar(id, note, reload, lesson.reading)] : []),
     body,
   );
   // While a video plays, its transcript grows all the time. That is only news on the tab that shows it.
@@ -154,7 +161,7 @@ function correctionBox(reload) {
 }
 
 /** Change how a note looks. It is printed again from what is stored, so this does not start the AI model. */
-function lookBar(id, note, reload) {
+function lookBar(id, note, reload, reading) {
   const length = h("select", { id: "look-length" },
     ...[["short", "Short"], ["full", "Full"]].map(([value, label]) =>
       h("option", { value, selected: value === note.look.length }, label)));
@@ -172,7 +179,7 @@ function lookBar(id, note, reload) {
   length.onchange = times.onchange = change;
   return h("div", { className: "look" },
     h("label", { for: "look-length" }, "Length"), length,
-    h("span", { className: "check" }, times, h("label", { for: "look-times" }, "Timestamps")),
+    !reading && h("span", { className: "check" }, times, h("label", { for: "look-times" }, "Timestamps")),
     note.older && h("span", { className: "meta" }, "An earlier version of JotAlong wrote this note. Write again uses the newer rules."));
 }
 

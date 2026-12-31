@@ -274,6 +274,7 @@ Any website can send requests to `127.0.0.1`, so being local is not protection b
 | DNS rebinding | Requests with another `Host` are refused |
 | A hacked page misuses the extension | Page scripts never see the token and can send only a short list of messages |
 | A video call is recorded without anybody asking | Live streams and the pages of meetings are skipped until the person asks. Any site can be left out for good |
+| A page is read without anybody asking, or an answer that somebody typed is kept | Reading starts with a click, and only on sites with rooms does it go on to other pages. Boxes to type in are skipped with their question |
 | Captured text starts an Obsidian plugin | Inline code that Dataview would run loses its backticks. `<%`, which Templater runs, gets an invisible sign inside, and the note says so |
 | Captured text contains HTML or links | Escaped in Markdown. The dashboard builds elements, never HTML, under a strict content policy |
 | A title such as `../../x` | Names are cleaned, and a value can never add a folder |
@@ -296,6 +297,8 @@ extension/            the browser extension, loaded as it is
   content/platforms/    one file for each site that needs more
   content/main.js       finds the player, and starts, switches and ends lessons
   content/session.js    one lesson being watched
+  content/page.js       finds the tasks or the article of a page, and the text, code and pictures in them
+  content/reading.js    one page being read, after the person asked for it
   outbox.js             keeps on disk what the app could not take
   background.js         talks to the app, and decides which tab takes a lesson that is open twice
 packages/core/        shared: capture API, storage, OCR and speech plugins, exporters, dashboard

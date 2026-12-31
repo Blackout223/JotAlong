@@ -73,6 +73,7 @@ class _Term:
 
 
 def place(lesson: Lesson, t: float | None) -> dict[str, Any]:
+    t = None if lesson.reading else t
     link = address(lesson.time_link).replace("{t}", str(int(t))) if lesson.time_link and t is not None else ""
     return {
         "lesson": lesson.id,

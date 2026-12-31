@@ -53,7 +53,9 @@ class Shelf:
         """Only what is in the lesson itself. What other lessons know is not needed here, and takes long to collect."""
         store, n = self.store, lesson.id
         cues = merge_sources(store.cues(n))
-        return LessonData(lesson, cues, store.frames(n), store.marks(n), store.watched(n), media=str(store.media))
+        return LessonData(
+            lesson, cues, store.frames(n), store.marks(n), store.watched(n), media=str(store.media), page=store.page(n)
+        )
 
     def kinds(self) -> dict[str, DocumentKind]:
         return {n: plugins.create("documents", n, self.config.all()) for n in plugins.load("documents")}

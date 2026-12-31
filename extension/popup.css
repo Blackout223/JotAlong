@@ -12,7 +12,7 @@
 body { width: 320px; padding: 14px 16px; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 h1 { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
-#state, #course, #listen-help, #call p, label, dt { color: var(--soft); font-size: 13px; }
+#state, #course, #listen-help, #call p, #page p, label, dt { color: var(--soft); font-size: 13px; }
 main { display: grid; gap: 12px; margin-top: 8px; }
 dl { display: flex; gap: 18px; }
 dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -22,8 +22,8 @@ form button { flex: 0 0 auto; }
 button, input { font: inherit; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; }
 button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
-#call { display: grid; gap: 8px; margin-top: 10px; }
-#listen { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+#call, #page { display: grid; gap: 8px; margin-top: 10px; }
+#listen, #read { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .link { border: 0; padding: 2px 0; color: var(--accent); text-align: left; }
 .link:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

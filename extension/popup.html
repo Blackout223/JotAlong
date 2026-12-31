@@ -15,12 +15,17 @@
       <button id="start">Take notes anyway</button>
       <p>Do this only for a live class, or when everybody in the call agrees.</p>
     </div>
+    <div id="page" hidden>
+      <button id="read"></button>
+      <p id="read-help"></p>
+    </div>
     <main id="lesson" hidden>
       <h1 id="title"></h1>
       <p id="course"></p>
       <dl>
-        <div><dt>Position</dt><dd id="time"></dd></div>
-        <div><dt>Transcript</dt><dd id="source"></dd></div>
+        <div id="words-box" hidden><dt>Read</dt><dd id="words"></dd></div>
+        <div id="time-box"><dt>Position</dt><dd id="time"></dd></div>
+        <div id="source-box"><dt>Transcript</dt><dd id="source"></dd></div>
         <div><dt>Screenshots</dt><dd id="frames"></dd></div>
       </dl>
       <div class="row">
@@ -35,6 +40,7 @@
       <p id="listen-help" hidden>This video has no captions, so JotAlong can turn its sound into text on your computer.</p>
       <button id="live">Live notes beside the video</button>
       <button id="finish" class="link">Write the note now</button>
+      <button id="stop-reading" class="link" hidden>Stop taking notes here</button>
     </main>
     <footer><button id="pause" hidden></button><button id="never" class="link" hidden></button></footer>
     <script type="module" src="popup.js"></script>

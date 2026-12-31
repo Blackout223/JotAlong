@@ -7,7 +7,7 @@ from collections import Counter
 from math import sqrt
 
 from jotalong_core.media import screen_title
-from jotalong_core.models import Frame
+from jotalong_core.models import Block, Frame
 from jotalong_core.timeline import Sentence
 
 from .extract import find_snippets
@@ -82,13 +82,15 @@ def split_topics(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[i
     return list(zip(edges, edges[1:], strict=False))
 
 
-def begins(sentences: list[Sentence], frames: list[Frame], i: int) -> float:
-    """When the topic that starts at sentence i begins. Its slide is often up before the next sentence starts."""
+def begins(sentences: list[Sentence], frames: list[Frame], i: int, page: list[Block] = ()) -> float:
+    """When the topic that starts at sentence i begins. Its slide or heading often comes before the next sentence."""
     if i <= 0:
         return 0.0
     if i >= len(sentences):
         return float("inf")
     before, start = sentences[i - 1].start, sentences[i].start
+    if page:
+        return min((b.t for b in page if b.kind == "heading" and before < b.t < start), default=start)
     return min((f.t for f in frames if before < f.t < start and read_slide(f)), default=start)
 
 

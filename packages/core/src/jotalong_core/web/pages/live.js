@@ -62,7 +62,7 @@ export async function livePage() {
       const over = await api("GET", `lessons/${last.id}`);
       if (mine !== app.opened) return;
       const text = {
-        review: `The video ended. ${leftText(over.waiting) ? `Still to read: ${leftText(over.waiting)}` : "Your notes are being put in order"}.`,
+        review: `${last.reading ? "You went on" : "The video ended"}. ${leftText(over.waiting) ? `Still to read: ${leftText(over.waiting)}` : "Your notes are being put in order"}.`,
         complete: "These are your final notes.",
         problem: last.message,
       }[last.phase];
@@ -82,8 +82,9 @@ export async function livePage() {
     data = await api("GET", `lessons/${lesson.id}`);
     if (mine !== app.opened) return;
     title.textContent = lesson.title;
-    tools.hidden = false;
-    place.replaceChildren(phaseNode(lesson), ` ${clock(data.position)}${lesson.duration ? ` of ${clock(lesson.duration)}` : ""}. ` +
+    tools.hidden = Boolean(lesson.reading); // marks go to a time, and the small window knows where on the page that is
+    if (lesson.reading) place.replaceChildren(phaseNode(lesson), " These notes grow while you read. The final ones are written when you go on to the next task.");
+    else place.replaceChildren(phaseNode(lesson), ` ${clock(data.position)}${lesson.duration ? ` of ${clock(lesson.duration)}` : ""}. ` +
       (data.transcript.length ? "These notes grow while you watch. The final ones are written at the end." : "Nothing that was said has arrived yet. Turn captions on in the player."));
     const recent = data.transcript.filter((l) => l.t <= here() + 1).slice(-4).reverse();
     const state = JSON.stringify([recent, data.marks]);

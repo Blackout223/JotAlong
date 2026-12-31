@@ -47,7 +47,7 @@ class Course:
         if isinstance(lesson, int):
             lesson = next(x for x, _ in self.notes if x.id == lesson)
         name = f"{lesson.number}. {esc(lesson.title)}" if lesson.number is not None else esc(lesson.title)
-        when = f" at {stamp_link(lesson, t)}" if self.times and t is not None else ""
+        when = f" at {stamp_link(lesson, t)}" if self.times and t is not None and not lesson.reading else ""
         return f"[{name}](lesson:{lesson.id}){when}"
 
 

@@ -380,6 +380,8 @@ class Pipeline:
         data = self.store.lesson_data(lesson_id, settings["notes_scope"])
         words = sum(len(c.text.split()) for c in data.cues)
         if words < MIN_WORDS and not data.marks and not any(f.text for f in data.frames):
+            if data.lesson.reading:
+                raise NoteError("This page had too little text for a note.")
             raise NoteError(
                 "There was not enough text to write a note. Turn on captions, or use Listen in the extension."
             )
@@ -405,7 +407,11 @@ class Pipeline:
         how = "With AI" if note.engine != "rules" else "Without AI"
         self.store.took(f"Note, {how}", time.monotonic() - began, (data.lesson.duration or 0) / 60)
         note.made_with = __version__
-        if data.cues and (missing := without_words(data.cues, data.watched, data.lesson.duration)):
+        if (
+            data.cues
+            and not data.lesson.reading
+            and (missing := without_words(data.cues, data.watched, data.lesson.duration))
+        ):
             parts = ", ".join(f"{stamp(a)} to {stamp(b)}" for a, b in missing[:5])
             note.warnings.insert(
                 0,

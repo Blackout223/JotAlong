@@ -73,6 +73,7 @@ def _same(a: str, b: str) -> bool:
 
 
 def _passage(lesson: Lesson, kind: str, text: str, t: float | None, added: bool = False, term: str = "") -> Passage:
+    t = None if lesson.reading else t
     link = address(lesson.time_link).replace("{t}", str(int(t))) if lesson.time_link and t is not None else ""
     return Passage(lesson.id, lesson.title, lesson.course, kind, text, t, link, term, added, lesson.teacher)
 

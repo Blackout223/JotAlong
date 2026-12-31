@@ -97,6 +97,7 @@ def part_prompt(
     earlier: list[str] | None = None,
     slides: list[str] | None = None,
     names: list[str] | None = None,
+    reading: bool = False,
 ) -> str:
     out = [f"Lesson: {title}" + (f" (course: {course})" if course else ""), f"Part {number} of {total}."]
     if before:
@@ -108,7 +109,7 @@ def part_prompt(
         )
     if known:
         out.append(f"Already defined, so do not define again: {', '.join(known)}")
-    out.append("What was said:\n" + "\n".join(lines))
+    out.append(("What the web page says" if reading else "What was said") + ":\n" + "\n".join(lines))
     if slides:
         out.append(
             "The instructor's slides. They show what matters most, so cover each of their points, explained with what"
@@ -134,6 +135,8 @@ def part_prompt(
         " comparison in simpler words), and the examples the instructor gives, each told in one or two"
         " sentences that say what it shows."
     )
+    if reading:
+        out.append("Never write an answer to an exercise, and never write a flag.")
     return "\n\n".join(out)
 
 

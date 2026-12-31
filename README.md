@@ -15,6 +15,7 @@ computer.**
 | Feature | Example |
 | --- | --- |
 | **Connects your lessons.** A term links to the lesson that explained it, even in another course | [See it](docs/examples.md#1-lessons-that-know-about-each-other) |
+| **Takes notes of what you read, too.** Each task of a room, or an article, becomes a note when you ask for it | [How it works](docs/user-guide.md#take-notes-of-what-you-read) |
 | **Reads the screen.** It recognises terminals, code, slides and diagrams, and makes their text searchable | [See it](docs/examples.md#2-what-was-on-the-screen) |
 | **Keeps commands and code exactly.** With the output, the file name and the time | [See it](docs/examples.md#3-commands-scripts-and-configuration) |
 | **Sums up a whole course, if you want it.** One extra note with a glossary, command reference, takeaways and questions | [See it](docs/examples.md#4-a-guide-for-the-whole-course) |

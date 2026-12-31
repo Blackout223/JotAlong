@@ -16,7 +16,7 @@ export async function search(query) {
           ...found.map((r) =>
             h("li", {},
               h("div", {}, h("a", { href: `#/lesson/${r.lesson_id}` }, r.title), h("p", {}, ...snippet(r.snippet))),
-              h("p", { className: "meta" }, FOUND[r.kind] ? `${FOUND[r.kind]} at ${clock(r.t)}` : "In the note"))))
+              h("p", { className: "meta" }, FOUND[r.kind] ? (r.t === null ? { transcript: "On the page", code: "Code", screen: "In a picture" }[r.kind] : `${FOUND[r.kind]} at ${clock(r.t)}`) : "In the note"))))
       : h("p", { className: "lead" }, "Nothing found. Search looks at your notes, at everything said, and at code and text on screen."));
 }
 

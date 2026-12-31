@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import Any
 
 from jotalong_core.course import mentions, term_key, term_links
-from jotalong_core.models import Concept, Frame, Item, LessonData, Note, Question, Topic
+from jotalong_core.models import Concept, Item, LessonData, Note, Question, Topic
 from jotalong_core.timeline import Sentence, is_punctuated, to_sentences
 
 from .compare import find_comparisons
@@ -28,6 +28,8 @@ from .extract import (
     is_vague,
 )
 from .extract import _deictic as points_at_screen
+from .extract import _with_words as with_words
+from .page import around, page_code, page_terms, spans
 from .shorten import shorten, split_long
 from .slides import Slide, read_slides, slide_concepts
 from .spoken import is_lower_case, name_things, reads_well, without_right
@@ -63,27 +65,40 @@ class RulesEngine:
         note.tools = find_tools(everything)[:12]
         known = [t for lesson in (*data.course_context, *data.library) for t in lesson.get("terms", {})]
         note.concepts = find_concepts(sentences, keywords, known=known)
-        note.commands = find_commands(sentences, data.frames)
+        read = data.lesson.reading
+        # Nobody speaks on a page, and its code can be copied. Only its pictures still have to be read.
+        note.commands = find_commands([] if read else sentences, data.frames)
         note.snippets = find_snippets(data.frames)
+        if read:
+            commands, snippets = page_code(data.page)
+            note.commands = [with_words(c, around(c.t, sentences, data.page)) for c in commands] + note.commands
+            note.snippets = snippets + note.snippets
         note.visuals = [look_at(f) for f in data.frames]
         self.stands = reads_well if rough else lambda text: True
         note.concepts = [c for c in note.concepts if self.stands(c.definition.text)]
-        slides = [s for s in read_slides(data.frames) if _is_slide(note, s)]
+        slides = [] if read else [s for s in read_slides(data.frames) if _is_slide(note, s)]
         named = {c.definition.t: c.definition.text for c in note.concepts if ": " in c.definition.text}
         note.concepts = _with_slides(note.concepts, *slide_concepts(slides, sentences))
+        terms, defined = page_terms(data.page)
+        note.concepts = _with_slides(note.concepts, terms, [])
+        if read:
+            told = {c.definition.text for c in note.concepts}
+            for command in note.commands:  # a sentence that explains two commands, or a term, stands there once
+                command.said = "" if command.said in told else command.said
+                told.add(command.said)
         note.comparisons = find_comparisons(note.title, [s.text for s in sentences], note.concepts)
         note.examples = [i for i in distinct(find_examples(sentences)) if self.stands(i.text)]
-        used = {i.text for i in note.examples} | {c.definition.text for c in note.concepts}
+        used = {i.text for i in note.examples} | {c.definition.text for c in note.concepts} | defined
         note.takeaways = self._takeaways(sentences, ranks, used)
         used |= {i.text for i in note.takeaways}
-        note.topics = self._topics(sentences, ranks, data.frames, note.concepts, used, slides, named)
+        note.topics = self._topics(sentences, ranks, data, note.concepts, used, slides, named)
         note.examples = [replace(i, text=shorten(i.text, example=True)) for i in note.examples]
         note.takeaways = [replace(i, text=shorten(i.text)) for i in note.takeaways]
-        note.overview = self._overview(sentences, note)
+        note.overview = self._overview(sentences, note, read)
         note.questions = self._questions(note)
         note.relations = term_links(data, note.concepts)
         note.flashcards = [Question(ask(c), c.definition.text, c.definition.t) for c in note.concepts]
-        if len(sentences) and not data.frames:
+        if len(sentences) and not data.frames and not read:
             note.warnings.append("No screenshots were captured, so commands shown only on screen are missing.")
         note.memory = {
             "summary": " ".join(i.text for i in note.overview)[:600],
@@ -91,11 +106,15 @@ class RulesEngine:
         }
         return note
 
-    def _overview(self, sentences: list[Sentence], note: Note) -> list[Item]:
+    def _overview(self, sentences: list[Sentence], note: Note, read: bool = False) -> list[Item]:
         early = [s for i, s in enumerate(sentences) if i < 5 or i < len(sentences) * 0.2]
         early = [s for s in early if self.stands(clean_sentence(s.text))]
         picked = [s for s in early if INTRO.search(s.text) and len(s.text.split()) >= 7][:2]
         picked += [s for s in early if _PURPOSE.search(s.text) and s not in picked][:1]
+        if read and not picked:  # a text begins with what it is about
+            picked = [
+                s for s in early if len(s.text.split()) >= 7 and s.text[-1] not in ":?" and not is_chatter(s.text)
+            ][:2]
         items = [Item(clean_sentence(s.text), s.start) for s in picked]
         if not items and (main := _main_concept(note)):
             text = main.definition.text
@@ -129,7 +148,7 @@ class RulesEngine:
         self,
         sentences: list[Sentence],
         ranks: list[float],
-        frames: list[Frame],
+        data: LessonData,
         concepts: list[Concept],
         used: set[str],
         slides: list[Slide],
@@ -137,24 +156,26 @@ class RulesEngine:
     ) -> list[Topic]:
         out: list[Topic] = []
         names: set[str] = set()
-        spans = split_topics(sentences, frames)
-        for n, (a, b) in enumerate(spans):
+        frames, page = data.frames, data.page
+        # The headings of a page say where its parts begin and what they are called.
+        parts = spans(sentences, page) or [(a, b, "", 0.0) for a, b in split_topics(sentences, [] if page else frames)]
+        for n, (a, b, heading, _) in enumerate(parts):
             part = sentences[a:b]
-            start = begins(sentences, frames, a)
-            end = begins(sentences, frames, b)
-            shown = [f for f in frames if start <= f.t < end or n == len(spans) - 1 and f.t >= start]
+            start = begins(sentences, frames, a, page)
+            end = begins(sentences, frames, b, page)
+            shown = [f for f in frames if start <= f.t < end or n == len(parts) - 1 and f.t >= start]
             terms = [c.term for c in concepts if start <= (c.definition.t or 0) < end]
-            title = name_topic(part, shown, terms, names)
+            title = heading or name_topic(part, [] if page else shown, terms, names)
             topic = Topic(title, start, part[-1].end)
             topic.frame_ids = [f.id for f in shown]
-            here = [s for s in slides if start <= s.t < end or n == len(spans) - 1 and s.t >= start]
+            here = [s for s in slides if start <= s.t < end or n == len(parts) - 1 and s.t >= start]
             topic.points = [
                 Item(text, slide.t, "screen", level)
                 for slide in here
                 for level, text in _outline(slide, slide.title != topic.title)
             ]
             topic.points += self._points(part, ranks[a:b], used, topic.points, named)
-            if out and title.startswith("More on"):  # nothing names this stretch, so the topic goes on
+            if out and not heading and title.startswith("More on"):  # nothing names this stretch, so the topic goes on
                 out[-1].end = topic.end
                 out[-1].points += topic.points
                 out[-1].frame_ids += topic.frame_ids
@@ -177,7 +198,7 @@ class RulesEngine:
         for sentence, rank in zip(part, ranks, strict=True):
             text = named.get(sentence.start) or clean_sentence(sentence.text)
             size = len(text.split())
-            if not 7 <= size <= 45 or text in used or text.endswith("?") or is_chatter(text):
+            if not 7 <= size <= 45 or text in used or text.endswith(("?", ":")) or is_chatter(text):
                 continue
             if not self.stands(text) or len(set(content_stems(text))) < 3 or INTRO.search(text):
                 continue

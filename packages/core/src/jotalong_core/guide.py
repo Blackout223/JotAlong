@@ -42,13 +42,17 @@ class GuideRenderer:
     def link(self, lesson_id: int) -> str:
         return f"[{self.name(self.lessons[lesson_id])}](lesson:{lesson_id})"
 
+    def timed(self, lesson_id: int, t: float | None) -> bool:
+        """Whether to show this time. A web page that was read has none."""
+        return self.times and t is not None and not self.lessons[lesson_id].reading
+
     def place(self, place: Place) -> str:
-        when = f" at {stamp_link(self.lessons[place.lesson], place.t)}" if place.t is not None and self.times else ""
+        when = f" at {stamp_link(self.lessons[place.lesson], place.t)}" if self.timed(place.lesson, place.t) else ""
         return f"{self.link(place.lesson)}{when}"
 
     def item(self, item: Item, lesson_id: int) -> str:
         label = {"screen": " *(on screen)*", "user": " *(you)*"}.get(item.origin, "")
-        when = f" ({stamp_link(self.lessons[lesson_id], item.t)})" if item.t is not None and self.times else ""
+        when = f" ({stamp_link(self.lessons[lesson_id], item.t)})" if self.timed(lesson_id, item.t) else ""
         return f"{esc(item.text)}{label}{when}"
 
     # Sections
@@ -133,7 +137,7 @@ class GuideRenderer:
         groups = {
             n: [
                 f"> [!question]- {esc(q.question)}\n> {esc(q.answer)}"
-                + (f" ({stamp_link(self.lessons[n], q.t)})" if q.t is not None and self.times else "")
+                + (f" ({stamp_link(self.lessons[n], q.t)})" if self.timed(n, q.t) else "")
                 for q in items
             ]
             for n, items in self.guide.questions.items()

@@ -21,12 +21,14 @@ from typing import Any
 from jotalong_basic.compare import find_comparisons
 from jotalong_basic.engine import RulesEngine, ask
 from jotalong_basic.extract import distinct, is_chatter
+from jotalong_basic.page import spans
 from jotalong_basic.slides import Slide, read_slides
 from jotalong_basic.text import content_stems, similarity
 from jotalong_basic.topics import begins, split_topics
 from jotalong_core import plugins
 from jotalong_core.course import Guide, Theme, mentions, term_key, term_links, used_terms
 from jotalong_core.models import (
+    Block,
     Code,
     Comparison,
     Concept,
@@ -51,6 +53,7 @@ from .providers import ProviderError
 log = logging.getLogger(__name__)
 
 MIN_WORDS, MAX_WORDS = 220, 900
+PAGE_WORDS = 90  # as MIN_WORDS, for a part of a web page
 MAX_SCREEN_LINES = 40
 MAX_DESCRIBED = 4
 MAX_COURSE_TEXT = 12000
@@ -89,8 +92,8 @@ class AiEngine:
         lesson = data.lesson
         sentences = to_sentences(data.cues)
         if not sentences:
-            return _fall_back(rules, "There was no speech for the model to work with.")
-        parts = split_parts(sentences, data.frames)
+            return _fall_back(rules, "There were no words for the model to work with.")
+        parts = split_parts(sentences, data.frames, data.page)
         total = len(parts) + 1
         before = _course_so_far(data)
         earlier = [f"{t} {d}" for m in data.course_context for t, d in m.get("terms", {}).items()]
@@ -101,13 +104,13 @@ class AiEngine:
         note.visuals = rules.visuals
         dropped = failed = 0
         kinds = {v.t: v.kind for v in rules.visuals}
-        slides = [s for s in read_slides(data.frames) if kinds.get(s.t) == "slide"]
+        slides = [s for s in ([] if data.page else read_slides(data.frames)) if kinds.get(s.t) == "slide"]
 
         for n, (a, b) in enumerate(parts):
             progress(n + 1, total)
             part = sentences[a:b]
-            start = begins(sentences, data.frames, a)
-            end = begins(sentences, data.frames, b)
+            start = begins(sentences, data.frames, a, data.page)
+            end = begins(sentences, data.frames, b, data.page)
             frames = [f for f in data.frames if start <= f.t < end]
             commands = [c for c in note.commands if start <= (c.t or 0) < end]
             try:
@@ -135,6 +138,7 @@ class AiEngine:
                 missed = _overlooked(rules, start, end, topic.points)
                 source = Source(part, "\n".join(f.text for f in frames), earlier)
                 topic.points = self._reword(provider, data, missed, part, source, topic.points) + topic.points
+            topic.title = _heading(sentences, data.page, a, b) or topic.title
             topic.frame_ids = [f.id for f in frames]
             note.topics.append(topic)
 
@@ -213,6 +217,7 @@ class AiEngine:
             [f"{e['term']}: {e['definition'][:200]}" for e in used_terms(data, " ".join(s.text for s in part))],
             outlines,
             Source(part, "\n".join(f.text for f in frames)).names[:12],
+            bool(data.page),
         )
         schema = prompts.part_schema(len(commands), len(part))
         try:
@@ -730,15 +735,25 @@ def _made_up(text: str, data: LessonData, note: Note) -> list[str]:
     return [f"`{x}`" for x in dict.fromkeys(used) if " " in x and re.sub(r"\s+", " ", x).lower().strip() not in flat]
 
 
-def split_parts(sentences: list[Sentence], frames: list[Frame]) -> list[tuple[int, int]]:
+def _heading(sentences: list[Sentence], page: list[Block], a: int, b: int) -> str:
+    """The page's own name for this part, when it has one or two."""
+    names = [title for first, _, title, _ in spans(sentences, page) if a <= first < b]
+    inside = any(first < a < stop for first, stop, *_ in spans(sentences, page))
+    return "" if inside or not all(names) or len(names) > 2 else " and ".join(names)
+
+
+def split_parts(sentences: list[Sentence], frames: list[Frame], page: list[Block] = ()) -> list[tuple[int, int]]:
     """Topics, with small neighbours joined and long ones cut, so each fits a small model's attention."""
 
     def size(a: int, b: int) -> int:
         return sum(len(s.text.split()) for s in sentences[a:b])
 
     out: list[tuple[int, int]] = []
-    for a, b in split_topics(sentences, frames):
-        if out and (size(*out[-1]) < MIN_WORDS or size(a, b) < MIN_WORDS / 3) and size(out[-1][0], b) <= MAX_WORDS:
+    # The parts of a page are short, and its headings are worth keeping.
+    least = PAGE_WORDS if page else MIN_WORDS
+    whole = [(a, b) for a, b, *_ in spans(sentences, page)] or split_topics(sentences, [] if page else frames)
+    for a, b in whole:
+        if out and (size(*out[-1]) < least or size(a, b) < least / 3) and size(out[-1][0], b) <= MAX_WORDS:
             out[-1] = (out[-1][0], b)
         else:
             out.append((a, b))

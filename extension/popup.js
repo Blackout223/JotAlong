@@ -20,6 +20,7 @@ const STATES = {
 };
 
 let paused = false;
+let room = ""; // the name of the room on this page, for a site that has rooms with tasks to read
 let unwanted = false; // the person wants no notes of this site
 const host = /^https?:\/\/(?!127\.0\.0\.1|localhost)/.test(tab?.url || "") ? new URL(tab.url).hostname.replace(/^www\./, "") : "";
 
@@ -34,6 +35,13 @@ async function refresh() {
   const call = Boolean(lesson?.call);
   if (call) lesson = null;
   unwanted = Boolean(host) && (await send({ type: "is-never", host })).never;
+  const read = !lesson && !call && host ? await chrome.tabs.sendMessage(tab.id, { type: "readable" }, { frameId: 0 }).catch(() => null) : null;
+  room = read ? read.room : room;
+  $("page").hidden = !read || read.on || read.call || paused || unwanted || Boolean(status.error && status.error !== "offline");
+  $("read").textContent = room ? "Take notes of this room" : "Take notes of this page";
+  $("read-help").textContent = room
+    ? `Every task you open becomes a note with the name of the task. Other rooms on ${host} then start by themselves.`
+    : "For an article or a lesson in words. Only this page is read, and nothing you type.";
   $("pause").hidden = Boolean(status.error) && status.error !== "offline";
   $("never").hidden = !host || status.error === "unpaired";
   $("never").textContent = unwanted ? `Take notes on ${host} again` : `Never take notes on ${host}`;
@@ -45,10 +53,26 @@ async function refresh() {
   else if (unwanted) $("state").textContent = "You chose to take no notes on this site.";
   else if (call) $("state").textContent = "This looks like a live call, so JotAlong leaves it alone.";
   else if (status.error) $("state").textContent = STATES.offline;
-  else if (old) $("state").textContent = "Reload this page once, so that JotAlong can see its videos.";
-  else if (!lesson) $("state").textContent = "No lesson is playing here. Start a video and notes begin by themselves.";
-  else $("state").textContent = (lesson.status !== "paused" && STATES[lesson.status]) || (lesson.playing ? "Taking notes" : "Waiting while the video is paused");
+  else if (old) $("state").textContent = "Reload this page once, so that JotAlong can see what is on it.";
+  else if (!lesson) $("state").textContent = "No video is playing here. Start one and notes begin by themselves.";
+  else if (lesson.reading) {
+    $("state").textContent = (lesson.status !== "paused" && STATES[lesson.status]) ||
+      (lesson.title ? "Taking notes of what you read" : "Open a task, and its notes begin.");
+  } else $("state").textContent = (lesson.status !== "paused" && STATES[lesson.status]) || (lesson.playing ? "Taking notes" : "Waiting while the video is paused");
   if (!lesson) return;
+  const reading = Boolean(lesson.reading);
+  for (const id of ["time-box", "source-box", "screenshot"]) $(id).hidden = reading;
+  $("words-box").hidden = $("stop-reading").hidden = !reading;
+  $("live").textContent = reading ? "Live notes beside the page" : "Live notes beside the video";
+  for (const id of ["mark", "note", "finish"]) $(id).hidden = reading && !lesson.title;
+  if (reading) {
+    $("title").textContent = lesson.title;
+    $("course").textContent = lesson.course;
+    $("words").textContent = `${lesson.words} words`;
+    $("frames").textContent = lesson.frames;
+    $("listen").hidden = $("listen-help").hidden = true;
+    return;
+  }
 
   const listening = await send({ type: "listening" });
   const here = listening?.tabId === tab.id;
@@ -84,6 +108,13 @@ $("start").onclick = async () => {
   await chrome.tabs.sendMessage(tab.id, { type: "start" }).catch(() => null);
   await refresh();
 };
+const read = async (on) => {
+  if (room) await send({ type: "read-site", host, on });
+  await chrome.tabs.sendMessage(tab.id, { type: "read", on }, { frameId: 0 }).catch(() => null);
+  await refresh();
+};
+$("read").onclick = () => read(true);
+$("stop-reading").onclick = () => read(false);
 $("never").onclick = async () => {
   await send({ type: "never", host, on: !unwanted });
   await refresh();

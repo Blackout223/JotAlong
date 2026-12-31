@@ -168,3 +168,14 @@ test("meetings are known, and their recordings are not taken for one", () => {
   assert.ok(isLive({ srcObject: { getTracks: () => [] } }));
   assert.ok(!isLive({ srcObject: null }) && !isLive({ srcObject: {} }), "a playlist that a worker loads is no call");
 });
+
+test("a room is named after its tab, and the rest of the site is no room", () => {
+  const { room } = globalThis.JotAlong.platformFor("https://tryhackme.com/room/x");
+  const at = (path) => `https://tryhackme.com${path}`;
+  assert.equal(room(page("TryHackMe | Open Doors"), at("/room/opendoors")), "Open Doors");
+  assert.equal(room(page("Open Doors - TryHackMe"), at("/room/opendoors")), "Open Doors");
+  assert.equal(room(page("TryHackMe"), at("/room/open-doors")), "Open Doors");
+  for (const path of ["/", "/dashboard", "/path/outline/x", "/p/somebody"]) assert.equal(room(page("TryHackMe | x"), at(path)), "");
+  const info = describe(page("TryHackMe | Open Doors"), at("/room/opendoors?taskNo=2"));
+  assert.deepEqual([info.title, info.course, info.key], ["Open Doors", "TryHackMe", "tryhackme.com/room/opendoors"]);
+});

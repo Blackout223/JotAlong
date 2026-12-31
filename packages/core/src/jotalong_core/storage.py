@@ -9,18 +9,19 @@ import sqlite3
 import threading
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from .backup import copy_database
 from .corrections import correct
-from .models import Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine, Scenario
-from .timeline import merge_ranges, merge_sources, only_watched
+from .models import Block, Cue, Frame, Lesson, LessonData, Mark, Note, OcrLine, Scenario
+from .timeline import merge_ranges, merge_sources, only_watched, page_cues
 
 KEPT_TIMINGS = 500
 NTH_VIDEO = "#video="  # in the key of a lesson: the second and later videos of one page
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 SCHEMA = """
 CREATE TABLE courses (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created TEXT NOT NULL
@@ -131,10 +132,18 @@ CREATE TABLE timings (
 CREATE TABLE numbers (
   name TEXT PRIMARY KEY, last INTEGER NOT NULL
 );
+CREATE TABLE pages (
+  lesson_id INTEGER PRIMARY KEY REFERENCES lessons(id) ON DELETE CASCADE, blocks TEXT NOT NULL
+);
 CREATE INDEX cues_lesson ON cues(lesson_id, start);
 CREATE INDEX frames_lesson ON frames(lesson_id, t);
 CREATE VIRTUAL TABLE search USING fts5(text, lesson_id UNINDEXED, kind UNINDEXED, t UNINDEXED);
 """
+
+
+def _as_lesson(row: dict[str, Any]) -> Lesson:
+    known = {k: v for k, v in row.items() if k in Lesson.__dataclass_fields__}
+    return Lesson(**{**known, "reading": bool(row["reading"])})
 
 
 def now() -> str:
@@ -171,11 +180,13 @@ class Store:
     def _upgrade(self, version: int) -> None:
         """Version 2 added course guides, and code and screen text to the search. Version 3 added reviews and exams,
         version 4 corrections and the number of misses, version 5 the teacher of a lesson, permissions to send a course
-        to an AI service, and vectors for the search by meaning, version 6 finished steps of labs and exam scores, and
-        version 7 documents with their chapters, how long work took, and the numbers that were given out.
+        to an AI service, and vectors for the search by meaning, version 6 finished steps of labs and exam scores,
+        version 7 documents with their chapters, how long work took, and the numbers that were given out, and version 8
+        web pages that were read.
         """
         came = {2: r"guide\w*", 3: "reviews|exams", 4: "corrections", 5: "consents|vectors", 6: "practised|scores"}
         came[7] = r"documents|chapters|chapter_versions|document_exports|timings|numbers"
+        came[8] = "pages"
         added = "|".join(names for number, names in came.items() if number > version)
         tables = "".join(re.findall(rf"CREATE TABLE (?:{added}) \(.*?\n\);\n", SCHEMA, re.S))
         if version == 3:
@@ -244,7 +255,7 @@ class Store:
             course = self._course_id(info.get("course") or "")
             row = self.db.execute("SELECT id, renamed FROM lessons WHERE key = ?", (info["key"],)).fetchone()
             if row is None:
-                return self.run(
+                new = self.run(
                     "INSERT INTO lessons (id, key, course_id, number, title, url, platform, duration, language,"
                     " time_link, created, updated, teacher) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     self._number("lessons"),
@@ -261,6 +272,9 @@ class Store:
                     now(),
                     info.get("teacher") or "",
                 ).lastrowid
+                if info.get("reading"):
+                    self.run("INSERT INTO pages (lesson_id, blocks) VALUES (?, '[]')", new)
+                return new
             if not row["renamed"]:
                 self.run(
                     "UPDATE lessons SET title = ?, course_id = COALESCE(?, course_id),"
@@ -271,6 +285,8 @@ class Store:
                     info.get("teacher") or "",
                     row["id"],
                 )
+            if info.get("reading"):
+                return row["id"]  # opening a page again changes nothing until it says something new
             self.run(
                 "UPDATE lessons SET url = ?, time_link = ?, duration = COALESCE(?, duration),"
                 " state = CASE state WHEN 'queued' THEN state ELSE 'watching' END, message = '', updated = ?"
@@ -326,18 +342,22 @@ class Store:
     def touch(self, lesson_id: int) -> None:
         self.run("UPDATE lessons SET updated = ? WHERE id = ?", now(), lesson_id)
 
-    _LESSON = "SELECT l.*, COALESCE(c.name, '') AS course FROM lessons l LEFT JOIN courses c ON c.id = l.course_id"
+    _READING = "EXISTS (SELECT 1 FROM pages p WHERE p.lesson_id = l.id) AS reading"
+    _LESSON = (
+        f"SELECT l.*, COALESCE(c.name, '') AS course, {_READING}"  # noqa: S608 - our own words
+        " FROM lessons l LEFT JOIN courses c ON c.id = l.course_id"
+    )
 
     def lesson(self, lesson_id: int) -> Lesson | None:
         rows = self.rows(f"{self._LESSON} WHERE l.id = ?", lesson_id)
         if not rows:
             return None
-        return Lesson(**{k: v for k, v in rows[0].items() if k in Lesson.__dataclass_fields__})
+        return _as_lesson(rows[0])
 
     def lessons(self) -> list[dict[str, Any]]:
         return self.rows(
-            "SELECT l.id, l.title, l.number, l.platform, l.state, l.message, l.duration, l.url, l.created,"
-            " l.updated, COALESCE(c.name, '') AS course, n.engine, n.edited, n.updated AS noted"
+            "SELECT l.id, l.title, l.number, l.platform, l.state, l.message, l.duration, l.url, l.created,"  # noqa: S608 - our own words
+            f" l.updated, COALESCE(c.name, '') AS course, n.engine, n.edited, n.updated AS noted, {self._READING}"
             " FROM lessons l LEFT JOIN courses c ON c.id = l.course_id"
             " LEFT JOIN notes n ON n.lesson_id = l.id ORDER BY l.updated DESC, l.id DESC"
         )
@@ -388,16 +408,14 @@ class Store:
     def notes(self, course_id: int | None = None) -> list[tuple[Lesson, Note]]:
         """Lessons with their notes, in course order. All courses when none is named."""
         rows = self.rows(
-            "SELECT l.*, COALESCE(c.name, '') AS course, n.data FROM lessons l JOIN notes n ON n.lesson_id = l.id"
+            f"SELECT l.*, COALESCE(c.name, '') AS course, n.data, {self._READING}"  # noqa: S608 - our own words
+            " FROM lessons l JOIN notes n ON n.lesson_id = l.id"
             " LEFT JOIN courses c ON c.id = l.course_id WHERE ? IS NULL OR l.course_id = ?"
             " ORDER BY c.name, l.number IS NULL, l.number, l.id",
             course_id,
             course_id,
         )
-        known = Lesson.__dataclass_fields__
-        return [
-            (Lesson(**{k: v for k, v in r.items() if k in known}), Note.from_dict(json.loads(r["data"]))) for r in rows
-        ]
+        return [(_as_lesson(r), Note.from_dict(json.loads(r["data"]))) for r in rows]
 
     def guide(self, course_id: int) -> dict[str, Any] | None:
         rows = self.rows(
@@ -444,7 +462,24 @@ class Store:
             )
             return db.total_changes - before
 
+    def set_page(self, lesson_id: int, blocks: list[Block]) -> bool:
+        """What a web page says now, in place of what it said before. Returns whether that is anything new."""
+        found = json.dumps([asdict(b) for b in blocks], ensure_ascii=False)
+        with self._write:
+            before = self.rows("SELECT blocks FROM pages WHERE lesson_id = ?", lesson_id)
+            if before and before[0]["blocks"] == found:
+                return False
+            self.run("INSERT OR REPLACE INTO pages (lesson_id, blocks) VALUES (?, ?)", lesson_id, found)
+            return True
+
+    def page(self, lesson_id: int) -> list[Block]:
+        rows = self.rows("SELECT blocks FROM pages WHERE lesson_id = ?", lesson_id)
+        return [Block(**b) for b in json.loads(rows[0]["blocks"])] if rows else []
+
     def cues(self, lesson_id: int) -> list[Cue]:
+        """What was said, or what a web page says. Corrections are for words that were misheard, so not for a page."""
+        if page := self.page(lesson_id):
+            return page_cues(page)
         rows = self.rows(
             'SELECT start, "end", text, source FROM cues WHERE lesson_id = ? ORDER BY start, id', lesson_id
         )
@@ -534,6 +569,7 @@ class Store:
             self.course_memory(lesson),
             self.other_courses(lesson.course),
             str(self.media),
+            self.page(lesson_id),
         )
 
     # Notes
@@ -662,10 +698,11 @@ class Store:
             return []
         match = " ".join(f'"{t}"' for t in terms[:-1]) + f' "{terms[-1]}"*'
         return self.rows(
-            "SELECT s.lesson_id, s.kind, s.t, l.title, COALESCE(c.name, '') AS course,"
+            "SELECT s.lesson_id, s.kind, CASE WHEN p.lesson_id IS NULL THEN s.t END AS t, l.title,"
+            " COALESCE(c.name, '') AS course,"
             " snippet(search, 0, '\u0001', '\u0002', '…', 18) AS snippet"
             " FROM search s JOIN lessons l ON l.id = s.lesson_id LEFT JOIN courses c ON c.id = l.course_id"
-            " WHERE search MATCH ? ORDER BY bm25(search) LIMIT ?",
+            " LEFT JOIN pages p ON p.lesson_id = l.id WHERE search MATCH ? ORDER BY bm25(search) LIMIT ?",
             match,
             limit,
         )

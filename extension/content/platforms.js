@@ -7,6 +7,8 @@
  *   id(url)      the site's own id of the video in this address, or "" when the address names none
  *   lesson(doc, url)  { title, course, number, teacher } read from the page
  *   timeLink(url) a URL with {t} where the seconds go, or "" if the site has no such links
+ *   room(doc, url)  the name of a lesson that is text, with tasks to read, or "" on every other page of the site.
+ *                once the person took notes of one, notes of the others begin by themselves
  *   isAd(doc)    true while the player shows an advert instead of the lesson
  *   captions     CSS selector of the element that shows captions as text, for players without text tracks
  *

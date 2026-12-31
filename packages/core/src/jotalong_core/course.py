@@ -241,7 +241,7 @@ def _add_code(known: dict[str, GuideCode], key: str, code: Code, lesson: int) ->
     if lesson not in {entry.place.lesson, *(p.lesson for p in entry.also)}:
         entry.also.append(place)
     entry.code.explanation = entry.code.explanation or code.explanation
-    if entry.code.origin == "said" and code.origin == "screen":  # the screen spells it right
+    if entry.code.origin == "said" and code.origin in ("screen", "page"):  # the screen spells it right
         code.explanation = entry.code.explanation
         entry.code, entry.place = code, place
         entry.also = [p for p in entry.also if p.lesson != lesson]

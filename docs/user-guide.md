@@ -76,6 +76,25 @@ listening. The note says so when a part is missing.
 
 Browsers require that click for every tab. The first use downloads the speech model, about 150 MB for `base`.
 
+## Take notes of what you read
+
+JotAlong can also take notes of a lesson in words, such as a room on TryHackMe or an article. Open the page, click the JotAlong
+button and choose **Take notes of this room** or **Take notes of this page**.
+
+- **Every task becomes a note of its own.** Its title is the name of the task, and the room is the course. So the files are called
+  `Lesson 02 - Scanning with Nmap`, and the room can get a course guide. An article is one note.
+- **The layout is that of a video.** The headings of the page name the parts. Commands and code are copied exactly, with what the terminal
+  printed. There are no times, because a page has none.
+- **Only what you open is read.** A task counts once it is open and on your screen for a few seconds. Pictures are kept when you scroll to
+  them.
+- **Answers are never read.** What you type stays out, and so do the questions with a box for an answer.
+- The note is written when you go on to the next task, or a few minutes after the last change. **Write the note now** does it at once.
+
+On TryHackMe the other rooms then start by themselves, until you choose **Stop taking notes here**. On every other site JotAlong only reads
+the page where you asked for it. A pause and **Never take notes on this site** hold for pages too.
+
+Keep notes of rooms to yourself. TryHackMe does not allow sharing answers, flags or step-by-step solutions of its active rooms.
+
 ## Length, timestamps and screenshots
 
 Above every note are two switches:

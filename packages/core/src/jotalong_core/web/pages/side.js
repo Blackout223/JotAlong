@@ -23,8 +23,8 @@ export async function sidePage(id, start) {
     }
   };
   const jump = (t) => {
-    const node = h("button", { type: "button", className: "time", onclick: () => show(t) }, clock(t));
-    node.setAttribute("aria-label", `Show what belongs to ${clock(t)}`);
+    const node = h("button", { type: "button", className: "time", onclick: () => show(t) }, lesson.reading ? "Show" : clock(t));
+    node.setAttribute("aria-label", lesson.reading ? "Show what belongs to this" : `Show what belongs to ${clock(t)}`);
     return node;
   };
 
@@ -36,7 +36,7 @@ export async function sidePage(id, start) {
     return h("section", { className: `panel ${className}` }, h("h2", {}, title), box);
   };
   const topics = data.topics.length > 1 && h("select", { onchange: () => topics.value && show(Number(topics.value)) },
-    h("option", { value: "" }, "Go to a topic"), ...data.topics.map((t) => h("option", { value: t.t }, `${clock(t.t)} ${t.title}`)));
+    h("option", { value: "" }, "Go to a topic"), ...data.topics.map((t) => h("option", { value: t.t }, lesson.reading ? t.title : `${clock(t.t)} ${t.title}`)));
   if (topics) topics.setAttribute("aria-label", "Go to a topic");
 
   const written = h("div", { className: "scroll note", tabIndex: 0, role: "region", "aria-label": "Notes" }, data.markdown
@@ -56,7 +56,7 @@ export async function sidePage(id, start) {
       h("div", { className: "bar" }, h("a", { href: `#/lesson/${id}` }, "Back to the lesson"), topics)),
     h("section", { className: "panel written" }, h("h2", {}, "Notes"), written),
     h("div", { className: "right" },
-      panel("Transcript", "said", "No speech was captured for this lesson.",
+      panel(lesson.reading ? "Text of the page" : "Transcript", "said", "No speech was captured for this lesson.",
         data.transcript.map((l) => ({ t: l.t, node: h("p", { className: "line" }, jump(l.t), " ", l.text) }))),
       panel("Screenshots", "seen", "No screenshots.",
         data.frames.map((f) => ({ t: f.t, node: h("figure", {}, frameNode(f.id, f.text.slice(0, 200) || "Screenshot"), h("figcaption", {}, jump(f.t))) }))),

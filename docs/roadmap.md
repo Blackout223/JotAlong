@@ -106,9 +106,13 @@ Both versions, the Chromium extension, dashboard, four destinations, Anki cards,
 - [x] The Progress page is gone, and so are the counts behind it. JotAlong writes notes. The ticks in a lab stay
 - [x] In the API, `progress`, `scenarios` (sending an answer) and `exams/{id}/score` are gone
 
+## Done after 1.2, lessons in words
+
+- [x] Notes of what you read, such as the tasks of a TryHackMe room, in the layout of the video notes
+
 ## Next: easy to install
 
-- [ ] Try every supported site with a signed-in account and correct its file in `platforms/`
+- [ ] Try every supported site with a signed-in account and correct its file in `platforms/`, TryHackMe rooms included
 - [ ] Try the exporters against the real Joplin and Logseq apps
 - [ ] Signed installers for Windows and macOS, so the computer does not warn about the start file. Signing costs money every year
 - [ ] Extension in the Chrome Web Store

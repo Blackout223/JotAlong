@@ -35,7 +35,11 @@ def fence(code: str, lang: str = "") -> str:
     return f"{ticks}{lang}\n{code.rstrip()}\n{ticks}"
 
 
-SOURCES = {"screen": "Read from the screen", "said": "Heard in the audio, so check the spelling"}
+SOURCES = {
+    "screen": "Read from the screen",
+    "page": "Copied from the page",
+    "said": "Heard in the audio, so check the spelling",
+}
 
 
 def address(url: str) -> str:
@@ -189,7 +193,8 @@ class Renderer:
         short: bool = False,
         times: bool = True,
     ) -> None:
-        self.data, self.template, self.short, self.times = data, template, short, times
+        self.data, self.template, self.short = data, template, short
+        self.times = times and not data.lesson.reading
         self.note = condense(note) if short else note
         # What a table explains is not explained again in the list of concepts.
         self.tables = self.compared(self.note) if "comparisons" in template.sections else []
@@ -309,11 +314,13 @@ class Renderer:
     def about(self) -> str:
         """How the note was made, and what went wrong."""
         ai = self.note.engine != "rules"
+        source = "page" if self.lesson.reading else "lesson"
+        told = "what the page says" if self.lesson.reading else "the slides and from what the instructor said"
         how = (
-            "Written by an AI model from this lesson. Commands and code are copied from the source, not"
-            " rewritten. It can also explain things that the lesson did not say."
+            f"Written by an AI model from this {source}. Commands and code are copied from the source, not"
+            f" rewritten. It can also explain things that the {source} did not say."
             if ai
-            else "Built by rules, without AI. Points come from the slides and from what the instructor said,"
+            else f"Built by rules, without AI. Points come from {told},"
             " shortened by fixed rules." + (" Open a time to hear the full sentence." if self.times else "")
         )
         lines = [f"> [!abstract]{'' if self.serious() else '-'} About this note\n> {how}"]
@@ -458,9 +465,10 @@ class Renderer:
         return self.bullets(self.note.takeaways)
 
     def _questions(self) -> str:
+        again = "Read" if self.lesson.reading else "Rewatch"
         out = []
         for q in self.note.questions:
-            answer = esc(q.answer) if q.answer else "Rewatch this part to check your answer."
+            answer = esc(q.answer) if q.answer else f"{again} this part to check your answer."
             out.append(f"> [!question]- {esc(q.question)}\n> {answer}{self.at(q.t)}")
         return "\n\n".join(out)
 

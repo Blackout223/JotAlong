@@ -1272,3 +1272,175 @@ def test_the_settings_of_a_plugin_and_the_data_check(browser, live, monkeypatch)
     )
     page.click("text=Check my data")
     page.wait_for_selector("text=Everything is whole.")
+
+
+def room_page(inside: str = "") -> bytes:
+    """A room as such sites build it: tasks that open one at a time. All of its text is made up."""
+    said = "A port is a numbered door on a machine, and each network service listens behind one of them."
+    return f"""<!doctype html><title>TryHackMe | Finding Open Doors</title>
+      <nav><a href="#">Dashboard</a> <a href="#">Task 1 Before you start</a></nav><h1>Finding Open Doors</h1>
+      <style>body {{ font: 16px sans-serif }} .term {{ font-family: monospace; white-space: pre }}
+        .shut {{ height: 0; overflow: hidden }}</style>
+      <div id="tasks">
+       <div class="task"><button aria-expanded="true" aria-controls="t1"><span>Task 1</span><span>Before you start</span></button>
+        <div id="t1"><p>Enumeration means that you list the machines, ports and services of a network before you test
+          anything. You should always have written permission before you scan a machine that is not yours.</p>
+          <form><p>What is the secret word?</p><input type="text" value="my-secret-answer"><button>Submit</button></form></div></div>
+       <div class="task"><button aria-expanded="false" aria-controls="t2"><span>Task 2</span><span>Scanning with Nmap</span></button>
+        <div id="t2" class="shut"><h3>What a port is</h3><p>{said}</p>
+          <ul><li><b>Open</b>: a program accepts connections on this port.</li>
+              <li><b>Filtered</b>: a firewall drops the packets, so nothing answers.</li></ul>
+          <p><strong>Asking for versions</strong></p>
+          <p>Use the <code>-sV</code> option to ask each open port which version of a service it runs. Text such as
+             &lt;script&gt; stays text.</p>
+          <div class="term"><span>student@lab:~$ nmap -sV 10.0.0.5</span><br>22/tcp open  ssh<br>80/tcp open  http</div>
+          <img src="/plan.png" width="640" height="300">{inside}
+          <div class="q"><p>Which port does the web server use?</p><input value="my-secret-answer"></div></div></div>
+       <div class="task"><button aria-expanded="false" aria-controls="t3"><span>Task 3</span><span>Never opened</span></button>
+        <div id="t3" class="shut"><p>Nobody opened this task, so nothing of it may be in any note at all, however long
+          this text is and however often the page is looked at.</p></div></div>
+      </div>
+      <script>for (const b of document.querySelectorAll("[aria-controls]")) b.onclick = () => {{
+        for (const o of document.querySelectorAll("[aria-controls]"))
+          document.getElementById(o.getAttribute("aria-controls")).className = o === b ? "" : "shut"; }};</script>""".encode()
+
+
+READING = "--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.tryhackme.com 127.0.0.1"
+
+
+def test_each_task_of_a_room_becomes_a_note(browser, live, site, tmp_path):
+    port, pages = site
+    picture = Image.effect_noise((640, 300), 90)
+    picture.save(tmp_path / "plan.png")
+    pages["/plan.png"] = ("image/png", (tmp_path / "plan.png").read_bytes())
+    pages["/room/opendoors"] = ("text/html", room_page())
+    pages["/room/another"] = ("text/html", room_page().replace(b"Finding Open Doors", b"Another Room"))
+    context, worker = browser(READING)
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://lab.tryhackme.com:{port}/room/opendoors")
+    time.sleep(6)
+    assert get(live, "lessons") == [], "nobody asked for notes yet"
+    popup = button_window(context, worker, page)
+    popup.click("text=Take notes of this room")
+    popup.wait_for_selector("text=Taking notes of what you read")
+    page.bring_to_front()
+    wait_for(lambda: get(live, "lessons"), 20, "the first task")
+    page.click("text=Scanning with Nmap")
+    first = wait_for(
+        lambda: next((x for x in get(live, "lessons") if x["state"] == "done"), None), 40, "the first note"
+    )
+    assert (first["title"], first["number"], first["course"]) == ("Before you start", 1, "Finding Open Doors")
+    wait_for(lambda: len(get(live, "lessons")) == 2 and get(live, "lessons/2")["frames"], 20, "the picture")
+    popup.bring_to_front()
+    popup.wait_for_selector("h1:has-text('Scanning with Nmap')")
+    popup.fill("#text", "Try this at home")
+    popup.click("#note button")
+    popup.click("text=Write the note now")
+    wait_for(lambda: get(live, "lessons/2")["lesson"]["state"] == "done", 60, "the second note")
+    second = get(live, "lessons/2")
+    note = second["note"]["markdown"]
+    assert note.startswith("# Scanning with Nmap\n")
+    assert "## What a port is" in note and "## Asking for versions" in note, "the headings of the page"
+    assert "A **port** is a numbered door" in note
+    assert "**Filtered**: A firewall drops the packets" in note
+    assert "```bash\nnmap -sV 10.0.0.5\n```" in note and "22/tcp open  ssh\n" in note
+    assert "Try this at home" in note
+    assert not re.search(r"\d\d:\d\d|video|captions|screen reader", note), note
+    assert [p.name for p in sorted(Path(live[2].config["notes_dir"]).rglob("Lesson*.md"))] == [
+        "Lesson 01 - Before you start.md",
+        "Lesson 02 - Scanning with Nmap.md",
+    ]
+    everything = json.dumps([get(live, f"lessons/{n}") for n in (1, 2)])
+    for private in ("my-secret-answer", "secret word", "Nobody opened", "Dashboard"):
+        assert private not in everything
+    assert len(get(live, "lessons")) == 2
+
+    page.goto(f"http://lab.tryhackme.com:{port}/room/another")
+    page.bring_to_front()
+    wait_for(lambda: any(x["course"] == "Another Room" for x in get(live, "lessons")), 20, "the next room, by itself")
+    popup = button_window(context, worker, page)
+    popup.click("text=Stop taking notes here")
+    popup.wait_for_selector("text=Take notes of this room")
+
+
+def test_an_article_is_read_only_when_somebody_asks(browser, live, site):
+    port, pages = site
+    text = "A deployment keeps the number of copies of a program that you asked for, and replaces one that stops. "
+    article = f"""<!doctype html><title>How programs keep running | Example blog</title><header><a href="/">Home</a></header>
+      <main><h1>How programs keep running</h1><p>{text * 2}</p><h2>Why copies matter</h2>
+      <p>With three copies, one can stop without anybody noticing, because the other two answer.</p>
+      <pre><code class="language-yaml">kind: Deployment\nspec:\n  replicas: 3</code></pre></main><footer>Imprint</footer>"""
+    pages["/post"] = ("text/html", article.encode())
+    pages["/other"] = ("text/html", article.replace("programs keep running", "others run").encode())
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://blog.test:{port}/post")
+    popup = button_window(context, worker, page)
+    popup.click("text=Take notes of this page")
+    page.bring_to_front()
+    wait_for(lambda: get(live, "lessons"), 20, "the article")
+    page.goto(f"http://blog.test:{port}/other")
+    wait_for(lambda: get(live, "lessons")[0]["state"] == "done", 60, "the note of the page that was left")
+    time.sleep(5)
+    [lesson] = get(live, "lessons")
+    assert lesson["title"] == "How programs keep running"
+    note = get(live, "lessons/1")["note"]["markdown"]
+    assert "## Why copies matter" in note and "```yaml\nkind: Deployment\nspec:\n  replicas: 3\n```" in note
+    assert "Imprint" not in note
+
+
+def test_nothing_is_read_during_a_pause(browser, live, site):
+    port, pages = site
+    pages["/room"] = ("text/html", room_page())
+    context, worker = browser()
+    pair(context, live)
+    page = context.new_page()
+    page.goto(f"http://tasks.test:{port}/room")
+    popup = button_window(context, worker, page)
+    popup.wait_for_selector("text=Take notes of this page")
+    live[2].config.update({"paused": True})
+    popup.wait_for_selector("text=Note-taking is paused.")
+    assert not popup.is_visible("#read")
+    page.bring_to_front()
+    live[2].config.update({"paused": False})
+    popup.click("text=Take notes of this page")
+    page.bring_to_front()
+    [lesson] = wait_for(lambda: get(live, "lessons"), 20, "a task on a site that has no file of its own")
+    assert (lesson["title"], lesson["course"]) == ("Before you start", "Finding Open Doors")
+    live[2].config.update({"paused": True})
+    page.click("text=Scanning with Nmap")
+    time.sleep(7)
+    assert len(get(live, "lessons")) == 1
+
+
+WORDS = "Every service on a machine listens at a port, and a scanner asks each of them in turn. " * 2
+SHAPES = {
+    "headings and text side by side": f"""<main><h2>Task 1: First thing</h2><p>{WORDS}</p><h2>Task 2: Second thing</h2>
+      <p>{WORDS}</p><pre>$ id</pre></main>""",
+    "closed parts that are not there": f"""<div class="a"><div class="b"><div role="button"><div>Task 1</div>
+      <div>First thing</div><div>3 questions</div></div></div><section>{WORDS}</section></div>
+      <div class="a"><div class="b"><div role="button"><div>Task 2</div><div>Second thing</div></div></div></div>""",
+    "details": f"""<details open><summary>Task 1 First thing</summary>{WORDS}</details>
+      <details><summary>Task 2 Second thing</summary>{WORDS}</details>""",
+    "a list of tasks beside them": f"""<aside class="card-header"><button>Task 1 First thing</button>
+      <button>Task 2 Second thing</button></aside><div class="t"><h3 class="card-title"><span>Task 1</span>
+      <span>First thing</span></h3><div><p>{WORDS}</p></div></div><div class="t"><h3 class="card-title"><span>Task 2</span>
+      <span>Second thing</span></h3><div hidden>{WORDS}</div></div>""",
+}
+
+
+def test_tasks_are_found_however_the_page_is_built(browser):
+    context, _ = browser()
+    page = context.new_page()
+    for name, body in SHAPES.items():
+        page.set_content(f"<nav>Menu</nav>{body}<p>Task 9 is only named in this sentence.</p>")
+        page.add_script_tag(path=EXTENSION / "content/page.js")
+        found = page.evaluate(
+            "JotAlong.page.tasks().map((t) => [t.number, t.title, JotAlong.page.read(t.body, t.header).blocks.map((b) => b.text)])"
+        )
+        assert [x[1] for x in found][:1] == ["First thing"], f"{name}: {found}"
+        assert " ".join(found[0][2]).startswith("Every service on"), f"{name}: {found}"
+        assert "Second thing" not in " ".join(found[0][2]), name
+        assert all(x[0] in (1, 2) for x in found), name

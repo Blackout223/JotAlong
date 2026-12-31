@@ -323,7 +323,7 @@ def _file_step(item: Code, file: LabFile, topic: str) -> Step:
 
 
 def _command_step(item: Code, lesson: Lesson, topic: str, check: str) -> Step:
-    source = "" if item.origin == "screen" else f"{SOURCES.get(item.origin, 'From the lesson')}:"
+    source = "" if item.origin in ("screen", "page") else f"{SOURCES.get(item.origin, 'From the lesson')}:"
     out = [code_block(item, source, times=False).replace("Output on screen:", "The lesson then showed:")]
     if check:
         out.append(f"*Added by JotAlong, because the lesson did not check it.* This shows the result: `{check}`")
@@ -507,7 +507,7 @@ def readme(lab: Lab, lesson: Lesson, note: Note, times: bool = False, whole: boo
         if step.topic and step.topic != topic:
             topic = step.topic
             out.append(f"### {esc(topic)}")
-        when = f" ({stamp_link(lesson, step.t)})" if times and step.t is not None else ""
+        when = f" ({stamp_link(lesson, step.t)})" if times and step.t is not None and not lesson.reading else ""
         body = step.body
         if whole:
             body = body.replace(f"In the lab folder this is `{FILES}/", "Save this as `")

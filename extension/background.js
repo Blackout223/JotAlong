@@ -6,7 +6,7 @@
 import { handOver, keep, waiting } from "./outbox.js";
 
 // What the app stores only while it is not paused.
-const CAPTURED = /^capture\/(?:lesson$|\d+\/(?:cues|progress|frame|audio))/;
+const CAPTURED = /^capture\/(?:lesson$|\d+\/(?:cues|page|progress|frame|audio))/;
 
 const DEFAULTS = { server: "http://127.0.0.1:47600", token: "" };
 
@@ -58,6 +58,8 @@ async function state() {
 
 /** The sites that the person wants no notes of, by host name. */
 const never = async () => (await chrome.storage.local.get("never")).never || [];
+/** The sites whose lessons are text, and where notes begin by themselves because the person started them there once. */
+const readSites = async () => (await chrome.storage.local.get("read")).read || [];
 const hostOf = (url) => new URL(url).hostname.replace(/^www\./, "");
 
 const BADGES = {
@@ -164,6 +166,7 @@ const fromPage = {
     return answer;
   },
   cues: (m, _tab, sender) => capture(m, sender, "cues", m.body),
+  page: (m, _tab, sender) => capture(m, sender, "page", m.body),
   progress: (m, _tab, sender) => capture(m, sender, "progress", { ranges: m.ranges }),
   mark: (m, _tab, sender) => capture(m, sender, "mark", { t: m.t, kind: m.kind, text: m.text }),
   finish: async (m, _tab, sender) => {
@@ -179,7 +182,10 @@ const fromPage = {
     const blob = await visiblePicture(tab, m.rect);
     return blob ? sendFrame(m, sender, blob) : { error: "hidden" };
   },
-  site: async (_m, tab) => ({ never: (await never()).includes(hostOf(tab.url)) }),
+  site: async (_m, tab) => {
+    const host = hostOf(tab.url);
+    return { never: (await never()).includes(host), read: (await readSites()).includes(host) };
+  },
   "describe-top": (_m, tab) => chrome.tabs.sendMessage(tab.id, { type: "describe" }, { frameId: 0 }),
   "seek-request": async (m, tab) => {
     // The player may sit in an iframe that loads later, so offer the position a few times.
@@ -224,6 +230,11 @@ const fromPopup = {
     await chrome.storage.local.set({ never: m.on ? [...others, m.host] : others });
     const heard = m.on && (await fromPopup.listening())?.tabId;
     if (heard && hostOf((await chrome.tabs.get(heard)).url) === m.host) await fromPopup["stop-listening"]();
+    return {};
+  },
+  "read-site": async (m) => {
+    const others = (await readSites()).filter((host) => host !== m.host);
+    await chrome.storage.local.set({ read: m.on ? [...others, m.host] : others });
     return {};
   },
   "is-never": async (m) => ({ never: (await never()).includes(m.host) }),
@@ -273,7 +284,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const handler = allowed[message.type];
   handler(message, sender.tab, sender)
     .then(async (answer) => {
-      if (!own && ["open", "cues", "progress"].includes(message.type)) {
+      if (!own && ["open", "cues", "page", "progress"].includes(message.type)) {
         const heard = message.silent && !answer.error && (await fromPopup.listening())?.tabId === sender.tab.id;
         badge(sender.tab.id, answer.error || (message.silent && !heard ? "silent" : "recording"));
       } else if (!own && message.type === "finish") {

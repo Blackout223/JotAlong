@@ -28,7 +28,7 @@ from .documents.shelf import DocumentError, Shelf
 from .exporters.base import ExportError, safe_name
 from .exporters.obsidian import find_vaults
 from .knowledge import build_knowledge
-from .models import Cue, Lesson, Note, Question
+from .models import Block, Cue, Lesson, Note, Question
 from .models_here import Models
 from .pipeline import NoteError, Pipeline
 from .render import anki, practice_text
@@ -52,6 +52,7 @@ class LessonIn(BaseModel):
     platform: str = Field("generic", max_length=40)
     duration: Seconds | None = None
     language: str = Field("", max_length=20)
+    reading: bool = False  # a web page that is read, not a video
     several_videos: bool = False  # the address does not say which video of the page this is
     time_link: str = Field("", max_length=3100, pattern=r"^(https?://.*\{t\}.*)?$")
 
@@ -65,6 +66,18 @@ class CueIn(BaseModel):
 class CuesIn(BaseModel):
     source: Literal["track", "dom"]
     cues: list[CueIn] = Field(max_length=5000)
+
+
+class BlockIn(BaseModel):
+    kind: Literal["heading", "text", "item", "code"]
+    text: str = Field(max_length=20000)
+    t: Seconds
+    level: int = Field(0, ge=0, le=9)
+    lang: str = Field("", max_length=30)
+
+
+class PageIn(BaseModel):
+    blocks: list[BlockIn] = Field(max_length=3000)
 
 
 class ProgressIn(BaseModel):
@@ -192,6 +205,12 @@ def create_app(
         if pipeline.paused:
             raise HTTPException(409, "paused")
 
+    def goes_on(lesson_id: int) -> None:
+        """Something new arrived for a note that was written already. One that still waits must not be forgotten."""
+        if need(lesson_id).state not in ("watching", "queued"):
+            store.set_state(lesson_id, "watching")
+        store.touch(lesson_id)
+
     async def raw(request: Request) -> bytes:
         body = bytearray()
         async for chunk in request.stream():
@@ -225,6 +244,17 @@ def create_app(
         store.touch(lesson_id)
         return {"added": store.add_cues(lesson_id, [c for c in cues if c.text])}
 
+    @app.post("/api/capture/{lesson_id}/page")
+    def set_page(lesson_id: int, body: PageIn) -> dict[str, bool]:
+        """Say what a web page says, in reading order. This replaces what it said before. `t` is any rising number."""
+        capturing()
+        if not need(lesson_id).reading:
+            raise HTTPException(422, "This lesson is a video.")
+        changed = store.set_page(lesson_id, [Block(**vars(b)) for b in body.blocks if b.text.strip()])
+        if changed:
+            goes_on(lesson_id)
+        return {"changed": changed}
+
     @app.post("/api/capture/{lesson_id}/progress")
     def add_progress(lesson_id: int, body: ProgressIn) -> dict[str, bool]:
         """Say which parts were played, in seconds. This also shows that the video still goes on."""
@@ -244,11 +274,13 @@ def create_app(
     ) -> dict[str, Any]:
         """Add a screenshot at the time `t`. The body is a JPEG or PNG file. A picture like the last one is not kept."""
         capturing()
-        need(lesson_id)
+        lesson = need(lesson_id)
         try:
             frame_id, result = pipeline.add_frame(lesson_id, t, await raw(request), reason)
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
+        if lesson.reading and result == "saved":
+            goes_on(lesson_id)
         return {"id": frame_id, "result": result}
 
     @app.post("/api/capture/{lesson_id}/audio")
@@ -268,7 +300,8 @@ def create_app(
     @app.post("/api/capture/{lesson_id}/mark")
     def add_mark(lesson_id: int, body: MarkIn) -> dict[str, int]:
         """Mark a moment as important, or add a note of your own to it."""
-        need(lesson_id)
+        if need(lesson_id).reading:
+            goes_on(lesson_id)  # a video says so itself while it plays
         return {"id": store.add_mark(lesson_id, body.t, body.kind, body.text.strip())}
 
     @app.post("/api/capture/{lesson_id}/finish")
@@ -588,7 +621,8 @@ def create_app(
         """What the lesson did, as steps to repeat. `lab` is null when it showed no commands and no files."""
         lesson, note, made = need_lab(lesson_id)
         return {
-            "lesson": {"id": lesson.id, "title": lesson.title, "course": lesson.course, "time_link": lesson.time_link},
+            "lesson": {"id": lesson.id, "title": lesson.title, "course": lesson.course}
+            | {"time_link": lesson.time_link, "reading": lesson.reading},
             "lab": made and made.to_dict() | {"missing": [lab.missing_text(x) for x in made.missing]},
             "done": lab.ticked(store, lesson_id),
             "task": practice_text(note.practice) if note.practice else "",

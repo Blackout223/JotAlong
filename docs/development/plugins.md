@@ -271,6 +271,8 @@ Unknown sites already work through text tracks and the tab's title. A file in
 2. List it in `extension/manifest.json`, below `content/platforms.js`. A test fails when it is missing there.
 3. Add a test with an address and a title to `tests/extension/platforms.test.mjs`.
 
+For lessons in words, `room(doc, url)` returns the name of the room on this page, or an empty text. Its tasks are found without further help.
+
 [platforms.js](../../extension/content/platforms.js) explains every field. All but `name` and `hosts` are optional, and an error in one
 never stops note-taking. Return an `id` only when the address names the video: it becomes part of the lesson's key, so changing it later
 makes lessons that people already have start again.

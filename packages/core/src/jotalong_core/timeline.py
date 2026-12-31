@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import html
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from itertools import pairwise
 
-from .models import Cue
+from .models import Block, Cue
 from .punctuate import sentence_ends
 
 # Better sources first. A lower source only fills the gaps that a better one leaves.
@@ -82,8 +82,24 @@ def drop_replays(cues: list[Cue], window: float = 4.0) -> list[Cue]:
     return out
 
 
+PER_WORD = 0.4  # seconds. A page is given the time that reading it aloud would take
+
+
+def page_cues(blocks: list[Block]) -> list[Cue]:
+    """The words of a web page as if somebody said them. Headings and code are not sentences, so they stay out."""
+    out = []
+    for block in blocks:
+        text = _SPACE.sub(" ", block.text).strip()
+        if block.kind in ("text", "item") and text:
+            text += "" if text.rstrip("\"')*`")[-1:] in (*".?!:", "") else "."
+            out.append(Cue(block.t, block.t + len(text.split()) * PER_WORD, text, "page"))
+    return out
+
+
 def merge_sources(cues: list[Cue]) -> list[Cue]:
     """Combine sources so each moment of the video is covered once, by the best source."""
+    if any(c.source == "page" for c in cues):
+        return cues  # exact text, in which <script> is a word and a repeated line is meant
     result: list[Cue] = []
     for source in SOURCE_ORDER:
         own = drop_replays(merge_rolling([c for c in cues if c.source == source]))
@@ -145,6 +161,8 @@ def is_punctuated(cues: list[Cue]) -> bool:
 
 def to_sentences(cues: list[Cue]) -> list[Sentence]:
     """Join cues into sentences. Captions without punctuation are split by `punctuate`."""
+    if any(c.source == "page" for c in cues):  # a sentence never goes on in the next paragraph
+        return [s for c in cues for s in to_sentences([replace(c, source="import")])]
     words: list[tuple[str, float, float]] = []
     for cue in cues:
         parts = cue.text.split()

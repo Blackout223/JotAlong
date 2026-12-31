@@ -95,7 +95,9 @@ are English, so other languages get topics, commands and key terms, but few defi
 2. One request per part. The answer must follow a JSON schema and name the lines behind each statement.
    The model gets the points of the slides as an outline, and is asked for short study notes instead of a report or transcript.
 3. Check every statement: do its words, numbers and names occur in the lesson? If not, it is dropped, or
-   stored as `extra`. The notes print no label for that. A slide whose points the model skipped is copied into the note as it was on screen.
+   stored as `extra`. The notes print no label for that. When the model skipped the points of a slide,
+   it is asked once more to explain them. What it still can't explain is left out, and never copied from the screen. Takeaways that
+   quote the transcript or only make sense in the video are left out too.
 4. One request to tie the parts together: overview, takeaways, questions, relations.
 5. Optionally, a vision model describes up to four pictures, diagrams first.
 

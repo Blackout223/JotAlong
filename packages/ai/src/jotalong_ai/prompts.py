@@ -137,6 +137,27 @@ def part_prompt(
     return "\n\n".join(out)
 
 
+REWORD_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"points": _list({"text": _TEXT, "lines": _LINES}, 3)},
+    "required": ["points"],
+    "additionalProperties": False,
+}
+
+
+def reword_prompt(title: str, shown: list[str], lines: list[str]) -> str:
+    return "\n\n".join(
+        [
+            f"Lesson: {title}",
+            "What was said:\n" + "\n".join(lines),
+            "Text from a slide or a diagram that the notes do not explain yet:\n" + "\n".join(shown),
+            "Write up to three points that explain what this text means, using what was said. Each is a whole sentence"
+            " that makes sense to a reader who sees neither the slide nor the video. Never list the text as it is, and"
+            " leave out names and labels that the lines do not explain. An empty list is fine.",
+        ]
+    )
+
+
 def final_schema(terms: list[str]) -> dict[str, Any]:
     properties: dict[str, Any] = {
         "what_is_taught": _TEXT,
@@ -150,11 +171,18 @@ def final_schema(terms: list[str]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
 
-def final_prompt(title: str, course: str, parts: str, terms: list[str], before: str) -> str:
+def final_prompt(
+    title: str, course: str, parts: str, terms: list[str], before: str, advice: list[str] | None = None
+) -> str:
     out = [f"Lesson: {title}" + (f" (course: {course})" if course else "")]
     if before:
         out.append(f"Earlier in this course: {before}")
     out.append(f"Notes so far:\n{parts}")
+    if advice:
+        out.append(
+            "Advice from the instructor, as it was spoken. Use what is worth remembering for the things to remember, in"
+            " short and plain words of your own, and never copy it:\n" + "\n".join(f"- {a}" for a in advice)
+        )
     ask = (
         "Write: what is taught (two or three sentences), why it matters (one sentence), the things to remember"
         " (advice and facts worth knowing for an exam or at work, in short sentences, starting with what to do where"

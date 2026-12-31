@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from jotalong_ai.engine import AiEngine, _about_another, _overlooked, _plain, split_parts
+from jotalong_ai.engine import AiEngine, _about_another, _overlooked, _plain, _quoted, _stands_alone, split_parts
 from jotalong_ai.grounding import Source
 from jotalong_ai.providers import OllamaProvider, OpenAiCompatibleProvider, ProviderError
 from jotalong_core import plugins
@@ -242,7 +242,7 @@ def test_a_report_about_the_lesson_becomes_the_fact():
     assert _plain("kubectl get pods lists them.") == "kubectl get pods lists them."
 
 
-def test_a_slide_the_model_overlooked_is_copied():
+def test_a_slide_the_model_overlooked_is_noticed():
     points = [("Rolling updates replace Pods step by step", 0), ("Rollbacks restore the last version", 0)]
     rules = Note("Updates", "rules")
     rules.topics = [Topic("Updates", 0, 60, points=[Item(text, 10, "screen", level) for text, level in points])]
@@ -266,3 +266,103 @@ def test_the_note_has_no_link_to_the_video_and_no_label(fake, data, short):
     assert note.overview[-1].text in text or short
     assert "Watch the lesson" not in text and "added by AI" not in text
     assert "](http" not in text
+
+
+SAID = [
+    "Managed node groups give you automated upgrades of the nodes.",
+    "This was the biggest reason that people stuck with unmanaged node groups.",
+    "Let's show you just in general how a node group works, whether it's managed or unmanaged.",
+    "During an upgrade the pods move from the old nodes to the new nodes.",
+    "The biggest benefit, the absolute biggest benefit you get with managed node groups is you get managed upgrades.",
+]
+
+
+def reword(fake, slide, *answers, written=()):
+    part = [Sentence(text, n * 5, n * 5 + 5) for n, text in enumerate(SAID)]
+    source = Source(part, "\n".join(slide))
+    missed = [Item(text, 7, "screen") for text in slide]
+    lesson = LessonData(Lesson(1, "k", "", "Node groups"), [])
+    fake.answers = list(answers)
+    return AiEngine(dict(DEFAULTS))._reword(fake({}), lesson, missed, part, source, list(written))
+
+
+SLIDE = ["Upgrades move pods to new nodes", "API Server"]
+
+
+def test_an_overlooked_slide_is_explained_and_not_copied(fake):
+    points = [
+        {"text": "During an upgrade, pods move from old nodes to new nodes.", "lines": [4]},
+        {"text": "API Server", "lines": []},
+        {"text": "Let's show you how a node group works.", "lines": [3]},
+        {"text": "Penguins migrate south during winter storms.", "lines": []},
+    ]
+    out = reword(fake, SLIDE, {"points": points})
+    assert [(p.text, p.t, p.origin) for p in out] == [(points[0]["text"], 15, "ai")]
+    assert "- API Server" in fake.prompts[0]
+    assert reword(fake, SLIDE, {"points": points[:1]}, written=out) == [], "it is in the note already"
+
+
+def test_labels_of_a_diagram_are_not_worth_a_request(fake):
+    assert reword(fake, ["GPU", "Node Group", "API Server"]) == [] and not fake.prompts
+
+
+@pytest.mark.parametrize("problem", [ValueError("broken"), ProviderError("gone"), {"points": None}, {}])
+def test_a_slide_that_cannot_be_explained_costs_nothing_else(fake, problem):
+    assert reword(fake, SLIDE, problem) == []
+
+
+def test_a_fact_that_is_only_on_the_slide_keeps_its_time(fake):
+    slide = ["Default kubelet port 10250"]
+    out = reword(fake, slide, {"points": [{"text": "Default kubelet port: 10250", "lines": []}]})
+    assert [(p.text, p.t) for p in out] == [("Default kubelet port: 10250", 7)]
+
+
+def test_no_raw_text_between_the_notes_of_a_model(fake, monkeypatch):
+    said = [
+        *SAID,
+        "Never mix a large and a 48xlarge in one node group.",
+        "We could have a GPU node group for workloads that require GPU.",
+        "Remember that many small node groups make Cluster Autoscaler scale inefficiently.",
+    ]
+    slide = ["EKS Cluster", "EC2 Instance", "API Server", "Node Group"]
+    lines = [OcrLine(x, 60 + 40 * bool(n), 40 + n * 70, 600, 30 if n else 55) for n, x in enumerate(slide)]
+    lesson = LessonData(
+        Lesson(1, "k", "", "Node groups"),
+        [Cue(n * 5, n * 5 + 5, text) for n, text in enumerate(said)],
+        [Frame(1, 2, "", lines=lines, text="\n".join(slide))],
+    )
+    monkeypatch.setitem(PART, "points", [{"text": "AWS automates upgrades of managed node groups.", "lines": [1]}])
+    monkeypatch.setitem(FINAL, "takeaways", [])
+    monkeypatch.setitem(FINAL, "questions", [])
+    note = generate(lesson)
+    assert [p.text for t in note.topics for p in t.points] == ["AWS automates upgrades of managed node groups."]
+    text = Renderer(lesson, note, BUILT_IN["study"], short=False, times=False).render()
+    for raw in ("API Server", "We could have", "absolute biggest", "Let's show", "Fill in the gap"):
+        assert raw not in text, raw
+
+
+def test_no_quote_takes_the_place_of_missing_takeaways(fake, data, monkeypatch):
+    monkeypatch.setitem(FINAL, "takeaways", [{"text": "This is the most important setting."}])
+    note = generate(data)
+    assert note.takeaways == []
+    assert any("Advice from the instructor" in p for p in fake.prompts), "the model gets it as material"
+    text = Renderer(data, note, BUILT_IN["study"], short=True, times=False).render()
+    assert "Important takeaways" not in text
+
+
+def test_what_needs_the_video_is_no_takeaway():
+    for text in (SAID[1], SAID[2], "It is handy for testing on nodes.", "That's the main benefit you get."):
+        assert not _stands_alone(text), text
+    for text in (
+        "IT teams patch every node monthly.",
+        "Never share passwords.",
+        "This policy allows one bucket only.",
+        "I/O limits slow the nodes.",
+        "Sort nodes by their size.",
+        "Italy hosts one AWS region.",
+    ):
+        assert _stands_alone(text), text
+    source = Source([Sentence(text, n, n) for n, text in enumerate(SAID)])
+    assert _quoted(SAID[4], source)
+    assert not _quoted("The biggest benefit of managed node groups is managed upgrades.", source)
+    assert not _quoted("Pods move from the old nodes to the new nodes.", source), "short ones may use the same words"

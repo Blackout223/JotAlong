@@ -6,6 +6,8 @@ part, then ties them together. Three things keep small local models honest:
 * commands and code come from the rules, copied from the source; the model may only explain them;
 * every statement is checked against the lesson, and dropped or labelled when it is not backed by it;
 * if the model fails on a part, that part uses the model-free result instead.
+
+When the model does its work, raw text of a slide or a transcript is never put between its notes.
 """
 
 from __future__ import annotations
@@ -54,6 +56,8 @@ MAX_DESCRIBED = 4
 MAX_COURSE_TEXT = 12000
 MAX_EXAMPLE_WORDS = 70
 MAX_COURSE_TERMS = 40
+MAX_MISSED = 3  # points for the slides of one part that the model skipped at first
+MAX_QUOTED = 12  # words. A longer takeaway in the exact words of the lesson is a quote
 
 
 class AiEngine:
@@ -128,7 +132,9 @@ class AiEngine:
                 note.concepts += [c for c in rules.concepts if start <= (c.definition.t or 0) < end]
                 note.examples += [e for e in rules.examples if start <= (e.t or 0) < end]
             else:
-                topic.points = _overlooked(rules, start, end, topic.points) + topic.points
+                missed = _overlooked(rules, start, end, topic.points)
+                source = Source(part, "\n".join(f.text for f in frames), earlier)
+                topic.points = self._reword(provider, data, missed, part, source, topic.points) + topic.points
             topic.frame_ids = [f.id for f in frames]
             note.topics.append(topic)
 
@@ -139,7 +145,7 @@ class AiEngine:
         note.concepts = _merge_concepts(backed + given + note.concepts)
         if given:
             note.concepts.sort(key=lambda c: c.definition.t or 0)
-        note.examples = distinct(note.examples) or rules.examples
+        note.examples = distinct(note.examples)
         progress(total, total)
         source = Source(sentences, "\n".join(f.text for f in data.frames), earlier)
         try:
@@ -158,7 +164,8 @@ class AiEngine:
                 len(note.topics) == 1 or topic.summary.text[:60] in told or _REPORTED.match(topic.summary.text)
             ):
                 topic.summary = None  # the overview says the same, or it only announces what the points say
-        note.questions = note.questions or rules.questions
+        # A gap to fill in is a sentence of the instructor with a word left out, so it is a quote.
+        note.questions = note.questions or [q for q in rules.questions if not q.question.startswith("Fill in the gap")]
         _right_names(note, source)
         self._describe(provider, data, note)
         note.relations += term_links(data, note.concepts)
@@ -213,6 +220,45 @@ class AiEngine:
         except ValueError:
             return provider.ask(prompts.SYSTEM, prompt + "\n\nKeep the answer short.", schema)
 
+    def _reword(
+        self,
+        provider: Any,
+        data: LessonData,
+        missed: list[Item],
+        part: list[Sentence],
+        source: Source,
+        written: list[Item],
+    ) -> list[Item]:
+        """Points for what a slide shows and the model skipped, in its own words.
+
+        The text of a slide alone, such as "GPU" or "Node", tells a reader nothing. So what the model cannot explain is
+        left out. The screenshot still shows it.
+        """
+        if not any(len(i.text.split()) > 2 for i in missed):
+            return []  # only labels, such as the boxes of a diagram
+        lines = [f"[{n}] {s.text}" for n, s in enumerate(part, 1)]
+        shown = [f"{'  ' * i.level}- {i.text}" for i in missed]
+        try:
+            answer = provider.ask(
+                prompts.SYSTEM, prompts.reword_prompt(data.lesson.title, shown, lines), prompts.REWORD_SCHEMA
+            )
+            entries = [(_plain(str(e["text"])), e.get("lines")) for e in answer["points"]]
+            points = [
+                Item(text, t if (t := source.locate(text, named)) is not None else missed[0].t, "ai")
+                for text, named in entries
+                if len(text.split()) > 3  # less is a label
+                and _stands_alone(text)
+                and not is_chatter(text)
+                and not _ANNOUNCES.match(text)
+                and not source.from_elsewhere(text)
+                and source.supports(text)
+            ]
+        except (ProviderError, ValueError, KeyError, TypeError, AttributeError) as error:
+            log.warning("the points of a slide were unusable: %s", type(error).__name__)
+            return []  # the part itself is written, so this must not cost the note
+        known = [i for i in written if not i.level]
+        return distinct([*known, *points])[len(distinct(known)) :][:MAX_MISSED]
+
     def _finish(self, provider: Any, data: LessonData, note: Note, source: Source, before: str, rules: Note) -> int:
         written = []
         for topic in note.topics:
@@ -224,7 +270,9 @@ class AiEngine:
         notes = "\n".join(written)[:12000]
         answer = provider.ask(
             prompts.FINAL_SYSTEM,
-            prompts.final_prompt(data.lesson.title, data.lesson.course, notes, terms, before),
+            prompts.final_prompt(
+                data.lesson.title, data.lesson.course, notes, terms, before, [i.text for i in rules.takeaways]
+            ),
             prompts.final_schema(terms),
         )
         dropped = 0
@@ -235,6 +283,8 @@ class AiEngine:
                 note.overview.append(Item(text, None, "ai" if source.supports(text, 0.5) else "extra"))
         for entry in answer["takeaways"]:
             text = _plain(str(entry["text"]))
+            if not _stands_alone(text) or _quoted(text, source):
+                continue
             t = source.locate(text)
             if t is not None and source.supports(text) and not source.from_elsewhere(text):
                 note.takeaways.append(Item(text, t, "ai"))
@@ -244,8 +294,6 @@ class AiEngine:
         written_already += [c.definition for c in note.concepts]
         fresh = distinct([*written_already, *note.takeaways], 0.85)[len(distinct(written_already, 0.85)) :]
         note.takeaways = distinct(fresh)
-        # When the model only repeated its notes, the advice that was given is worth more.
-        note.takeaways = note.takeaways or list(rules.takeaways)
         for entry in answer["questions"]:
             question, reply = _question(entry)
             t = source.locate(reply)
@@ -466,6 +514,25 @@ def _plain(text: str) -> str:
     text = text.strip()
     fact = _REPORTED.sub("", text)
     return text if fact == text else fact[:1].upper() + fact[1:]
+
+
+# "This was the biggest reason" and "Let's look at it" need the sentence before them.
+_LEANS = re.compile(
+    r"(?:(?:This|That|These|Those) (?:is|are|was|were|will|would|can|does|do|has|have|means|makes|gives|allows)\b"
+    r"|(?:It|They|He|She|We|I)(?=['’ ])|(?:This|That)(?:['’]s| (?:is|does|was)n['’]t)|Let['’]?s |(?:So|And|But),? )"
+)
+
+
+def _stands_alone(text: str) -> bool:
+    """Whether a reader who has not seen the video can understand this."""
+    return not _LEANS.match(text)
+
+
+def _quoted(text: str, source: Source) -> bool:
+    """Whether this is a long piece of the transcript, word for word."""
+    said = " ".join(re.findall(r"\w+", " ".join(s.text for s in source.sentences).lower()))
+    own = re.findall(r"\w+", text.lower())
+    return len(own) > MAX_QUOTED and f" {' '.join(own)} " in f" {said} "
 
 
 def _overlooked(rules: Note, start: float, end: float, points: list[Item]) -> list[Item]:
